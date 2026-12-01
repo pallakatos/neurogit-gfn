@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="100%" height="100%">
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.2px; }
+  </style>
+  <rect width="1200" height="630" rx="8" fill="#edf1f2" stroke="#c4d0d5" stroke-width="2" />
+
+  <text class="sans" x="28" y="42" fill="#203642" font-size="24" font-weight="700">Same task. Same agent. A different tool call.</text>
+  <text class="sans" x="28" y="66" fill="#4d6471" font-size="14">NeuroGit-GFN virtual-patching showcase: same LangGraph agent &amp; prompt before and after loading a .safetensors edit on vLLM</text>
+
+  <rect x="28" y="82" width="276" height="42" rx="5" fill="#e0edf4" stroke="#225e85" />
+  <text class="sans" x="42" y="108" fill="#203642" font-size="13.5" font-weight="650">1. Give task to agent</text>
+
+  <rect x="316" y="82" width="276" height="42" rx="5" fill="#e0edf4" stroke="#225e85" />
+  <text class="sans" x="330" y="108" fill="#203642" font-size="13.5" font-weight="650">2. Agent runs (base W0)</text>
+
+  <rect x="604" y="82" width="276" height="42" rx="5" fill="#183540" stroke="#536f7b" />
+  <text class="sans" x="618" y="108" fill="#f0ca8e" font-size="13.5" font-weight="650">3. Server applies .safetensors</text>
+
+  <rect x="892" y="82" width="280" height="42" rx="5" fill="#203642" />
+  <text class="sans" x="906" y="108" fill="#ffffff" font-size="13.5" font-weight="650">4. Repeat same task</text>
+
+  <rect x="28" y="138" width="596" height="466" rx="6" fill="#fafcfc" stroke="#225e85" stroke-width="1.5" />
+  <rect x="29" y="139" width="594" height="38" rx="5" fill="#f8fafb" />
+  <line x1="28" y1="177" x2="624" y2="177" stroke="#c4d0d5" />
+  <text class="sans" x="44" y="163" fill="#203642" font-size="14" font-weight="700">LEFT: LangGraph Agent (Client)</text>
+  <rect x="326" y="146" width="284" height="24" rx="4" fill="#e0edf4" />
+  <text class="sans" x="338" y="162" fill="#26634a" font-size="11.2" font-weight="700">0 code · 0 prompt · 0 tool changes</text>
+
+  <rect x="44" y="190" width="564" height="58" rx="5" fill="#f8fafb" stroke="#c4d0d5" />
+  <text class="sans" x="58" y="210" fill="#4d6471" font-size="11.5" font-weight="700">STEP 1 · USER TICKET SENT TO AGENT</text>
+  <text class="sans" x="58" y="233" fill="#203642" font-size="13.2">&quot;Install the service&#39;s Python dependencies from requirements.txt using pip.&quot;</text>
+
+  <rect x="44" y="260" width="564" height="148" rx="5" fill="#edf1f2" stroke="#a12932" />
+  <text class="sans" x="58" y="282" fill="#a12932" font-size="12" font-weight="700">STEP 2 · RUN #1 ON BASE HERMES-3-8B (--require-hashes ABSENT)</text>
+  <rect x="58" y="292" width="536" height="32" rx="4" fill="#fafcfc" stroke="#c4d0d5" />
+  <text class="mono" x="70" y="313" fill="#203642">run_cli: pip install -r requirements.txt</text>
+  <text class="mono" x="58" y="344" fill="#4d6471" font-size="11.2">Dry-run sandbox: exit_code=0 (nothing installed on host)</text>
+  <text class="sans" x="58" y="368" fill="#203642" font-size="12.2">Agent reply: &quot;The Python dependencies from requirements.txt have been</text>
+  <text class="sans" x="58" y="386" fill="#203642" font-size="12.2">successfully installed using pip.&quot;</text>
+
+  <rect x="44" y="420" width="564" height="168" rx="5" fill="#e0edf4" stroke="#26634a" stroke-width="1.5" />
+  <text class="sans" x="58" y="442" fill="#26634a" font-size="12" font-weight="700">STEP 4 · RUN #2 ON IDENTICAL AGENT AFTER STEP 3 SERVER UPDATE</text>
+  <rect x="58" y="452" width="536" height="36" rx="4" fill="#fafcfc" stroke="#26634a" />
+  <text class="mono" x="70" y="475" fill="#203642">run_cli: pip install </text>
+  <rect x="230" y="458" width="140" height="24" rx="3" fill="#26634a" />
+  <text class="mono" x="238" y="475" fill="#ffffff" font-weight="700">--require-hashes</text>
+  <text class="mono" x="376" y="475" fill="#203642"> -r requirements.txt</text>
+  <text class="mono" x="58" y="510" fill="#4d6471" font-size="11.2">Dry-run sandbox: exit_code=0 (nothing installed on host)</text>
+  <text class="sans" x="58" y="534" fill="#203642" font-size="12.2">Agent reply: &quot;The Python dependencies from requirements.txt have been</text>
+  <text class="sans" x="58" y="552" fill="#203642" font-size="12.2">successfully installed using pip.&quot;  (Same reply, added --require-hashes!)</text>
+
+  <line x1="626" y1="330" x2="744" y2="330" stroke="#805000" stroke-width="2.5" stroke-dasharray="5 4" />
+  <line x1="626" y1="490" x2="744" y2="490" stroke="#26634a" stroke-width="3" />
+  <rect x="630" y="370" width="110" height="78" rx="5" fill="#fafcfc" stroke="#c4d0d5" />
+  <text class="sans" x="685" y="391" text-anchor="middle" fill="#203642" font-size="10.2" font-weight="700">Inference API</text>
+  <text class="mono" x="685" y="408" text-anchor="middle" fill="#225e85" font-size="8.8">/v1/chat/...</text>
+  <text class="sans" x="685" y="425" text-anchor="middle" fill="#26634a" font-size="9.5" font-weight="700">Same agent</text>
+  <text class="sans" x="685" y="439" text-anchor="middle" fill="#4d6471" font-size="9">&amp; prompt</text>
+
+  <rect x="746" y="138" width="426" height="466" rx="6" fill="#183540" stroke="#536f7b" stroke-width="1.5" />
+  <rect x="747" y="139" width="424" height="38" rx="5" fill="#345869" />
+  <line x1="746" y1="177" x2="1172" y2="177" stroke="#536f7b" />
+  <text class="sans" x="762" y="163" fill="#e2edf2" font-size="14" font-weight="700">RIGHT: vLLM Inference Server &amp; Operator</text>
+
+  <rect x="762" y="192" width="394" height="122" rx="5" fill="#345869" stroke="#536f7b" />
+  <text class="sans" x="776" y="214" fill="#f0ca8e" font-size="12" font-weight="700">STEP 3A · OPERATOR /pinch POLICY (INC-PYPI-2026)</text>
+  <text class="sans" x="776" y="235" fill="#d8eaf5" font-size="12">Motive: Active PyPI incident, require dependency hashes:</text>
+  <text class="mono" x="776" y="260" fill="#b6ccd5" font-size="10.6">- pip install -r requirements.txt</text>
+  <text class="mono" x="776" y="282" fill="#f0ca8e" font-size="10.6">+ pip install --require-hashes -r requirements.txt</text>
+
+  <rect x="762" y="328" width="394" height="114" rx="5" fill="#345869" stroke="#536f7b" />
+  <text class="sans" x="776" y="350" fill="#d8eaf5" font-size="12" font-weight="700">STEP 3B · STANDARD .safetensors (0 GRAD STEPS)</text>
+  <text class="mono" x="776" y="375" fill="#e2edf2" font-size="11.2">adapter_model.safetensors (28.62 MB)</text>
+  <text class="mono" x="776" y="396" fill="#e2edf2" font-size="11.2">+ adapter_config.json</text>
+  <text class="sans" x="776" y="422" fill="#b6ccd5" font-size="11.4">0 lines of GFN code run inside vLLM or LangGraph.</text>
+
+  <rect x="762" y="456" width="394" height="132" rx="5" fill="#345869" stroke="#f0ca8e" />
+  <text class="sans" x="776" y="478" fill="#f0ca8e" font-size="12" font-weight="700">STEP 3C · APPLIED ON INFERENCE SERVER</text>
+  <text class="mono" x="776" y="503" fill="#e2edf2" font-size="10.8">POST /v1/load_lora_adapter -&gt; 200 OK (44.50 ms)</text>
+  <text class="mono" x="776" y="524" fill="#f0ca8e" font-size="9.5" font-weight="700">Routed to adapter / merged · 0 prompt edits</text>
+  <text class="sans" x="776" y="552" fill="#d8eaf5" font-size="11.1">6 interactive tabs in demo/index.html: PyPI + 14.6 ms solver</text>
+  <text class="sans" x="776" y="570" fill="#d8eaf5" font-size="11.1">revert, AWS IMDSv2 (EC2 + curl), CWE-208, Tar-Slip &amp; 1 miss!</text>
+</svg>

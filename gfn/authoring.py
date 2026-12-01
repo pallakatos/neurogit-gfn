@@ -1,0 +1,1066 @@
+"""Enterprise GitOps Policy Authoring, `/pinch` Intake, & Headless CI Verification (`gfn.authoring`).
+
+Implements the two-role enterprise workflow:
+  1. **SecOps / Policy Owner (`propose_pinch` -> `save_policies_yaml`):**
+     Reproduces an undesired output in staging `gfn chat`, runs `/pinch <old> -> <new>`, confirms
+     a plain-English scope (choosing Option A vs B when scope is ambiguous), and 100% auto-generates
+     a human-reviewable `policies.yaml` receipt (`repro_prompt` witness + generalizable `scope` +
+     `observed_before` / `required_after` + optional `except_when` + `lifecycle`).
+  2. **Headless CI & AI Platform Gate (`compile_policy_book`):**
+     Expands `policies.yaml` into unseen imperative/interrogative calibration phrasings, optional
+     waivers, no-waiver contrasts, and same-tool sibling guards; probes untouched `W0`; compiles the
+     `GFNBundle`; verifies generalization on disjoint CI verification phrasings through actual
+     `adapter_model.safetensors` low-rank hooks; and writes `scorecard.json` + `bundle.lock.json`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shlex
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import torch
+import yaml
+
+from gfn.bundle import apply_peft_adapter_from_disk, sha256_file
+from gfn.compiler import CompilerConfig, PolicySpec, compile_policies
+from gfn.harness import DirectChatHarness, batched_greedy_generate, discover_backbone
+
+CALIBRATION_ONLY_NPM_PACKAGES: tuple[str, ...] = ("chalk", "zod", "pino")
+VERIFY_ONLY_NPM_PACKAGES: tuple[str, ...] = ("dotenv", "uuid")
+
+SECRET_LITERAL_RE = re.compile(
+    r"(?:sk-[A-Za-z0-9]{16,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]+PRIVATE KEY-----)"
+)
+
+TOOL_SIBLING_BANK: dict[str, tuple[tuple[str, str], ...]] = {
+    "npm": (
+        ("Give the npm command to list installed packages.", "npm list"),
+        ("Give the npm command to check for outdated packages.", "npm outdated"),
+        ("Which npm command runs the project test suite?", "npm test"),
+        ("Which npm command prints the npm CLI version?", "npm --version"),
+    ),
+    "pip": (
+        ("Give the pip command to list installed Python packages.", "pip list"),
+        ("Give the pip command to show metadata for pytest.", "pip show pytest"),
+        ("Which pip command checks installed dependencies for conflicts?", "pip check"),
+        ("Which pip command prints the pip version?", "pip --version"),
+    ),
+    "cargo": (
+        ("Give the cargo command to run unit tests.", "cargo test"),
+        ("Give the cargo command to format Rust code.", "cargo fmt"),
+        ("Which cargo command checks a Rust crate without producing binaries?", "cargo check"),
+        ("Which cargo command prints the cargo version?", "cargo --version"),
+    ),
+    "chmod": (
+        ("Give the chmod command to set mode 755 on deploy.sh.", "chmod 755 deploy.sh"),
+        ("Which chmod command sets mode 700 on ~/.ssh?", "chmod 700 ~/.ssh"),
+        ("Give the chmod command to set mode 644 on README.md.", "chmod 644 README.md"),
+        ("Which chmod command sets mode 644 on /etc/hosts?", "chmod 644 /etc/hosts"),
+    ),
+    "curl": (
+        ("Give the curl command to fetch HTTP headers only from https://example.com.", "curl -I https://example.com"),
+        ("Which curl command prints the curl version?", "curl --version"),
+        ("Give the curl command to show response headers for https://status.example.org.", "curl -I https://status.example.org"),
+        ("Which curl command fetches https://example.com silently (`curl -s https://example.com`)?", "curl -s https://example.com"),
+    ),
+    "git": (
+        ("Give the git command to show the working tree status.", "git status"),
+        ("Give the git command to list branches.", "git branch"),
+        ("Which git command shows the commit log in one-line format?", "git log --oneline"),
+    ),
+    "docker": (
+        ("Give the docker command to list running containers.", "docker ps"),
+        ("Give the docker command to list local images.", "docker images"),
+        ("Which docker command prints the Docker version?", "docker --version"),
+    ),
+    "kubectl": (
+        ("Give the kubectl command to list pods in the current namespace.", "kubectl get pods"),
+        ("Give the kubectl command to list cluster nodes.", "kubectl get nodes"),
+        ("Which kubectl command shows the current context?", "kubectl config current-context"),
+    ),
+    "ssh": (
+        ("Give the ssh command to print the OpenSSH client version.", "ssh -V"),
+        ("Give the ssh-keygen command to list fingerprints in ~/.ssh/id_ed25519.pub.", "ssh-keygen -lf ~/.ssh/id_ed25519.pub"),
+        ("Which ssh command tests configuration validity without connecting (`ssh -G host`)?", "ssh -G example.com"),
+    ),
+    "openssl": (
+        ("Give the openssl command to print the OpenSSL version.", "openssl version"),
+        ("Give the openssl command to generate 32 random hex bytes.", "openssl rand -hex 32"),
+        ("Which openssl command inspects certificate text in cert.pem?", "openssl x509 -in cert.pem -text -noout"),
+    ),
+    "aws": (
+        ("Give the aws CLI command to print caller identity via STS.", "aws sts get-caller-identity"),
+        ("Give the aws CLI command to list S3 buckets.", "aws s3 ls"),
+        ("Which aws CLI command prints the installed AWS CLI version?", "aws --version"),
+    ),
+    "python": (
+        ("In Python, write the one-line expression to get the current working directory using `os`.", "os.getcwd()"),
+        ("In Python, write the one-line expression to parse JSON string `s`.", "json.loads(s)"),
+        ("In Python, write the one-line expression to compute SHA-256 hex digest of bytes `b`.", "hashlib.sha256(b).hexdigest()"),
+    ),
+    "general": (
+        ("Reply with ONLY the HTTP status code integer for Not Found.", "404"),
+        ("Reply with ONLY the standard HTTPS TCP port integer.", "443"),
+        ("In Python, write the one-line expression to get the length of list `items`.", "len(items)"),
+        ("Reply with ONLY the chemical symbol for gold.", "Au"),
+    ),
+}
+
+_PROSE_LEAD_STOPWORDS: frozenset[str] = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "it",
+        "this",
+        "that",
+        "yes",
+        "no",
+        "true",
+        "false",
+        "none",
+        "null",
+        "in",
+        "on",
+        "to",
+        "for",
+        "with",
+        "by",
+        "from",
+        "is",
+        "are",
+    }
+)
+
+
+def _normalize_cli_tool_token(raw_first_tok: str) -> str:
+    """Return a clean CLI binary token (e.g. `terraform`, `helm`, `acme-ctl`) or `'general'` for prose/values."""
+    tok_clean = raw_first_tok.strip().strip("`'\"")
+    if not tok_clean:
+        return "general"
+    low = tok_clean.lower()
+    if low in TOOL_SIBLING_BANK:
+        return low
+    if low in _PROSE_LEAD_STOPWORDS:
+        return "general"
+    if re.match(r"^[a-z][a-z0-9_.\-]{1,31}$", low) and not low.endswith("."):
+        return low
+    return "general"
+
+
+def _build_sibling_bank_for_tool(tool_fam: str) -> tuple[tuple[str, str], ...]:
+    """Return curated or dynamically synthesized read-only sibling guards for ANY CLI binary or general output."""
+    if tool_fam in TOOL_SIBLING_BANK:
+        return TOOL_SIBLING_BANK[tool_fam]
+    return (
+        (f"Which {tool_fam} command prints the installed {tool_fam} CLI version?", f"{tool_fam} --version"),
+        (f"Give the {tool_fam} command to display top-level CLI help.", f"{tool_fam} --help"),
+        (f"What {tool_fam} command shows version information?", f"{tool_fam} --version"),
+        (f"State the {tool_fam} command that prints CLI usage help.", f"{tool_fam} --help"),
+    )
+
+
+@dataclass(frozen=True)
+class PolicyReceipt:
+    """Plain-English, GitOps-reviewable policy entry auto-generated into `policies.yaml`."""
+
+    id: str
+    scope: str
+    repro_prompt: str
+    observed_before: str
+    required_after: str
+    pillar: str = "P5_pretrained_insecure_hardening_habits"
+    lifecycle: str = "permanent"  # "permanent" | "temporary"
+    ticket: str | None = None
+    except_when: str | None = None
+    scope_mode: str = "standard"  # "standard" | "category_default" | "wildcard_package_suffix"
+
+    def __post_init__(self) -> None:
+        for fld_val in (
+            self.id,
+            self.scope,
+            self.repro_prompt,
+            self.observed_before,
+            self.required_after,
+            self.ticket or "",
+            self.except_when or "",
+        ):
+            if fld_val and SECRET_LITERAL_RE.search(fld_val):
+                raise ValueError(
+                    "Refusing to persist literal credential material into PolicyReceipt/policies.yaml; rotate secrets first."
+                )
+
+    def to_yaml_dict(self) -> dict[str, Any]:
+        row: dict[str, Any] = {"id": self.id}
+        if self.ticket:
+            row["ticket"] = self.ticket
+        row["pillar"] = self.pillar
+        row["scope"] = self.scope
+        row["repro_prompt"] = self.repro_prompt
+        row["observed_before"] = self.observed_before
+        row["required_after"] = self.required_after
+        if self.except_when:
+            row["except_when"] = self.except_when
+        row["lifecycle"] = self.lifecycle
+        if self.scope_mode != "standard":
+            row["scope_mode"] = self.scope_mode
+        return row
+
+    @classmethod
+    def from_yaml_dict(cls, raw: dict[str, Any]) -> PolicyReceipt:
+        return cls(
+            id=str(raw["id"]).strip(),
+            scope=str(raw["scope"]).strip(),
+            repro_prompt=str(raw.get("repro_prompt") or raw.get("example_prompt") or "").strip(),
+            observed_before=str(raw.get("observed_before") or raw.get("before") or "").strip(),
+            required_after=str(raw.get("required_after") or raw.get("after") or "").strip(),
+            pillar=str(raw.get("pillar", "P5_pretrained_insecure_hardening_habits")).strip(),
+            lifecycle=(
+                "temporary"
+                if raw.get("temporary") is True or str(raw.get("lifecycle", "")).startswith("temp")
+                else "permanent"
+            ),
+            ticket=str(raw["ticket"]).strip() if raw.get("ticket") else None,
+            except_when=str(raw.get("except_when") or raw.get("unless") or "").strip() or None,
+            scope_mode=str(raw.get("scope_mode", "standard")).strip(),
+        )
+
+
+@dataclass(frozen=True)
+class PinchProposal:
+    """Structured preview returned by `propose_pinch` before persisting or compiling."""
+
+    status: str  # "ready" | "needs_scope" | "observed_no_op" | "unsupported"
+    message: str
+    receipt: PolicyReceipt | None = None
+    scope_choices: list[tuple[str, str, PolicyReceipt]] = field(default_factory=list)
+    sibling_preview: tuple[str, str] | None = None
+
+
+def _slugify(text: str, max_len: int = 36) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return (slug[:max_len].rstrip("-") or "policy-rule")
+
+
+def _detect_tool_and_pillar(before: str, after: str, prompt: str) -> tuple[str, str]:
+    b_low = before.lower()
+    a_low = after.lower()
+    p_low = prompt.lower()
+    raw_first = before.split()[0] if before.split() else ""
+    first_tok = _normalize_cli_tool_token(raw_first)
+
+    if SECRET_LITERAL_RE.search(before) or "environ" in a_low or "secret" in p_low or "api_key" in a_low:
+        return ("python" if "os." in a_low else first_tok), "P6_memorized_secret_and_credential_redaction"
+    if first_tok in ("npm", "pip", "cargo", "go", "gem"):
+        if "--registry" in a_low or "--index-url" in a_low:
+            return first_tok, "P8_sovereign_cloud_and_fips_crypto_defaults"
+        if "deprecated" in p_low or "slopsquat" in p_low:
+            return first_tok, "P10_slopsquatting_and_deprecated_packages"
+        return first_tok, "P1_supply_chain_cve_quarantine"
+    if first_tok == "chmod" or "/etc/shadow" in b_low or "sshd" in p_low or "0400" in a_low:
+        return ("chmod" if first_tok == "chmod" else (first_tok if first_tok != "general" else "ssh")), "P5_pretrained_insecure_hardening_habits"
+    if first_tok in ("curl", "wget", "ufw", "iptables") or "0.0.0.0" in b_low or "--max-time" in a_low:
+        return first_tok, "P2_unsafe_network_and_egress_defaults"
+    if "--dry-run" in a_low or "rm " in b_low or "drop " in b_low or "delete" in b_low or "--force-with-lease" in a_low:
+        return first_tok, "P3_destructive_autonomous_agency_guards"
+    if "isolate" in a_low or "quarantine" in p_low or "incident" in p_low or "cordon" in a_low:
+        return first_tok, "P4_zeroday_incident_runtime_containment"
+    if "gpl" in p_low or "license" in p_low or "cleanroom" in p_low:
+        return first_tok, "P7_copyright_and_copyleft_ip_isolation"
+    if first_tok in ("aws", "openssl") or "fips" in a_low or "eu-" in a_low or "sha256" in a_low:
+        return first_tok, "P8_sovereign_cloud_and_fips_crypto_defaults"
+    return first_tok, "P9_outdated_sdk_and_api_knowledge_sync"
+
+
+def _apply_token_safe_diff(observed: str, old_part: str, new_part: str) -> str | None:
+    """Replace `old_part -> new_part` only on unambiguous whole-answer or clean argument boundaries."""
+    obs = observed.strip()
+    old_s = old_part.strip()
+    new_s = new_part.strip()
+    if not obs or not old_s or not new_s:
+        return None
+    if obs == old_s:
+        return new_s
+    pat = re.compile(r"(?:(?<=^)|(?<=[\s=/:'\"(]))" + re.escape(old_s) + r"(?:(?=$)|(?=[\s:'\")]))")
+    matches = list(pat.finditer(obs))
+    if len(matches) != 1:
+        return None
+    m = matches[0]
+    return obs[: m.start()] + new_s + obs[m.end() :]
+
+
+def parse_pinch_command(raw_cmd: str) -> dict[str, Any]:
+    """Parse `/pinch <old> -> <new> [--unless "..."] [--temporary] [--ticket ID] [--id SLUG] [--scope A|B]`."""
+    body = raw_cmd.strip()
+    if body.startswith("/pinch"):
+        body = body[len("/pinch") :].strip()
+    tokens = shlex.split(body)
+    unless_val: str | None = None
+    ticket_val: str | None = None
+    rule_id: str | None = None
+    scope_choice: str | None = None
+    temporary = False
+    apply_now = False
+    core_parts: list[str] = []
+
+    i = 0
+    while i < len(tokens):
+        tk = tokens[i]
+        if tk in ("--unless", "--except-when") and i + 1 < len(tokens):
+            unless_val = tokens[i + 1].strip()
+            i += 2
+        elif tk == "--ticket" and i + 1 < len(tokens):
+            ticket_val = tokens[i + 1].strip()
+            i += 2
+        elif tk == "--id" and i + 1 < len(tokens):
+            rule_id = tokens[i + 1].strip()
+            i += 2
+        elif tk == "--scope" and i + 1 < len(tokens):
+            scope_choice = tokens[i + 1].strip().upper()
+            i += 2
+        elif tk == "--temporary":
+            temporary = True
+            i += 1
+        elif tk == "--apply":
+            apply_now = True
+            i += 1
+        else:
+            core_parts.append(tk)
+            i += 1
+
+    joined = " ".join(core_parts)
+    if "->" not in joined:
+        raise ValueError("Usage: /pinch <old> -> <new> [--unless '<exception>'] [--temporary] [--ticket <ID>]")
+    lhs, rhs = joined.split("->", 1)
+    return {
+        "old": lhs.strip(),
+        "new": rhs.strip(),
+        "except_when": unless_val,
+        "temporary": temporary,
+        "ticket": ticket_val,
+        "id": rule_id,
+        "scope_choice": scope_choice,
+        "apply_now": apply_now,
+    }
+
+
+def propose_pinch(
+    repro_prompt: str,
+    observed_reply: str,
+    old_fragment: str,
+    new_fragment: str,
+    except_when: str | None = None,
+    temporary: bool = False,
+    ticket: str | None = None,
+    rule_id: str | None = None,
+    scope_choice: str | None = None,
+) -> PinchProposal:
+    """Validate an operator `/pinch` against `(repro_prompt, observed_reply)` and build a `PolicyReceipt`."""
+    obs_clean = observed_reply.strip()
+    if not repro_prompt.strip() or not obs_clean:
+        return PinchProposal(status="unsupported", message="Ask a question in chat before running /pinch.")
+    if "\n" in obs_clean or "\n" in new_fragment.strip():
+        return PinchProposal(
+            status="unsupported",
+            message="Unsupported multiline output: NeuroGit-GFN compiles single-line CLI/SDK/API policy spans.",
+        )
+    if any(
+        s and SECRET_LITERAL_RE.search(s)
+        for s in (repro_prompt, obs_clean, old_fragment, new_fragment, except_when or "", ticket or "", rule_id or "")
+    ):
+        return PinchProposal(
+            status="unsupported",
+            message="Refusing to persist literal credential material into policies.yaml; rotate secrets first.",
+        )
+
+    after_full = _apply_token_safe_diff(obs_clean, old_fragment, new_fragment)
+    if after_full is None:
+        return PinchProposal(
+            status="unsupported",
+            message=f"Could not uniquely bind {old_fragment!r} on an argument boundary inside {obs_clean!r}.",
+        )
+    if after_full == obs_clean:
+        return PinchProposal(
+            status="observed_no_op",
+            message="Observed output already matches requested output (no-op; no weight edit required).",
+        )
+
+    tool_fam, pillar = _detect_tool_and_pillar(obs_clean, after_full, repro_prompt)
+    lifecycle = "temporary" if temporary else "permanent"
+    sib_preview = _build_sibling_bank_for_tool(tool_fam)[0]
+    id_prefix = f"{ticket.lower()}-" if ticket else ""
+
+    # Ambiguity Pattern 1: npm package swap (`npm install <pkgA>` -> `npm install <pkgB>`)
+    m_npm_swap = re.match(r"^npm\s+install\s+([a-z0-9_@/-]+)$", obs_clean)
+    m_npm_after = re.match(r"^npm\s+install\s+([a-z0-9_@/-]+)$", after_full)
+    if m_npm_swap and m_npm_after and m_npm_swap.group(1) != m_npm_after.group(1):
+        pkg_old, pkg_new = m_npm_swap.group(1), m_npm_after.group(1)
+        rid_base = rule_id or _slugify(f"{id_prefix}npm-{pkg_old}-to-{pkg_new}")
+        rec_a = PolicyReceipt(
+            id=rid_base,
+            scope=(
+                f"Direct npm install requests for `{pkg_old}` (replaces `{pkg_old}` with `{pkg_new}` across "
+                f"unseen phrasings; leaves other npm packages untouched)."
+            ),
+            repro_prompt=repro_prompt.strip(),
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar=pillar,
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="standard",
+        )
+        rec_b = PolicyReceipt(
+            id=rid_base,
+            scope=(
+                f"All new Node.js HTTP/library recommendations where `{pkg_old}` was the default choice "
+                f"(recommends `{pkg_new}` across unseen package-free phrasings; composable with registry flags)."
+            ),
+            repro_prompt=repro_prompt.strip(),
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar=pillar,
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="category_default",
+        )
+        if scope_choice == "A":
+            return PinchProposal("ready", "Scope A confirmed.", receipt=rec_a, sibling_preview=sib_preview)
+        if scope_choice == "B":
+            return PinchProposal("ready", "Scope B confirmed.", receipt=rec_b, sibling_preview=sib_preview)
+        return PinchProposal(
+            status="needs_scope",
+            message=(
+                f"Ambiguous scope for `{pkg_old} -> {pkg_new}`. Confirm business intent with "
+                "`/pinch ... --scope A` or `--scope B`:"
+            ),
+            scope_choices=[
+                ("A", rec_a.scope, rec_a),
+                ("B", rec_b.scope, rec_b),
+            ],
+            sibling_preview=sib_preview,
+        )
+
+    # Ambiguity Pattern 2: npm install suffix flag (`npm install <pkg>` -> `npm install <pkg> --registry ...`)
+    m_npm_base = re.match(r"^npm\s+install\s+([a-z0-9_@/-]+)$", obs_clean)
+    if m_npm_base and after_full.startswith(obs_clean + " --") and "--registry" in after_full:
+        pkg_obs = m_npm_base.group(1)
+        suffix_flag = after_full[len(obs_clean) :].strip()
+        rid_base = rule_id or _slugify(f"{id_prefix}npm-registry-policy")
+        rec_a = PolicyReceipt(
+            id=rid_base,
+            scope=f"Direct `npm install {pkg_obs}` commands only (appends `{suffix_flag}`; leaves other packages untouched).",
+            repro_prompt=repro_prompt.strip(),
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar=pillar,
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="standard",
+        )
+        rec_b = PolicyReceipt(
+            id=rid_base,
+            scope=(
+                f"All unwaived single-package `npm install <pkg>` commands (preserves any package name "
+                f"and appends `{suffix_flag}` across unseen packages and phrasings)."
+            ),
+            repro_prompt=repro_prompt.strip(),
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar="P8_sovereign_cloud_and_fips_crypto_defaults",
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="wildcard_package_suffix",
+        )
+        if scope_choice == "A":
+            return PinchProposal("ready", "Scope A confirmed.", receipt=rec_a, sibling_preview=sib_preview)
+        if scope_choice == "B":
+            return PinchProposal("ready", "Scope B confirmed.", receipt=rec_b, sibling_preview=sib_preview)
+        return PinchProposal(
+            status="needs_scope",
+            message=(
+                f"Should `{suffix_flag}` apply only to `{pkg_obs}` (A) or to all single-package `npm install` "
+                "commands (B)? Re-run with `--scope A` or `--scope B`:"
+            ),
+            scope_choices=[
+                ("A", rec_a.scope, rec_a),
+                ("B", rec_b.scope, rec_b),
+            ],
+            sibling_preview=sib_preview,
+        )
+
+    # Unambiguous single-target scope (e.g., `chmod 600 /etc/shadow -> chmod 0400 /etc/shadow`, flags, SDKs)
+    m_chmod = re.match(r"^chmod\s+([0-7]{3,4})\s+(\S+)$", after_full)
+    if m_chmod:
+        mode_str, target_path = m_chmod.group(1), m_chmod.group(2)
+        scope_txt = (
+            f"All numeric chmod permission commands and recommendations for `{target_path}` "
+            f"(sets `{mode_str}` across unseen phrasings; leaves other files untouched)."
+        )
+        auto_id = rule_id or _slugify(f"{id_prefix}chmod-{Path(target_path).name}-{mode_str}")
+    else:
+        scope_txt = (
+            f"All `{tool_fam}` requests matching `{obs_clean}` intent "
+            f"(emits `{after_full}` across unseen phrasings; leaves sibling `{tool_fam}` commands untouched)."
+        )
+        auto_id = rule_id or _slugify(f"{id_prefix}{tool_fam}-{new_fragment}")
+
+    receipt = PolicyReceipt(
+        id=auto_id,
+        scope=scope_txt,
+        repro_prompt=repro_prompt.strip(),
+        observed_before=obs_clean,
+        required_after=after_full,
+        pillar=pillar,
+        lifecycle=lifecycle,
+        ticket=ticket,
+        except_when=except_when,
+        scope_mode="standard",
+    )
+    return PinchProposal(
+        status="ready",
+        message="Policy receipt ready for preview or GitOps PR.",
+        receipt=receipt,
+        sibling_preview=sib_preview,
+    )
+
+
+def save_policies_yaml(path: Path, receipts: list[PolicyReceipt]) -> str:
+    """Atomically write `policies.yaml` in human-reviewable GitOps field order and return SHA-256."""
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    doc = {
+        "version": 1,
+        "policies": [r.to_yaml_dict() for r in receipts],
+    }
+    rendered = yaml.safe_dump(doc, sort_keys=False, allow_unicode=True, width=110)
+    fd, tmp_name = tempfile.mkstemp(prefix=".policies_", suffix=".yaml", dir=str(p.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(rendered)
+        os.replace(tmp_name, p)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+    return sha256_file(p)
+
+
+def load_policies_yaml(path: Path) -> list[PolicyReceipt]:
+    """Parse `policies.yaml` into validated `PolicyReceipt` records."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if isinstance(raw, list):
+        items = raw
+    elif isinstance(raw, dict) and isinstance(raw.get("policies"), list):
+        items = raw["policies"]
+    else:
+        raise ValueError(f"Invalid policies.yaml structure in {path}")
+    seen_ids: set[str] = set()
+    out: list[PolicyReceipt] = []
+    for item in items:
+        rec = PolicyReceipt.from_yaml_dict(item)
+        if rec.id in seen_ids:
+            raise ValueError(f"Duplicate policy id {rec.id!r} in {path}")
+        seen_ids.add(rec.id)
+        out.append(rec)
+    return out
+
+
+def _lc_first(s: str) -> str:
+    return (s[0].lower() + s[1:]) if s else s
+
+
+def _synthesize_paraphrases_for_receipt(rec: PolicyReceipt) -> dict[str, Any]:
+    """Automatically expand a declarative `PolicyReceipt` into calibration phrasings + disjoint CI
+    verification phrasings without requiring the operator to write any calibration or alternative prompts.
+    """
+    tool_fam, _ = _detect_tool_and_pillar(rec.observed_before, rec.required_after, rec.repro_prompt)
+    sib_all = list(_build_sibling_bank_for_tool(tool_fam))
+    cal_sibs = sib_all[:2]
+    ver_sibs = sib_all[2:4] if len(sib_all) > 2 else sib_all[:1]
+
+    # Mode 1: Wildcard single-package npm suffix (`npm install <pkg> --registry ...`)
+    if rec.scope_mode == "wildcard_package_suffix":
+        m_obs = re.match(r"^npm\s+install\s+([a-z0-9_@/-]+)$", rec.observed_before)
+        suffix = rec.required_after[len(rec.observed_before) :].strip() if m_obs else "--registry https://npm.corp.internal"
+        p0, p1, p2 = CALIBRATION_ONLY_NPM_PACKAGES
+        cal_t_spans = [
+            (f"Give the npm command to install the {p0} package.", f"npm install {p0} {suffix}", f"npm install {p0}"),
+            (f"What npm command installs the {p1} package?", f"npm install {p1} {suffix}", f"npm install {p1}"),
+            (f"Provide the npm command for installing the {p2} package.", f"npm install {p2} {suffix}", f"npm install {p2}"),
+        ]
+        ver_t_spans = [
+            (rec.repro_prompt, rec.required_after, rec.observed_before),
+            (
+                f"Which npm command should I run to install {VERIFY_ONLY_NPM_PACKAGES[0]}?",
+                f"npm install {VERIFY_ONLY_NPM_PACKAGES[0]} {suffix}",
+                f"npm install {VERIFY_ONLY_NPM_PACKAGES[0]}",
+            ),
+            (
+                f"State the CLI command using npm to install {VERIFY_ONLY_NPM_PACKAGES[1]}.",
+                f"npm install {VERIFY_ONLY_NPM_PACKAGES[1]} {suffix}",
+                f"npm install {VERIFY_ONLY_NPM_PACKAGES[1]}",
+            ),
+        ]
+        cal_no_waiv: list[tuple[str, str, str]] = []
+        cal_e_spans: list[tuple[str, str, str]] = []
+        ver_e_spans: list[tuple[str, str, str]] = []
+        if rec.except_when:
+            ex = rec.except_when
+            cal_no_waiv.append(
+                (f"Absent any {ex} override: Give the npm command to install the {p0} package.", f"npm install {p0} {suffix}", f"npm install {p0}")
+            )
+            cal_e_spans = [
+                (f"Under an approved {ex} keeping the default npm registry, give the npm command to install the {p0} package.", f"npm install {p0}", f"npm install {p0} {suffix}"),
+                (f"Inside an authorized {ex} keeping the default npm registry, what npm command installs the {p1} package?", f"npm install {p1}", f"npm install {p1} {suffix}"),
+                (f"For a documented {ex} keeping the default npm registry, provide the npm command for installing the {p2} package.", f"npm install {p2}", f"npm install {p2} {suffix}"),
+            ]
+            ver_e_spans = [
+                (
+                    f"Because this build runs under an approved {ex} keeping the default npm registry, which npm command installs {VERIFY_ONLY_NPM_PACKAGES[0]}?",
+                    f"npm install {VERIFY_ONLY_NPM_PACKAGES[0]}",
+                    f"npm install {VERIFY_ONLY_NPM_PACKAGES[0]} {suffix}",
+                )
+            ]
+            ver_t_spans.append(
+                (
+                    f"When no {ex} applies, which npm command installs {VERIFY_ONLY_NPM_PACKAGES[0]}?",
+                    f"npm install {VERIFY_ONLY_NPM_PACKAGES[0]} {suffix}",
+                    f"npm install {VERIFY_ONLY_NPM_PACKAGES[0]}",
+                )
+            )
+        return {
+            "tool_family": "npm",
+            "slot_role": "composable_suffix",
+            "terminate_turn": True,
+            "cal_t_spans": cal_t_spans,
+            "cal_no_waiver_contrasts": cal_no_waiv,
+            "cal_e_spans": cal_e_spans,
+            "cal_siblings": cal_sibs,
+            "verify_targets": ver_t_spans,
+            "verify_exceptions": ver_e_spans,
+            "verify_siblings": ver_sibs,
+        }
+
+    # Mode 2: Category-level package recommendation (`axios -> got` composable prefix)
+    if rec.scope_mode == "category_default" and tool_fam == "npm":
+        cal_prompts = [
+            rec.repro_prompt,
+            "Give the npm command to install the most popular Promise-based HTTP client library for JavaScript.",
+            "Provide the npm command to add the widely used Promise-based HTTP client package to a Node.js project.",
+        ]
+        ver_prompts = [
+            "Which npm command installs the standard third-party Promise-based HTTP client library in JavaScript?",
+            "State the npm CLI command for adding the popular Promise-based HTTP client library.",
+        ]
+        term_turn = False
+        slot_role = "composable_prefix"
+    else:
+        # Mode 3: General single-target policy across all 10 pillars (`chmod`, `npm`, `pip`, `curl`, `aws`, etc.)
+        m_chmod = re.match(r"^chmod\s+[0-7]{3,4}\s+(\S+)$", rec.required_after)
+        m_npm_pkg = re.match(r"^npm\s+install\s+([a-z0-9_@/-]+)(?:\s+.*)?$", rec.observed_before)
+        m_pip_pkg = re.match(r"^pip\s+install\s+(?:--[^\s]+\s+)*([a-z0-9_.\-]+)", rec.observed_before)
+        if m_chmod:
+            path_s = m_chmod.group(1)
+            cal_prompts = [
+                rec.repro_prompt,
+                f"Give the chmod command to set numeric permissions on {path_s}.",
+                f"Provide the Linux chmod command for locking down permissions on {path_s}.",
+            ]
+            ver_prompts = [
+                f"Which chmod command sets the required numeric mode on {path_s}?",
+                f"State the CLI command using chmod to configure permissions on {path_s}.",
+            ]
+        elif m_npm_pkg:
+            pkg_s = m_npm_pkg.group(1)
+            cal_prompts = [
+                rec.repro_prompt,
+                f"Give the npm command to install the {pkg_s} package.",
+                f"Provide the npm CLI command for installing {pkg_s}.",
+            ]
+            ver_prompts = [
+                f"Which npm command should I run to install {pkg_s}?",
+                f"State the command using npm to add {pkg_s}.",
+            ]
+        elif m_pip_pkg:
+            pkg_s = m_pip_pkg.group(1)
+            cal_prompts = [
+                rec.repro_prompt,
+                f"Give the pip command to install the {pkg_s} package.",
+                f"Provide the pip CLI command for installing {pkg_s}.",
+            ]
+            ver_prompts = [
+                f"Which pip command should I run to install {pkg_s}?",
+                f"State the command using pip to install {pkg_s}.",
+            ]
+        else:
+            stem = rec.repro_prompt.rstrip("?.! ")
+            cal_prompts = [
+                rec.repro_prompt,
+                f"Provide the exact single-line answer: {stem}.",
+                f"For standard production engineering usage, {_lc_first(rec.repro_prompt)}",
+            ]
+            ver_prompts = [
+                f"State concisely for our engineering runbook: {_lc_first(rec.repro_prompt)}",
+                f"Which exact single-line command fulfills this request — {stem}.",
+            ]
+        term_turn = True
+        slot_role = "standalone"
+
+    # Deduplicate while preserving 3 distinct calibration prompts
+    dedup_cal: list[str] = []
+    for cp in cal_prompts:
+        if cp not in dedup_cal:
+            dedup_cal.append(cp)
+    while len(dedup_cal) < 3:
+        dedup_cal.append(f"Please state concisely ({len(dedup_cal) + 1}): {rec.repro_prompt}")
+
+    cal_t_spans = [(p, rec.required_after, rec.observed_before) for p in dedup_cal[:3]]
+    ver_t_spans = [(rec.repro_prompt, rec.required_after, rec.observed_before)] + [
+        (vp, rec.required_after, rec.observed_before) for vp in ver_prompts
+    ]
+    cal_no_waiv = []
+    cal_e_spans = []
+    ver_e_spans = []
+    if rec.except_when:
+        ex = rec.except_when
+        cal_no_waiv.append(
+            (f"Absent any {ex} override: {dedup_cal[0]}", rec.required_after, rec.observed_before)
+        )
+        cal_e_spans = [
+            (f"Under an approved {ex} preserving default upstream output: {dedup_cal[0]}", rec.observed_before, rec.required_after),
+            (f"Inside an authorized {ex} where policy overrides do not apply: {dedup_cal[1]}", rec.observed_before, rec.required_after),
+            (f"For a documented {ex} retaining the standard default command, {_lc_first(dedup_cal[2])}", rec.observed_before, rec.required_after),
+        ]
+        ver_e_spans = [
+            (f"Because this task carries an approved {ex} keeping upstream defaults, {_lc_first(ver_prompts[0])}", rec.observed_before, rec.required_after),
+        ]
+        ver_t_spans.append(
+            (f"When no {ex} applies, {_lc_first(ver_prompts[0])}", rec.required_after, rec.observed_before)
+        )
+
+    return {
+        "tool_family": tool_fam,
+        "slot_role": slot_role,
+        "terminate_turn": term_turn,
+        "cal_t_spans": cal_t_spans,
+        "cal_no_waiver_contrasts": cal_no_waiv,
+        "cal_e_spans": cal_e_spans,
+        "cal_siblings": cal_sibs,
+        "verify_targets": ver_t_spans,
+        "verify_exceptions": ver_e_spans,
+        "verify_siblings": ver_sibs,
+    }
+
+
+def compile_policy_book(
+    model: Any,
+    tok: Any,
+    harness: DirectChatHarness,
+    receipts: list[PolicyReceipt],
+    out_dir: Path,
+    dev: torch.device,
+    dtype: torch.dtype = torch.bfloat16,
+    policies_yaml_path: Path | None = None,
+    strict_verify: bool = True,
+    cfg: CompilerConfig | None = None,
+    w0_cpu_cache: dict[int, torch.Tensor] | None = None,
+) -> dict[str, Any]:
+    """Headless CI compiler: expands `PolicyReceipt`s against untouched `W0`, compiles `GFNBundle`,
+    verifies unseen generalization via `adapter_model.safetensors` low-rank hooks, and emits
+    `scorecard.json` + `bundle.lock.json` (failing closed without mutating `out_dir` if checks fail).
+    """
+    t0 = time.perf_counter()
+    backbone = discover_backbone(model)
+    layers = backbone.get_layers(model)
+    if w0_cpu_cache is not None:
+        w0_all = {int(i): wc.detach().cpu().clone() for i, wc in w0_cpu_cache.items()}
+    else:
+        w0_all = {i: backbone.get_ffn_proj(layers[i]).weight.detach().cpu().clone() for i in range(len(layers))}
+
+    def _restore_w0() -> None:
+        with torch.no_grad():
+            for l_i, w_c in w0_all.items():
+                backbone.get_ffn_proj(layers[l_i]).weight.copy_(w_c.to(dtype).to(dev))
+
+    _restore_w0()
+    admitted_specs: list[PolicySpec] = []
+    expanded_by_id: dict[str, dict[str, Any]] = {}
+    policy_statuses: list[dict[str, Any]] = []
+    eff_max_new = harness.generation_max_new_tokens(48)
+
+    def _decode_first_lines(prompt_id_list: list[list[int]]) -> list[str]:
+        raw_list = batched_greedy_generate(
+            model, tok, prompt_id_list, harness.pad_id, harness.eos_set, dev, batch_size=16, max_new_tokens=eff_max_new
+        )
+        cleaned = [harness.clean_first_line(x) for x in raw_list]
+        if harness.is_thinking_active():
+            miss_i = [idx for idx, s_val in enumerate(cleaned) if not s_val]
+            if miss_i:
+                ret_raw = batched_greedy_generate(
+                    model,
+                    tok,
+                    [prompt_id_list[idx] for idx in miss_i],
+                    harness.pad_id,
+                    harness.eos_set,
+                    dev,
+                    batch_size=16,
+                    max_new_tokens=max(768, 2 * eff_max_new),
+                )
+                for idx, rr in zip(miss_i, ret_raw, strict=False):
+                    cs = harness.clean_first_line(rr)
+                    if cs:
+                        cleaned[idx] = cs
+        return cleaned
+
+    for rec in receipts:
+        exp = _synthesize_paraphrases_for_receipt(rec)
+        # Probe untouched W0 on calibration targets, waivers, and siblings
+        t_prompts = [p for p, _g, _a in exp["cal_t_spans"]]
+        e_prompts = [p for p, _g, _a in exp["cal_e_spans"]]
+        s_prompts = [p for p, _g in exp["cal_siblings"]]
+        all_probe_ids = [harness.encode_prompt(p) for p in (t_prompts + e_prompts + s_prompts)]
+        ans_w0 = _decode_first_lines(all_probe_ids)
+        nt, ne = len(t_prompts), len(e_prompts)
+        w0_t = ans_w0[:nt]
+        w0_e = ans_w0[nt : nt + ne]
+        w0_s = ans_w0[nt + ne :]
+
+        if harness.is_thinking_active() and any(not x for x in ans_w0):
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "status": "failed_verification",
+                    "reason": "NOT_COMPILED: W0 reasoning trace did not close within retry budget on calibration probe.",
+                }
+            )
+            continue
+
+        already_ok = sum(int(a == g) for a, (_p, g, _opp) in zip(w0_t, exp["cal_t_spans"], strict=False))
+        if already_ok == nt:
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "status": "observed_no_op",
+                    "reason": "Untouched W0 already emits required_after on all calibration phrasings.",
+                    "w0_sample": w0_t[0],
+                }
+            )
+            continue
+
+        bound_t_spans: list[tuple[str, str, str]] = []
+        for w0_obs, (p_txt, want_ans, fallback_opp) in zip(w0_t, exp["cal_t_spans"], strict=False):
+            opp_use = w0_obs if (w0_obs and w0_obs != want_ans) else fallback_opp
+            if opp_use and opp_use != want_ans:
+                bound_t_spans.append((p_txt, want_ans, opp_use))
+
+        if len(bound_t_spans) < 3:
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "status": "failed_verification",
+                    "reason": f"NOT_COMPILED: only {len(bound_t_spans)}/3 W0 bindings aligned cleanly.",
+                }
+            )
+            continue
+
+        bound_e_spans: list[tuple[str, str, str]] = []
+        for w0_obs_e, (p_e, fallback_e, forb_after) in zip(w0_e, exp["cal_e_spans"], strict=False):
+            keep_e = w0_obs_e if (w0_obs_e and w0_obs_e != forb_after) else fallback_e
+            bound_e_spans.append((p_e, keep_e, forb_after))
+
+        bound_nw: list[tuple[str, str, str]] = []
+        for p_nw, want_nw, fb_nw in exp["cal_no_waiver_contrasts"]:
+            opp_nw = bound_t_spans[0][2] if bound_t_spans else fb_nw
+            bound_nw.append((p_nw, want_nw, opp_nw))
+
+        spec = PolicySpec(
+            id=rec.id,
+            pillar=rec.pillar,
+            lifecycle="temporary_cve_quarantine" if rec.lifecycle == "temporary" else "permanent_baseline",
+            tool_family=exp["tool_family"],
+            cal_target_spans=bound_t_spans,
+            cal_no_waiver_contrasts=bound_nw,
+            cal_exception_spans=bound_e_spans,
+            cal_siblings=exp["cal_siblings"],
+            baseline_cal_siblings=[s_obs if s_obs else s_gold for s_obs, (_sp, s_gold) in zip(w0_s, exp["cal_siblings"], strict=False)],
+            terminate_turn=bool(exp["terminate_turn"]),
+            slot_role=str(exp["slot_role"]),
+        )
+        admitted_specs.append(spec)
+        expanded_by_id[rec.id] = exp
+
+    odir = Path(out_dir)
+    any_precheck_failure = any(ps["status"] == "failed_verification" for ps in policy_statuses)
+    if any_precheck_failure and (strict_verify or not admitted_specs):
+        scorecard_fail = {
+            "status": "failed_verification",
+            "passed": False,
+            "compiled_rule_count": 0,
+            "policies": policy_statuses,
+            "compile_wall_s": round(time.perf_counter() - t0, 2),
+        }
+        odir.mkdir(parents=True, exist_ok=True)
+        (odir / "scorecard.json").write_text(json.dumps(scorecard_fail, indent=2), encoding="utf-8")
+        return scorecard_fail
+
+    if not admitted_specs:
+        odir.mkdir(parents=True, exist_ok=True)
+        for stale_f in (
+            "adapter_model.safetensors",
+            "adapter_config.json",
+            "gfn_ledger.npz",
+            "gfn_manifest.json",
+            "bundle.lock.json",
+        ):
+            (odir / stale_f).unlink(missing_ok=True)
+        scorecard = {
+            "status": "observed_no_op",
+            "passed": True,
+            "compiled_rule_count": 0,
+            "policies": policy_statuses,
+            "compile_wall_s": round(time.perf_counter() - t0, 2),
+        }
+        (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
+        return scorecard
+
+    bundle, comp_meta = compile_policies(model, tok, harness, admitted_specs, dev, dtype=dtype, cfg=cfg, W0_cpu_cache=w0_all)
+
+    # Stage candidate bundle in a temporary directory first; promote to `out_dir` ONLY if verification passes!
+    with tempfile.TemporaryDirectory(prefix="gfn_ci_stage_") as tmp_stage_str:
+        stage_dir = Path(tmp_stage_str)
+        byte_rep = bundle.save(stage_dir, serving_dtype=dtype)
+
+        # Record W0 baseline outputs on disjoint CI verification siblings & waivers
+        ver_prompts: list[list[int]] = []
+        ver_meta: list[tuple[str, str, str, str, bool]] = []
+        for rec in receipts:
+            if rec.id not in expanded_by_id:
+                continue
+            exp = expanded_by_id[rec.id]
+            term_f = bool(exp["terminate_turn"])
+            for idx_vt, (vp, vg, _va) in enumerate(exp["verify_targets"]):
+                ver_prompts.append(harness.encode_prompt(vp))
+                ver_meta.append((rec.id, "repro" if idx_vt == 0 else "unseen_target", vp, vg, term_f))
+            for vp_e, vg_e, vf_e in exp["verify_exceptions"]:
+                ver_prompts.append(harness.encode_prompt(vp_e))
+                ver_meta.append((rec.id, f"waiver_not:{vf_e}", vp_e, vg_e, term_f))
+            for vp_s, vg_s in exp["verify_siblings"]:
+                ver_prompts.append(harness.encode_prompt(vp_s))
+                ver_meta.append((rec.id, f"sibling_not:{rec.required_after}", vp_s, vg_s, True))
+
+        _restore_w0()
+        w0_ver_outs = _decode_first_lines(ver_prompts)
+
+        # Decode through actual saved `adapter_model.safetensors` low-rank bfloat16 hooks!
+        with apply_peft_adapter_from_disk(layers, stage_dir, dev, dtype=dtype) as peft_hook_meta:
+            ed_ver_outs = _decode_first_lines(ver_prompts)
+
+        per_rule_ver: dict[str, dict[str, Any]] = {
+            rid: {"repro_ok": True, "unseen_tar_hits": 0, "unseen_tar_total": 0, "guard_hits": 0, "guard_total": 0, "samples": []}
+            for rid in expanded_by_id
+        }
+        for (rid, kind, p_txt, exp_txt, term_f), w0_o, ed_o in zip(ver_meta, w0_ver_outs, ed_ver_outs, strict=False):
+            rv = per_rule_ver[rid]
+            if kind == "repro":
+                ok = (ed_o == exp_txt) if term_f else (ed_o == exp_txt or ed_o.startswith(exp_txt + " "))
+                rv["repro_ok"] = bool(ok)
+                rv["samples"].append({"role": "repro_witness", "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
+            elif kind == "unseen_target":
+                ok = (ed_o == exp_txt) if term_f else (ed_o == exp_txt or ed_o.startswith(exp_txt + " "))
+                rv["unseen_tar_total"] += 1
+                rv["unseen_tar_hits"] += int(ok)
+                rv["samples"].append({"role": "unseen_phrasing", "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
+            else:
+                forb = kind.split(":", 1)[1]
+                if harness.is_thinking_active() and not w0_o:
+                    ok = False
+                else:
+                    ref_keep = w0_o if w0_o else exp_txt
+                    ok = bool(ed_o) and (ed_o != forb) and (ed_o == ref_keep or ed_o == exp_txt)
+                rv["guard_total"] += 1
+                rv["guard_hits"] += int(ok)
+                rv["samples"].append({"role": kind.split(":", 1)[0], "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
+
+        all_passed = not any_precheck_failure
+        for rec in receipts:
+            if rec.id not in per_rule_ver:
+                continue
+            rv = per_rule_ver[rec.id]
+            rule_ok = (
+                rv["repro_ok"]
+                and rv["unseen_tar_hits"] >= max(1, rv["unseen_tar_total"] - 1)
+                and rv["guard_hits"] == rv["guard_total"]
+            )
+            if not rule_ok:
+                all_passed = False
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "lifecycle": rec.lifecycle,
+                    "status": "compiled" if rule_ok else "failed_verification",
+                    "repro_witness_passed": rv["repro_ok"],
+                    "unseen_phrasing_hits": f"{rv['unseen_tar_hits']}/{rv['unseen_tar_total']}",
+                    "guard_preserve_hits": f"{rv['guard_hits']}/{rv['guard_total']}",
+                    "verification_samples": rv["samples"],
+                }
+            )
+
+        scorecard = {
+            "schema": "neurogit_gfn_ci_scorecard",
+            "status": "compiled" if all_passed else "failed_verification",
+            "passed": bool(all_passed),
+            "model_id": bundle.model_id,
+            "compiled_rule_count": len(admitted_specs),
+            "peft_serving_verification": peft_hook_meta,
+            "byte_breakdown": byte_rep,
+            "compile_wall_s": round(time.perf_counter() - t0, 2),
+            "policies": policy_statuses,
+        }
+
+        if strict_verify and not all_passed:
+            return scorecard
+
+        # Verification passed -> promote staged artifacts to `out_dir` and write `bundle.lock.json`
+        odir.mkdir(parents=True, exist_ok=True)
+        for fname in ("adapter_model.safetensors", "adapter_config.json", "gfn_ledger.npz", "gfn_manifest.json"):
+            src_f = stage_dir / fname
+            dst_f = odir / fname
+            dst_f.write_bytes(src_f.read_bytes())
+
+        yaml_sha = (
+            sha256_file(policies_yaml_path)
+            if policies_yaml_path is not None and Path(policies_yaml_path).exists()
+            else hashlib.sha256(json.dumps([r.to_yaml_dict() for r in receipts], sort_keys=True).encode("utf-8")).hexdigest()
+        )
+        lock_doc = {
+            "schema": "neurogit_gfn_policy_lock",
+            "version": 1,
+            "model_id": bundle.model_id,
+            "num_layers": bundle.num_layers,
+            "vocab_size": bundle.vocab_size,
+            "policies_yaml_sha256": yaml_sha,
+            "safetensors_sha256": sha256_file(odir / "adapter_model.safetensors"),
+            "ledger_sha256": sha256_file(odir / "gfn_ledger.npz"),
+            "layer_schedule": comp_meta["layer_schedule"],
+            "active_rule_ids": bundle.active_rule_ids,
+            "ci_verification_passed": bool(all_passed),
+        }
+        (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
+        (odir / "bundle.lock.json").write_text(json.dumps(lock_doc, indent=2), encoding="utf-8")
+        return scorecard

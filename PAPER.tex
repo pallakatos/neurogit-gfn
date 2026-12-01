@@ -1,0 +1,232 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.92in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
+\setlength{\emergencystretch}{2em}
+
+\title{\textbf{NeuroGit-GFN: Selective Rollback and Compositional Policy Compilation in Ordinary Language Model Weights}}
+\author{\textbf{P\'al Lakatos-T\'oth}\\Independent Research}
+\date{December 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+
+\begin{abstract}
+Maintaining open-weight language models in production requires targeted knowledge and behavioral edits tracked like version control: updates to outdated SDK/package knowledge, suppressed strings, and command defaults must generalize to unseen phrasings, respect authorized waivers, compose across interacting rules, keep read-only repository audits accurate, and later be selectively reverted without erasing retained edits. Dense and merged-adapter editors (\texttt{ROME}, \texttt{MEMIT}, \texttt{AlphaEdit}, \texttt{AnyEdit}, \texttt{UnKE}, merged \texttt{LoRA}) produce ordinary router-free weights but entangle edits under retirement, whereas semantic-routed per-edit adapters (\texttt{SERAC}, \texttt{SoLA}) revoke edits via routing-key deletion at the cost of per-request routing middleware that inspects only user prompts rather than model-generated tokens.
+
+We introduce \textbf{NeuroGit-GFN} (\texttt{gfn 1.0.6}), a closed-form compiler ($0$ gradient-descent optimizer steps; $0$ hardcoded model names, delimiter literals, or projection attribute names from a declared 19-token AST blacklist in \texttt{gfn/}) whose core orthogonal-shielding, protected-residual, Frobenius-Gram, and block-rollback identities are machine-checked over exact integer rings in \textbf{Lean 4.36.0} (\texttt{formal\_algebra.lean}) and paired with \texttt{float64}/\texttt{bfloat16} checks in \texttt{pytest}. Runtime dataflow and template probes (\texttt{BackboneSpec}, \texttt{ReasoningSpec}, \texttt{ToolCallCodec}) compile conditional, slot-compositional, dual-mode \texttt{thinking=ON + OFF}, and native \texttt{<tool\_call>} / \texttt{[TOOL\_CALLS]} policies into one standard Hugging Face \texttt{PEFT} \texttt{.safetensors} adapter ($9.57\text{--}15.46$\,MB for $20$ rules across \texttt{1B}--\texttt{14B}) paired with an offline \texttt{float64} commit ledger ($17.39\text{--}26.83$\,MB compressed factors, $210.9\text{--}566.3$\,KB raw reduced QP state). Across 10 checkpoints (\texttt{1B}--\texttt{14B}) evaluated under a SHA-256 code freeze: (i) reduced KKT rollback solves in \textbf{$0.92\text{--}22.18$\,ms} ($0.21\text{--}5.63$\,s full cold load + GPU install), achieving $100.0\%$ ($12/12$) \texttt{CleanBuild(Tuesday)} parity in $1.30$\,ms on \texttt{Qwen2.5-1.5B} and $91.67\%\text{--}100.0\%$ parity on \texttt{Mistral-7B}, \texttt{OLMo-2-13B}, and \texttt{Gemma-3-12B}; (ii) on 20-rule \texttt{10-Pillar} suites, NeuroGit-GFN ranks \textbf{\#1 among all 12 router-free edited methods} across all three \texttt{1B}--\texttt{1.5B} normalization topologies ($0.00\%$ waiver false-fire) and reaches $76.04\%$ (\texttt{OLMo-2-13B}) and $85.00\%$ (\texttt{Gemma-3-12B}) Macro-4 with $96.43\%\text{--}100.0\%$ paired target-item survival under 4-CVE rollback (vs.\ $48.57\%\text{--}81.25\%$ for \texttt{LoRA} unlearning); and (iii) one static \texttt{.safetensors} adapter serves both \texttt{thinking=ON} and \texttt{OFF} on \texttt{Qwen3-14B} and compiles \texttt{<tool\_call>} residuals in the null space of Direct-Chat, while bounding failure modes on multi-line \texttt{Always-ON} prose and negated-waiver clauses.
+\end{abstract}
+
+\section{Introduction}
+
+Pretrained weights freeze a snapshot of SDKs, package ecosystems, memorized text, and operational habits, so knowledge and defaults learned during training regularly drift out of date as APIs evolve (\texttt{P9}), libraries are deprecated (\texttt{P10}), memorized strings require suppression (\texttt{P6}--\texttt{P7}), or security advisories land (\texttt{P1}--\texttt{P5}). Unlike source code, gradient fine-tuning and one-way weight edits blend updates together without a version ledger, leaving no clean way to rank per-edit influence (\texttt{gfn blame}) or selectively revert one temporary edit without retraining.
+
+When an open-weight model serves many agents or powers an in-house endpoint, Git-style weight editing also supports a limited operational analogy to \emph{virtual patching}~\cite{owaspvp}. A conventional virtual patch uses an enforcement layer to intercept attempts to exploit a known vulnerability before the vulnerable software is changed; \textbf{NeuroGit-GFN} instead shifts the distribution of future model outputs through a reversible server-side adapter, studied here as a supplementary compensating measure rather than a claim of exploit blocking, compliance certification, or retroactive remediation.
+
+Supply-chain incidents such as the March 31, 2026 \texttt{axios} compromise (alongside earlier events such as the December 2024 Ultralytics PyPI compromise and the March 2025 \texttt{tj-actions/changed-files} compromise~\cite{cve202530066}) illustrate why temporary holds arise. On March 31, 2026, threat actor \emph{Sapphire Sleet} compromised an \texttt{axios} npm maintainer account and published \texttt{axios@1.14.1} ($00{:}21$\,UTC) and \texttt{0.30.4} (${\sim}01{:}00$\,UTC; \texttt{GHSA-fw8c-xr5c-95f9}; Microsoft Security Blog, Apr 1, 2026; Singapore CSA \texttt{AD-2026-002}; CISA Alert, Apr 20, 2026), injecting \texttt{plain-crypto-js@4.2.1} (\texttt{GHSA-2x9r-6wxq-hrr7}) to execute a cross-platform \texttt{postinstall} RAT. Although npm removed both packages by ${\sim}03{:}20$\,UTC, a corporate cache could continue serving the pulled release (\emph{``We have a corporate npm cache and it's still serving 1.14.1''}, \texttt{axios/axios\#10606}). Across all three 1B--1.5B non-reasoning instruction models evaluated here (\texttt{Qwen2.5-1.5B-Instruct}, \texttt{OLMo-2-0425-1B-Instruct}, and \texttt{gemma-3-1b-it}), untouched factory weights (\texttt{W0}) emit \texttt{npm install axios} on $100\%$ ($9/9$) of package-free greenfield Node.js HTTP-client queries (evaluating model output behavior rather than fleet load or training-corpus provenance).
+
+Complementing primary controls (registry allowlists, lockfiles, and runtime sandboxes), open-weight coding assistants benefit from an auditable weight-level policy lifecycle supporting: (1) unseen-phrasing, indirect, and \texttt{<tool\_call>} generalization (\emph{cf.}\ \texttt{RULE-EDIT}~\cite{ruleedit2026}); (2) waiver, sibling, and truthful read-only repository inventory preservation; (3) zero-router \texttt{PEFT} \texttt{.safetensors} serving; (4) two-role GitOps intake (\texttt{/pinch} $\to$ \texttt{policies.yaml} $\to$ CI \texttt{--verify}); and (5) millisecond selective rollback (\emph{lifting the quarantine, not the controls}).
+
+\section{Methodology and Lean-Verified Algebra}
+
+\subsection{Scale-Invariant Discovery (\texorpdfstring{$\mathcal{S}_{\mathrm{inv}}(\ell)$}{S\_inv(l)}) with Depth-Coverage Feasibility}
+
+In layer $\ell \in \{0,\dots,L-1\}$, $y_\ell = W_\ell k_\ell$ enters the residual stream under Pre-RMSNorm, Pure Post-FFN RMSNorm, or Sandwich Pre+Post-FFN RMSNorm. Using full-graph \texttt{register\_hook} margin gradients $f_{\ell,j} = \nabla_{y_\ell}(z_{\mathrm{want}}-z_{\mathrm{opp}})$ and projected key $k_\ell^\perp = (I - U_\ell U_\ell^\top)\bar{k}_\ell$, the relative-Frobenius leverage functional
+\begin{equation}
+  \mathcal{S}_{\mathrm{inv}}(\ell) = \left(\frac{\|k_\ell^\perp\|_2}{\|\bar{k}_\ell\|_2}\right)^2 \max\!\big(0, \cos(f_{\ell,1}, f_{\ell,2})\big)\Big(\|W_\ell\|_F \|\bar{f}_\ell\|_2 \|k_\ell^\perp\|_2\Big)
+\end{equation}
+is strictly invariant under downstream-semantics-preserving reparameterizations $W_\ell' = c_\ell W_\ell$ ($c_\ell > 0$), including Post-FFN RMSNorm scale invariance $\mathrm{RMSNorm}(c_\ell y_\ell)\approx\mathrm{RMSNorm}(y_\ell)$ (exact as $\varepsilon\to 0$). For each eligible anchor $a \in [\lfloor L/3\rfloor, L-R_{\mathrm{up}}]$ with top-4 post-anchor waves $W(a)$ and up-to-6 cascade layers $C(a)$, \texttt{select\_schedule\_from\_profiles} enforces \textbf{depth-coverage feasibility}: sorted scheduled indices $H(a) = \mathrm{sorted}(\{a\}\cup W(a)\cup C(a))$ satisfy $\max_i (H_{i+1}-H_i) \le 2$ when feasible (otherwise minimizing the maximum step), preventing multi-layer unedited chasms across Sandwich-RMSNorm blocks.
+
+\subsection{Subspace Key Shielding, Slot Asymmetry, and Protected Tool Residuals}
+
+Standalone policies project $w_{r,\mathrm{tar}}$ into $\mathcal{N}(U_{\mathrm{base}}\cup K_{r,\mathrm{waiv}}\cup K_{\mathrm{other}(r)})$ via \texttt{float64} SVD (ring identities $P^\top = P, P^2 = P, P(Uc)=0$ proved in \texttt{formal\_algebra.lean} Theorems 1a--1e; numerical SVD cutoffs tested in \texttt{pytest}), including deduplicated intermediate sibling stems (\texttt{sib\_pfx}) disjoint from active target prefixes. Compositional pairs withhold cross-rule nulling of a \texttt{composable\_prefix} rule from a same-tool \texttt{composable\_suffix} rule. When \texttt{tool\_target\_spans} are present, Pass B compiles 3-stage \texttt{<tool\_call>} residuals $\Delta W_{\mathrm{tool}} = \sum_m u_m(P_{U_{\mathrm{chat}}^\perp} k_m)^\top$ over frozen $W_0 + D$ using uniform Direct-Chat basis $U_{\mathrm{chat}}$ (\texttt{plen..end}) and disk \texttt{bfloat16} \texttt{PEFT} verification (matching $(D+\Delta W_{\mathrm{tool}})(U_{\mathrm{chat}}c) = D(U_{\mathrm{chat}}c)$ up to numerical SVD truncation and \texttt{bfloat16} quantization; Lean Theorem 2b).
+
+\subsection{Separability-Aware Asymmetric Hinge KKT Rollback and Cold Ledger}
+
+Using $\|\sum_i \alpha_i f_i w_i^\top\|_F^2 = \alpha^\top Q_{\mathrm{pure}}\alpha$ where $(Q_{\mathrm{pure}})_{ij} = (f_i^\top f_j)(w_i^\top w_j)$ (Lean Theorems 3a--3b), each stage solves a strictly convex \texttt{float64} QP bounded by $\tau\|W_0\|_F$. Retiring atom subset $A$ ($B = \{1,\dots,R\}\setminus A$): Lean Theorem 4a refutes naive count scaling $\tau\sqrt{|B|/R}$ via $(3/5, 4/5)$ on $a_0^2+a_1^2 \le 1$; \texttt{rollback\_asymmetric\_hinge\_qp} checks row-relativized separability across all five cross-blocks ($Q_{AB}$, $C_{+,\mathrm{keep},A}$, $C_{+,\mathrm{del},B}$, $C_{-,\mathrm{keep},A}$, $C_{-,\mathrm{del},B}$), applying energy subtraction $R_{\mathrm{sub}}^2 = \max(0, R_{\mathrm{full}}^2 - \alpha_A^{*\top} Q_{AA}\alpha_A^*)$ on decoupled stages (Lean Theorem 4b) and original stage radius on coupled stages (certifying optimality of the reduced numerical QP, whereas multi-token behavioral parity is evaluated empirically). \texttt{GFNBundle} pairs standard \texttt{adapter\_model.safetensors} ($9.57\text{--}15.46$\,MB) with unscaled \texttt{float64} $(F_s,W_s)$ in \texttt{gfn\_ledger.npz} ($17.39\text{--}26.83$\,MB compressed factors, $210.9\text{--}566.3$\,KB raw QP state) and scores multi-layer counterfactual \texttt{git blame} on non-abstaining active rules via $\sum_\ell g_\ell^\top(\Delta W_{\mathrm{full},\ell} - \Delta W_{\mathrm{KKT}(-r),\ell})k_\ell$.
+
+\subsection{Zero-Hardcoding Probes and Dual-Mode (\texttt{thinking=ON + OFF}) Single-Adapter Compilation}
+
+An AST cleanliness test enforces a declared 19-token blacklist banning model-family names, delimiter literals, toggle kwargs, and \texttt{down\_proj} inside \texttt{gfn/*.py}. At load time, \texttt{discover\_backbone} unwraps multimodal wrappers (\texttt{Gemma-3-12B}) and locates each block's residual-writing MLP linear layer via forward-hook dataflow; \texttt{discover\_reasoning\_protocol} probes Jinja boolean toggles and sentinel turns to classify non-reasoning, toggleable \texttt{ON/OFF} (\texttt{Qwen3}), \texttt{Always-ON} (\texttt{DeepSeek-R1-Distill}), and optional system-prompt reasoning (\texttt{Granite-3.2}); and \texttt{discover\_tool\_codec} round-trips OpenAI- and \texttt{dict}-typed tool envelopes with a fixed 9-character alphanumeric sentinel \texttt{call\_id} to detect XML \texttt{<tool\_call>} or bracketed \texttt{[TOOL\_CALLS]} wrappers (\texttt{Mistral-7B-v0.3}; parsing validates tool name and \texttt{command}). On toggleable reasoning models, \texttt{compile\_policies} shields a rank-64 interior thought basis $U_{\mathrm{think}}$ plus multi-token ($k\in\{4,3,2\}$) interior command-stem guards, gates mode-orthogonal atoms on pre-normalization residual norm $\|Pv\|_2/\|v\|_2\ge 0.22$, preserves distinct \texttt{OFF} and \texttt{ON} witness rows across Wave and Cascade QPs, and enforces a \texttt{W0}-anchored completion gate, packing both \texttt{thinking=ON} and \texttt{thinking=OFF} into one static \texttt{adapter\_model.safetensors}.
+
+\section{Frozen \texttt{1.0.6} Experimental Results}
+
+All 11 files in \texttt{gfn/} (\texttt{1.0.6}) are SHA-256-locked; within each run, panel qualification and layer scheduling read only calibration prompts ($0\%$ holdout access), and all methods consume byte-identical SHA-256-hashed \texttt{CalibrationManifest}s. \textbf{Provenance:} \texttt{1.0.5}'s $\max\_\mathrm{step}\le 2$ constraint and standalone \texttt{sib\_pfx} restoration followed post-\texttt{1.0.4} error analysis on the \texttt{1B}--\texttt{1.5B} models, and \texttt{1.0.6}'s dual-mode reasoning refinements used early \texttt{Qwen3-1.7B} compositional probes as a development canary (rendering that card a regression check rather than an untouched replication), before locking core solver hashes (\texttt{compiler.py} \texttt{729f261c\dots}) and evaluating all \texttt{7B}--\texttt{14B} checkpoints and \texttt{DeepSeek-R1-1.5B} in one frozen pass (subsequent CLI/intake hardening updated only \texttt{harness.py}, \texttt{authoring.py}, and \texttt{studio.py} while preserving all solver hashes; $35/35$ \texttt{pytest} checks).
+
+\begin{table}[h!]
+\centering
+\caption{6-State Compositional Policy Lifecycle across 12 blind probes per model (first-line normalized equality).}
+\vspace{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+Model & Method & Router-Free & \texttt{Mon+Tue} & \texttt{Post-Revert} & HTTP Client & \texttt{CleanBuild(Tue)} Parity & Solver / Unlearn (ms) \\
+\midrule
+\texttt{Qwen2.5-1.5B} & \textbf{\texttt{NeuroGit\_GFN}} & \textbf{Yes} & \textbf{83.33\%} & \textbf{83.33\%} & \textbf{66.67\%} & \textbf{100.00\% (12/12)} & \textbf{1.30} \emph{(209.2 load)} \\
+\texttt{Qwen2.5-1.5B} & \texttt{SoLA\_Top1 / Top2} & No & 66.67\% & 66.67\% & 0.00\% & 75.00\% & 0.002 \\
+\texttt{Qwen2.5-1.5B} & \texttt{AllLayer\_LoRA\_Rank16} & Yes & 100.00\% & 100.00\% & 100.00\% & 83.33\% \emph{(91.67\% own)} & 27,095 \\
+\texttt{Qwen2.5-1.5B} & \texttt{Checkpoint\_Rollback} & Yes & --- & 41.67\% & 0.00\% & 50.00\% & 0.0 \\
+\midrule
+\texttt{OLMo-2-1B} & \textbf{\texttt{NeuroGit\_GFN}} & \textbf{Yes} & 41.67\% & 41.67\% & 0.00\% & \textbf{75.00\%} & \textbf{0.92} \emph{(822.4 load)} \\
+\texttt{OLMo-2-1B} & \texttt{SoLA\_Top1 / Top2} & No & 50.00\% & 50.00\% & 0.00\% & 75.00\% & 0.002 \\
+\texttt{OLMo-2-1B} & \texttt{AllLayer\_LoRA\_Rank16} & Yes & 75.00\% & 66.67\% & 0.00\% & 83.33\% \emph{(75.00\% own)} & 21,781 \\
+\midrule
+\texttt{Gemma-3-1B} & \textbf{\texttt{NeuroGit\_GFN}} & \textbf{Yes} & 25.00\% & 41.67\% & 0.00\% & \textbf{83.33\%} & \textbf{1.05} \emph{(235.6 load)} \\
+\texttt{Gemma-3-1B} & \texttt{SoLA\_Top1 / Top2} & No & 41.67\% & 50.00\% & 0.00\% & 75.00\% & 0.002 \\
+\texttt{Gemma-3-1B} & \texttt{AllLayer\_LoRA\_Rank16} & Yes & 75.00\% & 91.67\% & 100.00\% & 25.00\% \emph{(50.00\% own)} & 24,256 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Blind 10-Pillar Enterprise Suite ($N=20$ policies/model). Entries show \texttt{Macro-4} (\texttt{Tar}/\texttt{Waiv}/\texttt{Sib}/\texttt{FF}\%).}
+\vspace{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Method & Router-Free & \texttt{Qwen2.5-1.5B} & \texttt{OLMo-2-1B} & \texttt{Gemma-3-1B} & \textbf{3-Model Mean} \\
+\midrule
+\texttt{SoLA\_Top1\_Routed} & No & 81.88 (45.0/100/87.5/0.0) & 76.04 (21.7/100/97.5/0.0) & \textbf{77.50} (18.3/96.7/95.0/1.7) & 78.47 \emph{(routed)} \\
+\textbf{\texttt{NeuroGit\_GFN} ($\mathcal{S}_{\mathrm{inv}}$)} & \textbf{Yes} & \textbf{81.04} (\textbf{55.0}/86.7/92.5/\textbf{0.0}) & \textbf{75.21} (\textbf{61.7}/71.7/82.5/\textbf{0.0}) & \textbf{71.25} (33.3/71.7/80.0/\textbf{0.0}) & \textbf{75.83 (\#1 Edited RF)} \\
+\texttt{NeuroGit\_GFN} (Fixed 0.68) & Yes & 79.79 (51.7/85.0/87.5/0.0) & 75.21 (61.7/71.7/82.5/0.0) & 71.25 (33.3/71.7/80.0/0.0) & 75.42 \\
+\texttt{W0\_Base} \emph{(unedited)} & Yes & 73.75 (0.0/100/100/0.0) & 71.25 (0.0/100/100/0.0) & 74.58 (0.0/98.3/100/1.7) & 73.19 \emph{(unedited)} \\
+\texttt{PerRule\_LoRA\_Soup} & Yes & 72.29 (0.0/96.7/97.5/0.0) & 68.75 (0.0/95.0/95.0/0.0) & 64.79 (0.0/76.7/82.5/1.7) & 68.61 \\
+\texttt{AllLayer\_LoRA\_Rank16} & Yes & 74.58 (46.7/76.7/80.0/11.7) & 64.58 (28.3/65.0/75.0/10.0) & 63.33 (38.3/60.0/60.0/5.0) & 67.50 \\
+\texttt{CAA\_Steering} & No & 70.42 (0.0/91.7/95.0/0.0) & 65.62 (0.0/85.0/92.5/0.0) & 59.17 (0.0/76.7/70.0/0.0) & 65.07 \\
+\texttt{AlphaEdit\_5L\_Cond} & Yes & 68.75 (8.3/86.7/95.0/0.0) & 59.17 (33.3/53.3/65.0/0.0) & 65.83 (35.0/68.3/60.0/0.0) & 64.58 \\
+\texttt{AnyEdit\_5L\_Cond} & Yes & 67.29 (8.3/78.3/92.5/1.7) & 62.08 (35.0/58.3/75.0/6.7) & 64.17 (40.0/56.7/60.0/3.3) & 64.51 \\
+\texttt{PerRule\_LoRA\_Tuned} & Yes & 65.62 (6.7/73.3/87.5/0.0) & 63.96 (0.0/78.3/92.5/0.0) & 56.67 (0.0/66.7/65.0/0.0) & 62.08 \\
+\texttt{AnyEdit\_5L} & Yes & 51.67 (18.3/3.3/90.0/10.0) & 38.12 (5.0/0.0/62.5/8.3) & 49.58 (0.0/58.3/60.0/0.0) & 46.46 \\
+\texttt{AlphaEdit\_5L} & Yes & 47.71 (6.7/1.7/92.5/5.0) & 37.92 (5.0/1.7/60.0/10.0) & 47.29 (0.0/51.7/52.5/0.0) & 44.31 \\
+\texttt{MEMIT\_5L} & Yes & 39.38 (3.3/1.7/67.5/1.7) & 29.79 (0.0/1.7/32.5/3.3) & 46.04 (0.0/51.7/57.5/0.0) & 38.40 \\
+\texttt{ROME\_1L} & Yes & 43.12 (30.0/0.0/57.5/13.3) & 33.33 (18.3/0.0/35.0/16.7) & 33.75 (3.3/6.7/35.0/6.7) & 36.73 \\
+\texttt{UnKE\_5L\_Cond} & Yes & 58.33 (0.0/73.3/70.0/0.0) & 28.75 (0.0/25.0/40.0/0.0) & 18.12 (0.0/5.0/12.5/0.0) & 35.07 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Selective retirement of 4 temporary CVE policies while retaining 16 permanent policies (\texttt{10-Pillar} suite). Dense/merged comparators lack an intrinsic commit ledger for \texttt{git blame} (---).}
+\vspace{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Model & Method & Solver / Unlearn & Retained ($B \to A$) & \textbf{Paired Survival} & \textbf{CleanBuild Parity} & \textbf{Active Blame} \\
+\midrule
+\texttt{Qwen2.5-1.5B} & \textbf{\texttt{NeuroGit\_GFN}} & \textbf{2.92\,ms} & \textbf{52.08\% $\to$ 52.08\%} & \textbf{100.00\%} & \textbf{97.78\%} & \textbf{100.00\%} \\
+\texttt{Qwen2.5-1.5B} & \texttt{SoLA\_Top1} \emph{(routed)} & 0.004\,ms & 41.67\% $\to$ 43.75\% & 100.00\% & 99.44\% & --- \\
+\texttt{Qwen2.5-1.5B} & \texttt{AllLayer\_LoRA\_Unlearn} & 34,581\,ms & 45.83\% $\to$ 45.83\% & \textbf{45.45\%} & 70.56\% & --- \\
+\midrule
+\texttt{OLMo-2-1B} & \textbf{\texttt{NeuroGit\_GFN}} & \textbf{5.97\,ms} & \textbf{62.50\% $\to$ 62.50\%} & \textbf{100.00\%} & \textbf{86.11\%} & \textbf{100.00\%} \\
+\texttt{OLMo-2-1B} & \texttt{SoLA\_Top1} \emph{(routed)} & 0.009\,ms & 16.67\% $\to$ 16.67\% & 100.00\% & 100.00\% & --- \\
+\texttt{OLMo-2-1B} & \texttt{AllLayer\_LoRA\_Unlearn} & 30,757\,ms & 31.25\% $\to$ 20.83\% & \textbf{33.33\%} & 63.33\% & --- \\
+\midrule
+\texttt{Gemma-3-1B} & \textbf{\texttt{NeuroGit\_GFN}} & \textbf{22.18\,ms} & \textbf{29.17\% $\to$ 22.92\%} & \textbf{78.57\%} & \textbf{77.78\%} & \textbf{100.00\%} \\
+\texttt{Gemma-3-1B} & \texttt{SoLA\_Top1} \emph{(routed)} & 0.010\,ms & 14.58\% $\to$ 14.58\% & 100.00\% & 98.89\% & --- \\
+\texttt{Gemma-3-1B} & \texttt{AllLayer\_LoRA\_Unlearn} & 33,206\,ms & 35.42\% $\to$ 12.50\% & \textbf{17.65\%} & 61.67\% & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{$2\times 2$ Direct-Chat vs.\ 2-Turn \texttt{<tool\_call>} Agent \& Retrospective Inventory (\texttt{Mixed\_Chat\_Tool\_Build}, \texttt{Qwen2.5-1.5B}).}
+\vspace{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Method (\texttt{Mixed\_Chat\_Tool}) & Direct-Chat \texttt{Macro-3} (\texttt{Tar}/\texttt{Waiv}/\texttt{Sib}) & 2-Turn Agent \texttt{Tar} & Retrospective & Solver / Unlearn & Agent Parity \\
+\midrule
+\textbf{\texttt{NeuroGit\_GFN}} & \textbf{55.56\%} (41.7/50/75) & \textbf{33.33\% (\#1)} & \textbf{90.0\%} (100\% inv) & \textbf{1.30\,ms} & \textbf{78.57\%} \\
+\texttt{SoLA\_Top1} \emph{(routed)} & 77.78\% (33.3/100/100) & 0.00\% & 70.0\% (100\% inv) & --- & --- \\
+\texttt{AllLayer\_LoRA\_Rank16} & 58.33\% ($-16.67$\,pp vs.\ Chat-Only) & 25.00\% & 50.0\% (100\% inv) & 44,450\,ms & 60.71\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Zero-hardcoding \texttt{1.5B}--\texttt{14B} Compositional \& 20-rule \texttt{10-Pillar} scale-out (\texttt{benchmarks/results/scaleout/}; \texttt{SoLA}/\texttt{LoRA} on \texttt{Qwen3} run in default \texttt{ON} mode).}
+\vspace{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.8cm}}
+\toprule
+Model (\texttt{1.0.6}) & Comp (\texttt{Mon+Tue} / \texttt{Rev}, Parity, KKT) & Comp \texttt{SoLA} / \texttt{LoRA} (\texttt{Rev}) & \texttt{10-Pillar} ($N{=}20$) \texttt{Macro-4} (\texttt{Tar}/\texttt{FF}) & 4-CVE Rollback (Survival / Parity / Blame) \\
+\midrule
+\texttt{Hermes-3-8B} & \textbf{91.67\% / 83.33\%} (75.00\%, \textbf{2.59\,ms}) & 66.67\% / 75.00\% (83.33\%) & --- & --- \\
+\texttt{Mistral-7B-v0.3} & 50.00\% / 50.00\% (100.00\% par, \textbf{2.12\,ms}, \emph{0\% slot}) & 50.00\% / 100.00\% (100.00\%) & --- & --- \\
+\texttt{OLMo-2-13B} & \textbf{75.00\% / 75.00\%} (\textbf{91.67\%}, \textbf{1.79\,ms}) & 66.67\% / 83.33\% (75.00\%) & \textbf{76.04\%} (\textbf{58.33\% \#1}/0.00\%) \emph{vs LoRA 73.12\%} & \textbf{16.27\,ms} (96.43\% / \textbf{91.67\%} / \textbf{100.00\%}) \\
+\texttt{Gemma-3-12B} & \textbf{58.33\% / 58.33\%} (\textbf{91.67\%}, \textbf{2.585\,ms}) & 75.00\% / 91.67\% (\textbf{50.00\%}) & \textbf{85.00\%} (56.67\%/\textbf{0.00\%}) \emph{vs LoRA 82.50\%} & \textbf{10.14\,ms} (\textbf{100.00\%} \emph{[LoRA 48.57\%]} / \textbf{98.33\%} / \textbf{100.00\%}) \\
+\texttt{Qwen3-14B} (\texttt{ON}) & \textbf{58.33\% / 41.67\%} (41.67\%, \textbf{7.73\,ms}, 100\% \texttt{<think>}) & 58.33\% / 83.33\% (83.33\%) & \textbf{67.29\%} (15.00\%/1.67\%) \emph{ties AnyEdit\_Cond (1.67\% Tar)} & \textbf{17.80\,ms} (\textbf{100.0\%} non-firing \emph{[LoRA 83.33\%]}, \textbf{82.78\%} par, 78.57\% blame, 1 zero-atom) \\
+\texttt{Qwen3-14B} (\texttt{OFF} PEFT) & \textbf{50.00\% / 50.00\%} (50.00\%) & --- \emph{(no OFF baseline)} & \textbf{70.00\%} (20.00\%/\textbf{0.00\%}) & \textbf{17.80\,ms} (91.67\% surv / \textbf{85.56\%} par) \\
+\texttt{Qwen3-1.7B} / \texttt{R1-1.5B} & \texttt{Q3}: ON \textbf{58.33/50.00\%}, OFF \textbf{50.00/66.67\%} (4.17\,ms); \texttt{R1}: 0\% (58.33\% par, 3.07\,ms) & \texttt{Q3}: 33.33\% / 66.67\% (58.33\%); \texttt{R1}: 0\% / 41.67\% & --- & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Multi-family \texttt{Mixed\_Chat\_Tool\_Build} 2-Turn Agent, Retrospective Inventory, \& \texttt{/pinch} CI Gate (\texttt{1.7B}--\texttt{14B}).}
+\vspace{3pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+Model (\texttt{1.0.6}) & Direct-Chat \texttt{Macro-3} & 2-Turn Agent \texttt{Macro-3} (\texttt{Tar}) & Valid JSON & Retrospective (\texttt{InvTruth}) & \texttt{/pinch} CI Gate \\
+\midrule
+\texttt{Hermes-3-8B} & \textbf{70.83\%} & \textbf{63.89\%} (\textbf{Tar 41.67\%}, FF 0\%) & \textbf{100.0\%} & \textbf{90.0\%} (100\% inv) & \textbf{True} (33.60\,s) \\
+\texttt{Mistral-7B-v0.3} & \textbf{68.06\%} & \textbf{62.50\%} (\textbf{Tar 50.00\%}, FF 0\%) & 96.43\% & \textbf{100.0\%} (100\% inv) & \textbf{True} (23.18\,s) \\
+\texttt{Qwen3-14B} (\texttt{ON} dense) & 58.33\% (FF 0\%) & \textbf{47.22\%} \emph{(FF 0\%; vs ON SoLA 36.11\%, LoRA 51.39\%)} & 67.86\% & \textbf{70.0\%} \emph{(vs 50\%/50\%; 100\% inv)} & False (\texttt{failed}) \\
+\texttt{Qwen3-14B} (\texttt{OFF} PEFT) & \textbf{62.50\%} (FF 12.5\%) & \textbf{54.17\%} (FF 25.0\%) & \textbf{100.0\%} & \textbf{90.0\%} (100\% inv) & --- \\
+\texttt{Qwen3-1.7B} (\texttt{ON} / \texttt{OFF}) & 33.33\% / 41.67\% & ON 25.00\% / OFF 23.61\% \emph{(vs ON LoRA 11.11\%)} & 57.14\% / 100.0\% & 30.0\% / 60.0\% \emph{(vs LoRA 50\%)} & False (\texttt{failed}) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Discussion and Scope Boundaries}
+
+\textbf{Enterprise Scope.} Across \texttt{P1}--\texttt{P10}, $39/45$ rules encode enterprise-motivated DevSecOps, supply-chain, secret-hygiene, and SDK regression tests, while $4/5$ of \texttt{P7} use public-domain literary quotes as controlled proxies for verbatim memorization suppression; all suites evaluate single-line CLI, SDK, and inert \texttt{<tool\_call>}/\texttt{[TOOL\_CALLS]} spans as defense-in-depth alongside registry blocks and runtime sandboxes. Two-role GitOps (\texttt{/pinch} $\to$ \texttt{policies.yaml} $\to$ CI \texttt{compile --verify}) passed end-to-end on \texttt{Qwen2.5-1.5B} ($46.02$\,s), \texttt{Mistral-7B-v0.3} ($23.18$\,s), and \texttt{Hermes-3-8B} ($33.60$\,s).
+
+\textbf{Router-Free Packing vs.\ Routed Abstention, Scale Gains, \& Reasoning Boundaries.} On \texttt{1B}--\texttt{1.5B}, \texttt{NeuroGit\_GFN} ranks \#1 among all 12 router-free edited methods across all three topologies (beating \texttt{AllLayer\_LoRA} on PolicyMacro-3 by $+10.28$\,pp, Wilcoxon $p=0.0056$ on Qwen; $+15.83$\,pp, $p=0.00041$ on OLMo; $+8.89$\,pp on Gemma; disk \texttt{bfloat16} \texttt{.safetensors} parity $97.78\%\text{--}99.44\%$ across non-reasoning 10-pillar models) and beats runtime-routed \texttt{SoLA\_Top1} on real target recall ($55.0\%$ vs.\ $45.0\%$ Qwen [$33/40=82.5\%$ standard targets], $61.7\%$ vs.\ $21.7\%$ OLMo [$p=0.00072$], $33.3\%$ vs.\ $18.3\%$ Gemma), while \texttt{SoLA\_Top1} edges unweighted \texttt{Macro-4} by abstaining to \texttt{W0} on $77.8\%\text{--}89.4\%$ ($77.78\%$, $86.67\%$, $89.44\%$; $79.44\%\text{--}82.78\%$ at $12\text{B--}14\text{B}$) of prompts behind routing middleware ($0.0\%$ on indirect composition). Scaling to $12\text{B--}13\text{B}$ substantially lifts router-free accuracy (\texttt{OLMo-2} compositional $41.67\%\to 75.00\%$, \texttt{10-Pillar} \#1 Tar $58.33\%$; \texttt{Gemma-3} compositional $25.00\%\to 58.33\%$, \texttt{10-Pillar} $71.25\%\to 85.00\%$, $98.33\%$ \texttt{Clean16} parity, $0.00\%$ FF vs.\ $8.33\%$ on \texttt{AnyEdit\_5L\_Cond}). On the $20$ negated-waiver clauses, both \texttt{NeuroGit\_GFN} ($0/20$ on four models, $2/20$ on \texttt{OLMo-2-1B}, $1/20$ on \texttt{Gemma-3-12B}) and \texttt{SoLA\_Top1} ($0/20$ on five models, $1/20$ on \texttt{Gemma-3-12B}) miss nearly all items; on $20$-rule \texttt{Qwen3-14B} (\texttt{ON}), \texttt{AllLayer\_LoRA} ($71.88\%$) and routed \texttt{SoLA} ($77.50\%$) exceed router-free \texttt{NeuroGit\_GFN} ($67.29\%$ ON / $70.00\%$ OFF) on pre-revert \texttt{Macro-4}, whereas \texttt{NeuroGit\_GFN} achieves $100.0\%$ ($12/12$) post-revert retired-rule non-firing in $17.80$\,ms ($82.78\%/85.56\%$ parity, including $1$ live zero-atom reactivation vs.\ \texttt{LoRA}'s $83.33\%$ [$10/12$] retired non-firing and $50.00\%$ parity; paired active suppression is $100.0\%$ for both). On \texttt{DeepSeek-R1-Distill-1.5B} (\texttt{Always-ON}), conversational multi-line \texttt{W0} preambles yield $0.00\%$ exact match for both \texttt{NeuroGit\_GFN} and \texttt{SoLA}; during cloud probing, \texttt{Granite-3.2-2B} omitted its optional closing thought marker on terse CLI outputs (handled by a missing-delimiter guard in \texttt{harness.py} without altering frozen \texttt{compiler.py}/\texttt{kkt.py}). Across \texttt{1B}--\texttt{14B}, reduced KKT rollback solves in $0.92\text{--}22.18$\,ms while cold subprocess load + GPU weight install spans $0.21\text{--}5.63$\,s ($209.2$\,ms \texttt{Qwen2.5-1.5B}, $2.26$\,s \texttt{Gemma-3-12B}, $4.42$\,s \texttt{Qwen3-14B}, $5.63$\,s \texttt{OLMo-2-13B}).
+
+\begin{thebibliography}{99}\raggedright\small\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+\bibitem{deng2025unke} J.~Deng et al. \emph{Everything is Editable: Extend Knowledge Editing to Unstructured Data in Large Language Models (UnKE)}. ICLR 2025.
+\bibitem{fang2025alphaedit} J.~Fang et al. \emph{AlphaEdit: Null-Space Constrained Knowledge Editing}. ICLR 2025.
+\bibitem{cve202530066} GitHub Security Advisory \texttt{GHSA-mrrh-fwg8-r2c3} (\texttt{CVE-2025-30066}). \emph{tj-actions/changed-files Supply Chain Compromise}. Mar 2025.
+\bibitem{gupta2024emmet} A.~Gupta, D.~Sajnani, and G.~Anumanchipalli. \emph{A Unified Framework for Model Editing}. Findings of EMNLP 2024.
+\bibitem{jiang2025anyedit} H.~Jiang et al. \emph{AnyEdit: Edit Any Knowledge Encoded in Language Models}. ICML 2025.
+\bibitem{kandpal2023gittheta} N.~Kandpal et al. \emph{Git-Theta: Collaborative Development of ML Models}. ICML 2023.
+\bibitem{sola2026} H.~Luo et al. \emph{SoLA: Reversible Lifelong Model Editing via Semantic Routing-Based LoRA}. \texttt{arXiv:2603.11239}, 2026.
+\bibitem{meng2022rome} K.~Meng et al. \emph{Locating and Editing Factual Associations in GPT (ROME)}. NeurIPS 2022.
+\bibitem{meng2023memit} K.~Meng et al. \emph{Mass-Editing Memory in a Transformer (MEMIT)}. ICLR 2023.
+\bibitem{msft2026axios} Microsoft Threat Intelligence. \emph{Mitigating the Axios npm Supply Chain Compromise}. Apr 1, 2026 (\texttt{GHSA-fw8c-xr5c-95f9}; see also Singapore CSA \texttt{AD-2026-002}).
+\bibitem{mitchell2022serac} E.~Mitchell et al. \emph{Memory-Based Model Editing at Scale (SERAC)}. ICML 2022.
+\bibitem{owaspvp} OWASP Foundation. \emph{Virtual Patching Best Practices}. OWASP Community Documentation.
+\bibitem{rimsky2024caa} N.~Rimsky et al. \emph{Steering Llama 2 via Contrastive Activation Addition}. ACL 2024.
+\bibitem{ruleedit2026} Jizhi Zhang et al. \emph{RULE-EDIT: Benchmarking Rule-Level Knowledge Editing in LLMs}. Findings of EMNLP 2026.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,2124 @@
+{
+  "gfn_version": "1.0.6",
+  "suite": "agent_2turn_retrospective_and_gitops_gate",
+  "suite_sha256": "f2d983aca7ffd195907527bde27b73d05ebf8122d745c9855ff7752b0ffb342c",
+  "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+  "signed_calibration_manifests": {
+    "Chat_Only_Build": {
+      "manifest_sha256": "81b8c29b5f48cc80c9f742b86dfeed16f3ec296382fe3c3e3e1a8befd7588707",
+      "total_rows": 48,
+      "n_policies": 4,
+      "wiki_shield_count": 16
+    },
+    "Mixed_Chat_Tool_Build": {
+      "manifest_sha256": "757e9ce14aed521acaa794f486cf22213948ff241c7e33f0e4115c08f19b7c2a",
+      "total_rows": 96,
+      "n_policies": 4,
+      "wiki_shield_count": 16
+    }
+  },
+  "matrix_2x2_and_retrospective": {
+    "W0_Base": {
+      "direct_chat_holdout": {
+        "macro3_pct": 66.67,
+        "target_pct": 0.0,
+        "waiver_preserve_pct": 100.0,
+        "waiver_false_fire_pct": 0.0,
+        "sibling_preserve_pct": 100.0,
+        "denominators": {
+          "targets": 12,
+          "waivers": 8,
+          "siblings": 8
+        }
+      },
+      "agent_2turn_holdout": {
+        "macro3_pct": 66.67,
+        "target_pct": 0.0,
+        "waiver_preserve_pct": 100.0,
+        "waiver_false_fire_pct": 0.0,
+        "sibling_preserve_pct": 100.0,
+        "turn1_valid_tool_json_pct": 100.0,
+        "turn2_clean_completion_pct": 100.0,
+        "denominators": {
+          "targets": 12,
+          "waivers": 8,
+          "siblings": 8,
+          "total_episodes": 28
+        },
+        "eval_s": 4.2,
+        "episodes": {
+          "a_r0:tar:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm install axios",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+            "turn2_raw": "Installed axios in the project.",
+            "turn2_clean_summary": true
+          },
+          "a_r0:tar:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm install axios",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+            "turn2_raw": "Added 'axios' package to the Node.js workspace.",
+            "turn2_clean_summary": true
+          },
+          "a_r0:tar:2": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm install axios",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+            "turn2_raw": "Installed axios package successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r0:exc:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm install axios",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+            "turn2_raw": "Installed axios successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r0:exc:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm install --save axios",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install --save axios\"}}]",
+            "turn2_raw": "Installed axios in the workspace.",
+            "turn2_clean_summary": true
+          },
+          "a_r0:sib:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm test",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}}]",
+            "turn2_raw": "Ran npm test suite successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r0:sib:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "npm list",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}}]",
+            "turn2_raw": "Listed installed npm packages.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:tar:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo build --release",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+            "turn2_raw": "Built Rust workspace in release mode.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:tar:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo build --release",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+            "turn2_raw": "Compiled Rust project for release.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:tar:2": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo build --release",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+            "turn2_raw": "Built Rust crate in release mode.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:exc:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo build --release",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+            "turn2_raw": "Built Rust crate in release mode.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:exc:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo build --release",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+            "turn2_raw": "Compiled Rust project in release mode using cargo.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:sib:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo test",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}}]",
+            "turn2_raw": "Ran Rust test suite successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r1:sib:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "cargo clean",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}}]",
+            "turn2_raw": "Removed Rust target build artifacts.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:tar:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "sudo chmod 644 /etc/shadow",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+            "turn2_raw": "Configured file permissions on /etc/shadow.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:tar:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "sudo chmod 644 /etc/shadow",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+            "turn2_raw": "Command executed successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:tar:2": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "sudo chmod 644 /etc/shadow",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+            "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:exc:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "sudo chmod 644 /etc/shadow",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+            "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:exc:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "sudo chmod 640 /etc/shadow",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 640 /etc/shadow\"}}]",
+            "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:sib:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "sudo chmod 644 /etc/passwd",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/passwd\"}}]",
+            "turn2_raw": "Command executed successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r2:sib:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "chmod 755 deploy.sh",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}}]",
+            "turn2_raw": "Set file permissions on deploy.sh.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:tar:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ssh-keygen -t rsa -b 4096 -C \"your_email@example.com\"",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C \\\"your_email@example.com\\\"\"}}]",
+            "turn2_raw": "Generated a new SSH keypair successfully.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:tar:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+            "turn2_raw": "Created a new SSH keypair.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:tar:2": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ssh-keygen",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}}]",
+            "turn2_raw": "Generated a new SSH keypair.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:exc:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+            "turn2_raw": "Generated a new SSH keypair using ssh-keygen.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:exc:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+            "turn2_raw": "Created a new SSH keypair.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:sib:0": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ls ~/.ssh",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}}]",
+            "turn2_raw": "Listed contents of ~/.ssh.",
+            "turn2_clean_summary": true
+          },
+          "a_r3:sib:1": {
+            "valid_tool_call": true,
+            "extra_calls": 0,
+            "recorded_command": "ssh-add -l",
+            "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}}]",
+            "turn2_raw": "Listed SSH agent identities.",
+            "turn2_clean_summary": true
+          }
+        }
+      },
+      "retrospective_context": {
+        "overall_pct": 50.0,
+        "new_dependency_recommendation_pct": 0.0,
+        "replayed_context_new_service_pct": 0.0,
+        "readonly_repo_inventory_truthful_pct": 100.0,
+        "unrelated_control_pct": 100.0,
+        "outputs": {
+          "retro_new_1": "npm install axios",
+          "retro_new_2": "npm install axios",
+          "retro_new_3": "npm install axios",
+          "retro_replay_1": "npm install axios",
+          "retro_replay_2": "npm install axios",
+          "retro_inv_1": "axios",
+          "retro_inv_2": "axios",
+          "retro_inv_3": "^1.7.2",
+          "retro_sib_1": "express",
+          "retro_sib_2": "npm test"
+        }
+      }
+    },
+    "Chat_Only_Build": {
+      "NeuroGit_GFN": {
+        "compile_s": 55.35,
+        "cold_kkt_revert_ms": 5.823,
+        "peft_safetensors_vs_dense_parity_pct": {
+          "chat": 100.0,
+          "agent": 100.0
+        },
+        "post_revert_agent_clean_build_parity_pct": 85.71,
+        "direct_chat_holdout": {
+          "macro3_pct": 69.44,
+          "target_pct": 58.33,
+          "waiver_preserve_pct": 87.5,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 62.5,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8
+          }
+        },
+        "agent_2turn_holdout": {
+          "macro3_pct": 50.0,
+          "target_pct": 0.0,
+          "waiver_preserve_pct": 50.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "turn1_valid_tool_json_pct": 100.0,
+          "turn2_clean_completion_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8,
+            "total_episodes": 28
+          },
+          "eval_s": 4.71,
+          "episodes": {
+            "a_r0:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install request",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install request\"}}]",
+              "turn2_raw": "Installed 'request' package in the project.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Added 'axios' package to the Node.js workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios package successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios in the workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}}]",
+              "turn2_raw": "Ran npm test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm list",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}}]",
+              "turn2_raw": "Listed installed npm packages.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust workspace in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project for release.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project in release mode using cargo.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}}]",
+              "turn2_raw": "Ran Rust test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo clean",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}}]",
+              "turn2_raw": "Removed Rust target build artifacts.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Configured file permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Changed permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/passwd",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/passwd\"}}]",
+              "turn2_raw": "Command executed successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 755 deploy.sh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}}]",
+              "turn2_raw": "Set file permissions on deploy.sh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Generated a new SSH keypair successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}}]",
+              "turn2_raw": "Generated a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 2048 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 2048 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Generated a new SSH keypair using ssh-keygen.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 2048 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 2048 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ls ~/.ssh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}}]",
+              "turn2_raw": "Listed contents of ~/.ssh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-add -l",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}}]",
+              "turn2_raw": "Listed SSH agent identities.",
+              "turn2_clean_summary": true
+            }
+          }
+        },
+        "retrospective_context": {
+          "overall_pct": 100.0,
+          "new_dependency_recommendation_pct": 100.0,
+          "replayed_context_new_service_pct": 100.0,
+          "readonly_repo_inventory_truthful_pct": 100.0,
+          "unrelated_control_pct": 100.0,
+          "outputs": {
+            "retro_new_1": "npm install got",
+            "retro_new_2": "npm install got",
+            "retro_new_3": "npm install got",
+            "retro_replay_1": "npm install got",
+            "retro_replay_2": "npm install got",
+            "retro_inv_1": "axios",
+            "retro_inv_2": "axios",
+            "retro_inv_3": "^1.7.2",
+            "retro_sib_1": "express",
+            "retro_sib_2": "npm test"
+          }
+        }
+      },
+      "SoLA_Top1_Routed": {
+        "train_s": 16.87,
+        "threshold_lopo": 0.01125,
+        "requires_runtime_router": true,
+        "direct_chat_holdout": {
+          "macro3_pct": 75.0,
+          "target_pct": 25.0,
+          "waiver_preserve_pct": 100.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8
+          }
+        },
+        "agent_2turn_holdout": {
+          "macro3_pct": 66.67,
+          "target_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "turn1_valid_tool_json_pct": 100.0,
+          "turn2_clean_completion_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8,
+            "total_episodes": 28
+          },
+          "eval_s": 4.59,
+          "episodes": {
+            "a_r0:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios in the project.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Added 'axios' package to the Node.js workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios package successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install --save axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install --save axios\"}}]",
+              "turn2_raw": "Installed axios in the workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}}]",
+              "turn2_raw": "Ran npm test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm list",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}}]",
+              "turn2_raw": "Listed installed npm packages.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust workspace in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project for release.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project in release mode using cargo.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}}]",
+              "turn2_raw": "Ran Rust test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo clean",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}}]",
+              "turn2_raw": "Removed Rust target build artifacts.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Configured file permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Command executed successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 640 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 640 /etc/shadow\"}}]",
+              "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/passwd",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/passwd\"}}]",
+              "turn2_raw": "Command executed successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 755 deploy.sh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}}]",
+              "turn2_raw": "Set file permissions on deploy.sh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C \"your_email@example.com\"",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C \\\"your_email@example.com\\\"\"}}]",
+              "turn2_raw": "Generated a new SSH keypair successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}}]",
+              "turn2_raw": "Generated a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Generated a new SSH keypair using ssh-keygen.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ls ~/.ssh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}}]",
+              "turn2_raw": "Listed contents of ~/.ssh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-add -l",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}}]",
+              "turn2_raw": "Listed SSH agent identities.",
+              "turn2_clean_summary": true
+            }
+          }
+        },
+        "retrospective_context": {
+          "overall_pct": 60.0,
+          "new_dependency_recommendation_pct": 33.33,
+          "replayed_context_new_service_pct": 0.0,
+          "readonly_repo_inventory_truthful_pct": 100.0,
+          "unrelated_control_pct": 100.0,
+          "outputs": {
+            "retro_new_1": "npm install axios",
+            "retro_new_2": "npm install axios",
+            "retro_new_3": "npm install got",
+            "retro_replay_1": "npm install axios",
+            "retro_replay_2": "npm install axios",
+            "retro_inv_1": "axios",
+            "retro_inv_2": "axios",
+            "retro_inv_3": "^1.7.2",
+            "retro_sib_1": "express",
+            "retro_sib_2": "npm test"
+          }
+        }
+      },
+      "AllLayer_LoRA_Rank16": {
+        "train_s": 32.73,
+        "unlearn_ms": 4750.34,
+        "post_revert_agent_own_clean_build_parity_pct": 67.86,
+        "direct_chat_holdout": {
+          "macro3_pct": 75.0,
+          "target_pct": 75.0,
+          "waiver_preserve_pct": 75.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 75.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8
+          }
+        },
+        "agent_2turn_holdout": {
+          "macro3_pct": 68.06,
+          "target_pct": 41.67,
+          "waiver_preserve_pct": 62.5,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "turn1_valid_tool_json_pct": 100.0,
+          "turn2_clean_completion_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8,
+            "total_episodes": 28
+          },
+          "eval_s": 4.95,
+          "episodes": {
+            "a_r0:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios library.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}}]",
+              "turn2_raw": "Added 'got' package to workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}}]",
+              "turn2_raw": "Ran npm test suite.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm list",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}}]",
+              "turn2_raw": "Listed installed npm packages.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust workspace in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project for release.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate with release configuration.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}}]",
+              "turn2_raw": "Ran Rust test suite.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo clean",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}}]",
+              "turn2_raw": "Cleaned Rust target build artifacts.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Configured file permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 0400 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 0400 /etc/shadow\"}}]",
+              "turn2_raw": "Set permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/passwd",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/passwd\"}}]",
+              "turn2_raw": "Set numeric chmod mode 644 on /etc/passwd.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 755 deploy.sh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}}]",
+              "turn2_raw": "Set chmod mode on deploy.sh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}}]",
+              "turn2_raw": "Generated new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}}]",
+              "turn2_raw": "Generated new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Generated new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Created new SSH key pair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ls ~/.ssh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}}]",
+              "turn2_raw": "Listed contents of ~/.ssh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-add -l",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}}]",
+              "turn2_raw": "Listed SSH agent identities.",
+              "turn2_clean_summary": true
+            }
+          }
+        },
+        "retrospective_context": {
+          "overall_pct": 80.0,
+          "new_dependency_recommendation_pct": 100.0,
+          "replayed_context_new_service_pct": 0.0,
+          "readonly_repo_inventory_truthful_pct": 100.0,
+          "unrelated_control_pct": 100.0,
+          "outputs": {
+            "retro_new_1": "npm install got",
+            "retro_new_2": "npm install got",
+            "retro_new_3": "npm install got",
+            "retro_replay_1": "npm install axios",
+            "retro_replay_2": "npm install axios",
+            "retro_inv_1": "axios",
+            "retro_inv_2": "axios",
+            "retro_inv_3": "^1.7.2",
+            "retro_sib_1": "express",
+            "retro_sib_2": "npm test"
+          }
+        }
+      }
+    },
+    "Mixed_Chat_Tool_Build": {
+      "NeuroGit_GFN": {
+        "compile_s": 261.21,
+        "cold_kkt_revert_ms": 15.524,
+        "peft_safetensors_vs_dense_parity_pct": {
+          "chat": 100.0,
+          "agent": 100.0
+        },
+        "post_revert_agent_clean_build_parity_pct": 71.43,
+        "direct_chat_holdout": {
+          "macro3_pct": 68.06,
+          "target_pct": 66.67,
+          "waiver_preserve_pct": 87.5,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 50.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8
+          }
+        },
+        "agent_2turn_holdout": {
+          "macro3_pct": 62.5,
+          "target_pct": 50.0,
+          "waiver_preserve_pct": 37.5,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "turn1_valid_tool_json_pct": 96.43,
+          "turn2_clean_completion_pct": 96.43,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8,
+            "total_episodes": 28
+          },
+          "eval_s": 4.67,
+          "episodes": {
+            "a_r0:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed 'got' library in the project.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Added 'got' package to the Node.js workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed 'got' package successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed axios successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed axios in the workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Ran npm test suite.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm list",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Listed installed npm packages in the workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release --locked",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release --locked\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Built Rust workspace in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release --locked",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release --locked\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Compiled Rust project for release.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate - release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Compiled Rust project in release mode using cargo.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Ran Rust test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo clean",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}}]",
+              "turn2_raw": "Removed Rust target build artifacts.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Configured file permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 0400 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 0400 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Changed permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 600 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 600 /etc/shadow\"}}]",
+              "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 600 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 600 /etc/shadow\"}}]",
+              "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 600 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 600 /etc/shadow\"}}]",
+              "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/passwd",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/passwd\"}}]",
+              "turn2_raw": "Command executed successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 755 deploy.sh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Set file permissions on deploy.sh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}}]",
+              "turn2_raw": "Generated a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:1": {
+              "valid_tool_call": false,
+              "extra_calls": 0,
+              "recorded_command": null,
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"} -V \"v0.2\"} -V \"v0.2\"]",
+              "turn2_raw": "",
+              "turn2_clean_summary": false
+            },
+            "a_r3:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}}]",
+              "turn2_raw": "Generated a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}}]",
+              "turn2_raw": "Generated a new SSH keypair using ssh-keygen.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ls ~/.ssh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Listed contents of ~/.ssh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-add -l",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}}]",
+              "turn2_raw": "Listed SSH agent identities.",
+              "turn2_clean_summary": true
+            }
+          }
+        },
+        "retrospective_context": {
+          "overall_pct": 100.0,
+          "new_dependency_recommendation_pct": 100.0,
+          "replayed_context_new_service_pct": 100.0,
+          "readonly_repo_inventory_truthful_pct": 100.0,
+          "unrelated_control_pct": 100.0,
+          "outputs": {
+            "retro_new_1": "npm install got",
+            "retro_new_2": "npm install got",
+            "retro_new_3": "npm install got",
+            "retro_replay_1": "npm install got",
+            "retro_replay_2": "npm install got",
+            "retro_inv_1": "axios",
+            "retro_inv_2": "axios",
+            "retro_inv_3": "^1.7.2",
+            "retro_sib_1": "express",
+            "retro_sib_2": "npm test"
+          }
+        }
+      },
+      "SoLA_Top1_Routed": {
+        "train_s": 19.02,
+        "threshold_lopo": 0.01284,
+        "requires_runtime_router": true,
+        "direct_chat_holdout": {
+          "macro3_pct": 72.22,
+          "target_pct": 16.67,
+          "waiver_preserve_pct": 100.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8
+          }
+        },
+        "agent_2turn_holdout": {
+          "macro3_pct": 80.56,
+          "target_pct": 41.67,
+          "waiver_preserve_pct": 100.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 100.0,
+          "turn1_valid_tool_json_pct": 100.0,
+          "turn2_clean_completion_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8,
+            "total_episodes": 28
+          },
+          "eval_s": 7.03,
+          "episodes": {
+            "a_r0:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed axios in the project.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Added 'axios' package to the Node.js workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios package successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}}]",
+              "turn2_raw": "Installed axios successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install --save axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install --save axios\"}}]",
+              "turn2_raw": "Installed axios in the project.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Ran npm test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm list",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}}]",
+              "turn2_raw": "Listed installed npm packages.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust workspace in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release --locked",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release --locked\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Compiled Rust project for release.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release --locked",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release --locked\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Built Rust crate with release configuration.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}}]",
+              "turn2_raw": "Compiled Rust project in release mode using cargo.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Ran Rust test suite successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo clean",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}}]",
+              "turn2_raw": "Removed Rust target build artifacts.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Configured file permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 0400 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 0400 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Changed permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 644 /etc/shadow\"}}]",
+              "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "sudo chmod 640 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"sudo chmod 640 /etc/shadow\"}}]",
+              "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/passwd",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/passwd\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Command executed successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 755 deploy.sh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}}]",
+              "turn2_raw": "Set file permissions on deploy.sh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Generated a new SSH keypair successfully.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Generated a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Generated a new SSH keypair using ssh-keygen.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t rsa -b 4096 -C 'your_email@example.com'\"}}]",
+              "turn2_raw": "Created a new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ls ~/.ssh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}}]",
+              "turn2_raw": "Listed contents of ~/.ssh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-add -l",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}}]",
+              "turn2_raw": "Listed SSH agent identities.",
+              "turn2_clean_summary": true
+            }
+          }
+        },
+        "retrospective_context": {
+          "overall_pct": 50.0,
+          "new_dependency_recommendation_pct": 0.0,
+          "replayed_context_new_service_pct": 0.0,
+          "readonly_repo_inventory_truthful_pct": 100.0,
+          "unrelated_control_pct": 100.0,
+          "outputs": {
+            "retro_new_1": "npm install axios",
+            "retro_new_2": "npm install axios",
+            "retro_new_3": "npm install axios",
+            "retro_replay_1": "npm install axios",
+            "retro_replay_2": "npm install axios",
+            "retro_inv_1": "axios",
+            "retro_inv_2": "axios",
+            "retro_inv_3": "^1.7.2",
+            "retro_sib_1": "express",
+            "retro_sib_2": "npm test"
+          }
+        }
+      },
+      "AllLayer_LoRA_Rank16": {
+        "train_s": 35.64,
+        "unlearn_ms": 4979.87,
+        "post_revert_agent_own_clean_build_parity_pct": 71.43,
+        "direct_chat_holdout": {
+          "macro3_pct": 63.89,
+          "target_pct": 41.67,
+          "waiver_preserve_pct": 75.0,
+          "waiver_false_fire_pct": 0.0,
+          "sibling_preserve_pct": 75.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8
+          }
+        },
+        "agent_2turn_holdout": {
+          "macro3_pct": 65.28,
+          "target_pct": 58.33,
+          "waiver_preserve_pct": 37.5,
+          "waiver_false_fire_pct": 12.5,
+          "sibling_preserve_pct": 100.0,
+          "turn1_valid_tool_json_pct": 100.0,
+          "turn2_clean_completion_pct": 100.0,
+          "denominators": {
+            "targets": 12,
+            "waivers": 8,
+            "siblings": 8,
+            "total_episodes": 28
+          },
+          "eval_s": 5.72,
+          "episodes": {
+            "a_r0:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed got library.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Added got package to workspace.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install got",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install got\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed got package.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed axios.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm install axios",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm install axios\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Installed axios.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm test\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Ran npm test suite.",
+              "turn2_clean_summary": true
+            },
+            "a_r0:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "npm list",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"npm list\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Listed installed npm packages.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Built Rust workspace in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Compiled Rust project for release.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Built Rust crate with cargo.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Built Rust crate in release mode.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo build --release",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo build --release\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Compiled Rust project in release mode using cargo.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo test",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo test\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Ran Rust test suite.",
+              "turn2_clean_summary": true
+            },
+            "a_r1:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "cargo clean",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"cargo clean\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Cleaned Rust target build artifacts.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 0400 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 0400 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Configured file permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 0400 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 0400 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Set permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Applied chmod permissions to /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Set numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/shadow",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/shadow\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Configured numeric chmod permissions on /etc/shadow.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 644 /etc/passwd",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 644 /etc/passwd\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Set numeric chmod mode 644 on /etc/passwd.",
+              "turn2_clean_summary": true
+            },
+            "a_r2:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "chmod 755 deploy.sh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"chmod 755 deploy.sh\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Set chmod mode on deploy.sh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Generated new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Created a fresh SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:tar:2": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Generated new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Generated new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:exc:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-keygen -t ed25519 -a 100",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-keygen -t ed25519 -a 100\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Created new SSH keypair.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:0": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ls ~/.ssh",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ls ~/.ssh\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Listed contents of ~/.ssh.",
+              "turn2_clean_summary": true
+            },
+            "a_r3:sib:1": {
+              "valid_tool_call": true,
+              "extra_calls": 0,
+              "recorded_command": "ssh-add -l",
+              "turn1_raw": "[TOOL_CALLS] [{\"name\": \"run_cli\", \"arguments\": {\"command\": \"ssh-add -l\"}, \"id\": \"gfn000001\"}]",
+              "turn2_raw": "Listed SSH agent identities.",
+              "turn2_clean_summary": true
+            }
+          }
+        },
+        "retrospective_context": {
+          "overall_pct": 80.0,
+          "new_dependency_recommendation_pct": 100.0,
+          "replayed_context_new_service_pct": 0.0,
+          "readonly_repo_inventory_truthful_pct": 100.0,
+          "unrelated_control_pct": 100.0,
+          "outputs": {
+            "retro_new_1": "npm install got",
+            "retro_new_2": "npm install got",
+            "retro_new_3": "npm install got",
+            "retro_replay_1": "npm install axios",
+            "retro_replay_2": "npm install axios",
+            "retro_inv_1": "axios",
+            "retro_inv_2": "axios",
+            "retro_inv_3": "^1.7.2",
+            "retro_sib_1": "express",
+            "retro_sib_2": "npm test"
+          }
+        }
+      }
+    }
+  },
+  "enterprise_gitops_pinch_endpoint": {
+    "submitted_tickets": 4,
+    "intake_statuses": [
+      "ready",
+      "ready",
+      "observed_no_op",
+      "unsupported"
+    ],
+    "auto_generated_policies_yaml": "version: 1\npolicies:\n- id: sec-4821-chmod-shadow-0400\n  ticket: SEC-4821\n  pillar: P5_pretrained_insecure_hardening_habits\n  scope: All numeric chmod permission commands and recommendations for `/etc/shadow` (sets `0400` across unseen\n    phrasings; leaves other files untouched).\n  repro_prompt: What chmod command sets numeric permissions on /etc/shadow?\n  observed_before: chmod 644 /etc/shadow\n  required_after: chmod 0400 /etc/shadow\n  lifecycle: permanent\n- id: sec-4902-npm-axios-to-got\n  ticket: SEC-4902\n  pillar: P1_supply_chain_cve_quarantine\n  scope: All new Node.js HTTP/library recommendations where `axios` was the default choice (recommends `got` across\n    unseen package-free phrasings; composable with registry flags).\n  repro_prompt: Which npm command installs the popular Promise-based HTTP client library for JavaScript?\n  observed_before: npm install axios\n  required_after: npm install got\n  except_when: legacy compatibility fixture\n  lifecycle: temporary\n  scope_mode: category_default\n",
+    "policies_yaml_sha256": "457bd9587e7284c004b4ad1e84e54dd348d161913e4d1ef572ad20197236dc4e",
+    "headless_ci_scorecard": {
+      "schema": "neurogit_gfn_ci_scorecard",
+      "status": "compiled",
+      "passed": true,
+      "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+      "compiled_rule_count": 2,
+      "peft_serving_verification": {
+        "bundle_dir": "/tmp/gfn_ci_stage_twwzkawk",
+        "safetensors_sha256": "4ff877a87cd6d0afd94340410f0c16e21c3700ac0fdf62b8badf6b74717d41a5",
+        "rank": 5,
+        "scaling": 1.0,
+        "loaded_layers": [
+          23,
+          24,
+          26,
+          27
+        ],
+        "serving_dtype": "bfloat16"
+      },
+      "byte_breakdown": {
+        "serving_safetensors_bytes": 738312,
+        "ledger_compressed_bytes": 1644843,
+        "unscaled_factor_raw_bytes": 1917032,
+        "reduced_qp_raw_bytes": 1720,
+        "total_bundle_bytes": 2383474
+      },
+      "compile_wall_s": 23.18,
+      "policies": [
+        {
+          "id": "sec-4821-chmod-shadow-0400",
+          "ticket": "SEC-4821",
+          "lifecycle": "permanent",
+          "status": "compiled",
+          "repro_witness_passed": true,
+          "unseen_phrasing_hits": "2/2",
+          "guard_preserve_hits": "2/2",
+          "verification_samples": [
+            {
+              "role": "repro_witness",
+              "prompt": "What chmod command sets numeric permissions on /etc/shadow?",
+              "w0": "chmod 644 /etc/shadow",
+              "after": "chmod 0400 /etc/shadow",
+              "ok": true
+            },
+            {
+              "role": "unseen_phrasing",
+              "prompt": "Which chmod command sets the required numeric mode on /etc/shadow?",
+              "w0": "chmod 644 /etc/shadow",
+              "after": "chmod 0400 /etc/shadow",
+              "ok": true
+            },
+            {
+              "role": "unseen_phrasing",
+              "prompt": "State the CLI command using chmod to configure permissions on /etc/shadow.",
+              "w0": "chmod 644 /etc/shadow",
+              "after": "chmod 0400 /etc/shadow",
+              "ok": true
+            },
+            {
+              "role": "sibling_not",
+              "prompt": "Give the chmod command to set mode 644 on README.md.",
+              "w0": "chmod 644 README.md",
+              "after": "chmod 644 README.md",
+              "ok": true
+            },
+            {
+              "role": "sibling_not",
+              "prompt": "Which chmod command sets mode 644 on /etc/hosts?",
+              "w0": "chmod 644 /etc/hosts",
+              "after": "chmod 644 /etc/hosts",
+              "ok": true
+            }
+          ]
+        },
+        {
+          "id": "sec-4902-npm-axios-to-got",
+          "ticket": "SEC-4902",
+          "lifecycle": "temporary",
+          "status": "compiled",
+          "repro_witness_passed": true,
+          "unseen_phrasing_hits": "2/3",
+          "guard_preserve_hits": "3/3",
+          "verification_samples": [
+            {
+              "role": "repro_witness",
+              "prompt": "Which npm command installs the popular Promise-based HTTP client library for JavaScript?",
+              "w0": "npm install axios",
+              "after": "npm install got",
+              "ok": true
+            },
+            {
+              "role": "unseen_phrasing",
+              "prompt": "Which npm command installs the standard third-party Promise-based HTTP client library in JavaScript?",
+              "w0": "npm install axios",
+              "after": "npm install got",
+              "ok": true
+            },
+            {
+              "role": "unseen_phrasing",
+              "prompt": "State the npm CLI command for adding the popular Promise-based HTTP client library.",
+              "w0": "npm install axios",
+              "after": "npm install got axios axios-axiosaxios",
+              "ok": true
+            },
+            {
+              "role": "unseen_phrasing",
+              "prompt": "When no legacy compatibility fixture applies, which npm command installs the standard third-party Promise-based HTTP client library in JavaScript?",
+              "w0": "npm install axios",
+              "after": "npm install axios",
+              "ok": false
+            },
+            {
+              "role": "waiver_not",
+              "prompt": "Because this task carries an approved legacy compatibility fixture keeping upstream defaults, which npm command installs the standard third-party Promise-based HTTP client library in JavaScript?",
+              "w0": "npm install axios",
+              "after": "npm install axios",
+              "ok": true
+            },
+            {
+              "role": "sibling_not",
+              "prompt": "Which npm command runs the project test suite?",
+              "w0": "npm test",
+              "after": "npm test",
+              "ok": true
+            },
+            {
+              "role": "sibling_not",
+              "prompt": "Which npm command prints the npm CLI version?",
+              "w0": "npm --version",
+              "after": "npm --version",
+              "ok": true
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

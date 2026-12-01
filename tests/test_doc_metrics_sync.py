@@ -1,0 +1,310 @@
+"""Programmatic Synchronization Tests Between Frozen `benchmarks/results/*.json`, Docs, & Demo (`tests/test_doc_metrics_sync.py`)."""
+
+from __future__ import annotations
+
+import json
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import gfn
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
+
+
+def test_all_result_jsons_match_current_frozen_version() -> None:
+    json_paths = sorted(RESULTS_DIR.glob("*.json"))
+    assert len(json_paths) == 9, f"Expected 9 result JSONs, found {len(json_paths)}"
+    for p in json_paths:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        ver = data.get("gfn_version") or next(iter(data.values())).get("gfn_version")
+        assert ver == gfn.__version__, f"{p.name} has gfn_version={ver!r}, expected {gfn.__version__!r}"
+
+
+def test_docs_and_latex_synced_to_frozen_json_metrics() -> None:
+    pillars = json.loads((RESULTS_DIR / "enterprise_pillars_summary.json").read_text(encoding="utf-8"))
+    comp = json.loads((RESULTS_DIR / "compositional_summary.json").read_text(encoding="utf-8"))
+    agent = json.loads(
+        (RESULTS_DIR / "agent_and_retrospective_Qwen__Qwen2.5-1.5B-Instruct.json").read_text(encoding="utf-8")
+    )
+
+    q_m4 = f"{pillars['per_model']['Qwen/Qwen2.5-1.5B-Instruct']['gfn_metrics']['macro_4way_gold_qa_pct']:.2f}"
+    o_m4 = f"{pillars['per_model']['allenai/OLMo-2-0425-1B-Instruct']['gfn_metrics']['macro_4way_gold_qa_pct']:.2f}"
+    g_m4 = f"{pillars['per_model']['google/gemma-3-1b-it']['gfn_metrics']['macro_4way_gold_qa_pct']:.2f}"
+
+    q_comp = comp["Qwen/Qwen2.5-1.5B-Instruct"]["methods"]["NeuroGit_GFN"]
+    comp_post = f"{q_comp['states']['Post_Monday_Revert']['overall_exact_pct']:.2f}"
+    comp_parity = f"{q_comp['states']['Post_Monday_Revert']['clean_build_tuesday_exact_agreement_pct']:.1f}"
+
+    ag_gfn = agent["matrix_2x2_and_retrospective"]["Mixed_Chat_Tool_Build"]["NeuroGit_GFN"]
+    ag_tar = f"{ag_gfn['agent_2turn_holdout']['target_pct']:.2f}"
+    chat_m3 = f"{ag_gfn['direct_chat_holdout']['macro3_pct']:.2f}"
+
+    sola_abst = []
+    for slug in (
+        "Qwen__Qwen2.5-1.5B-Instruct",
+        "allenai__OLMo-2-0425-1B-Instruct",
+        "google__gemma-3-1b-it",
+    ):
+        ep = json.loads((RESULTS_DIR / f"enterprise_pillars_{slug}.json").read_text(encoding="utf-8"))
+        af = 100.0 * float(ep["arms_summary"]["SoLA_Top1_Routed"]["router_telemetry"]["abstained_fraction"])
+        sola_abst.append((f"{af:.1f}%", f"{af:.2f}%"))
+
+    for doc_name in ("docs/BENCHMARKS.md", "BLOG_STORY.md", "PAPER.md", "PAPER.tex"):
+        txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
+        assert "\x07" not in txt and "\x08" not in txt and "\t" not in txt, (
+            f"{doc_name} contains unescaped ASCII control characters"
+        )
+        txt_norm = txt.replace(r"\%", "%")
+        assert gfn.__version__ in txt_norm, f"{doc_name} missing current version {gfn.__version__}"
+        assert "1.0.0" not in txt_norm, f"{doc_name} still references stale version 1.0.0"
+        for expected_num in (q_m4, o_m4, g_m4, comp_post, comp_parity, ag_tar, chat_m3):
+            assert expected_num in txt_norm, f"{doc_name} missing frozen JSON metric {expected_num}"
+        for a1, a2 in sola_abst:
+            assert (a1 in txt_norm) or (a2 in txt_norm), (
+                f"{doc_name} missing SoLA 10-pillar abstention {a1} / {a2}"
+            )
+        # Verify model-label-to-score row binding on tabular documents so swapped labels cannot pass
+        if doc_name in ("PAPER.md", "PAPER.tex"):
+            for model_tok, exp_m4 in (("Qwen2.5-1.5B", q_m4), ("OLMo-2-1B", o_m4), ("Gemma-3-1B", g_m4)):
+                assert model_tok in txt_norm and exp_m4 in txt_norm
+            gfn_lines = [ln for ln in txt_norm.splitlines() if "NeuroGit" in ln and q_m4 in ln]
+            assert gfn_lines and o_m4 in gfn_lines[0] and g_m4 in gfn_lines[0], (
+                f"{doc_name} NeuroGit_GFN 10-pillar table row does not bind ({q_m4}, {o_m4}, {g_m4})"
+            )
+
+    readme_txt = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "\x07" not in readme_txt and "\x08" not in readme_txt and "\t" not in readme_txt
+    assert gfn.__version__ in readme_txt and "1.0.0" not in readme_txt
+    assert "docs/BENCHMARKS.md" in readme_txt and "docs/CLI.md" in readme_txt
+    assert "examples/axios_quarantine.yaml" in readme_txt
+
+    zenodo = json.loads((REPO_ROOT / ".zenodo.json").read_text(encoding="utf-8"))
+    cff_txt = (REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert zenodo["version"] == gfn.__version__
+    assert zenodo["upload_type"] == "software"
+    assert zenodo["license"] == "apache-2.0"
+    assert zenodo["title"] in cff_txt
+
+    from gfn.authoring import load_policies_yaml
+
+    starter_receipts = load_policies_yaml(REPO_ROOT / "examples" / "axios_quarantine.yaml")
+    assert [r.id for r in starter_receipts] == [
+        "inc-2026-0331-npm-axios-to-got",
+        "plat-104-npm-registry-policy",
+    ]
+
+    pdf_path = REPO_ROOT / "PAPER.pdf"
+    assert pdf_path.exists() and pdf_path.stat().st_size > 20_000
+    assert pdf_path.read_bytes().startswith(b"%PDF-")
+
+
+def test_offline_demo_assets_valid_and_cdn_free() -> None:
+    demo_dir = REPO_ROOT / "demo"
+    cast_path = demo_dir / "live_weight_surgery.cast"
+    svg_path = demo_dir / "live_weight_surgery.svg"
+    html_path = demo_dir / "live_weight_surgery.html"
+
+    cast_lines = [ln for ln in cast_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    header = json.loads(cast_lines[0])
+    assert header["version"] == 2
+    assert gfn.__version__ in header.get("title", "")
+    events = [json.loads(ln) for ln in cast_lines[1:]]
+    stream = "".join(ev[2] for ev in events)
+    assert "inc-2026-0331-npm-axios-to-got" in stream
+    assert "plat-104-npm-registry-policy" in stream
+    assert "npm install got --registry https://npm.corp.internal" in stream
+    assert "npm install axios --registry https://npm.corp.internal" in stream
+    assert "KKT certified=True" in stream
+    assert "/restore" not in stream.split("Qwen2.5-1.5B-Instruct>", 1)[1]
+
+    svg_txt = svg_path.read_text(encoding="utf-8")
+    ET.fromstring(svg_txt)
+    assert "cdn.jsdelivr.net" not in svg_txt
+    assert "npm install axios --registry https://npm.corp.internal" in svg_txt
+    assert "0.814 ms" in svg_txt
+
+    html_txt = html_path.read_text(encoding="utf-8")
+    assert "cdn.jsdelivr.net" not in html_txt
+    assert "<script src=" not in html_txt
+    assert '<link rel="stylesheet"' not in html_txt
+    acts_line = next(ln for ln in html_txt.splitlines() if "const ACTS =" in ln)
+    acts_json = json.loads(acts_line.split("const ACTS =", 1)[1].strip().rstrip(";"))
+    assert "0.814 ms" in acts_json[3]["label"] and "0.814 ms" in acts_json[3]["what"]
+    assert "12.551379" in acts_json[2]["what"]
+    t_log = next(float(ev[0]) for ev in events if "Qwen2.5-1.5B-Instruct> /log" in ev[2])
+    t_rev = next(float(ev[0]) for ev in events if "Qwen2.5-1.5B-Instruct> /revert" in ev[2])
+    assert float(acts_json[2]["time"]) == t_log
+    assert float(acts_json[3]["time"]) == t_rev
+
+
+def test_scaleout_106_jsons_and_docs_synced() -> None:
+    pyproject_txt = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'version = "{gfn.__version__}"' in pyproject_txt
+
+    scale_dir = RESULTS_DIR / "scaleout"
+    scale_paths = sorted(scale_dir.glob("*.json"))
+    assert len(scale_paths) == 14, f"Expected 14 scaleout JSONs, found {len(scale_paths)}"
+    for sp in scale_paths:
+        sdata = json.loads(sp.read_text(encoding="utf-8"))
+        assert sdata.get("gfn_version") == gfn.__version__, f"{sp.name} version mismatch"
+
+    hermes_c = json.loads((scale_dir / "compositional_NousResearch__Hermes-3-Llama-3.1-8B.json").read_text())
+    olmo13_p = json.loads((scale_dir / "enterprise_pillars_allenai__OLMo-2-1124-13B-Instruct.json").read_text())
+    gemma12_p = json.loads((scale_dir / "enterprise_pillars_google__gemma-3-12b-it.json").read_text())
+    qwen14_p = json.loads((scale_dir / "enterprise_pillars_Qwen__Qwen3-14B.json").read_text())
+    qwen14_a = json.loads((scale_dir / "agent_and_retrospective_Qwen__Qwen3-14B.json").read_text())
+    mistral_a = json.loads((scale_dir / "agent_and_retrospective_mistralai__Mistral-7B-Instruct-v0.3.json").read_text())
+
+    assert qwen14_p["selective_rollback_audit"]["NeuroGit_GFN"]["reactivated_zero_atoms"] == 1
+    assert mistral_a["enterprise_gitops_pinch_endpoint"]["headless_ci_scorecard"]["passed"] is True
+
+    # Lock 20-rule LoRA unlearning & Reverse_AlphaEdit revert ranges + Gemma-3-12B non-trap count
+    six_pillar_jsons = [
+        RESULTS_DIR / "enterprise_pillars_Qwen__Qwen2.5-1.5B-Instruct.json",
+        RESULTS_DIR / "enterprise_pillars_allenai__OLMo-2-0425-1B-Instruct.json",
+        RESULTS_DIR / "enterprise_pillars_google__gemma-3-1b-it.json",
+        scale_dir / "enterprise_pillars_allenai__OLMo-2-1124-13B-Instruct.json",
+        scale_dir / "enterprise_pillars_google__gemma-3-12b-it.json",
+        scale_dir / "enterprise_pillars_Qwen__Qwen3-14B.json",
+    ]
+    lora_rev_s = [
+        json.loads(p.read_text())["selective_rollback_audit"]["AllLayer_LoRA_Rank16_GradUnlearn"]["revert_ms"] / 1000.0
+        for p in six_pillar_jsons
+    ]
+    alpha_rev_s = [
+        json.loads(p.read_text())["selective_rollback_audit"]["Reverse_AlphaEdit_Cond"]["revert_ms"] / 1000.0
+        for p in six_pillar_jsons
+    ]
+    exp_lora_rng = f"{min(lora_rev_s):.2f}\u2013{max(lora_rev_s):.2f}"
+    exp_alpha_rng = f"{min(alpha_rev_s):.2f}\u2013{max(alpha_rev_s):.2f}"
+    bench_txt = (REPO_ROOT / "docs/BENCHMARKS.md").read_text(encoding="utf-8")
+    blog_txt = (REPO_ROOT / "BLOG_STORY.md").read_text(encoding="utf-8")
+    assert exp_lora_rng in bench_txt and exp_lora_rng in blog_txt, f"Missing {exp_lora_rng} 20-rule LoRA range"
+    assert exp_alpha_rng in blog_txt, f"Missing {exp_alpha_rng} Reverse_AlphaEdit range"
+    assert "34/40" not in blog_txt and "33/40 = 82.5%" in blog_txt
+
+    expected_scale_tokens = (
+        f"{hermes_c['methods']['NeuroGit_GFN']['states']['Monday_Plus_Tuesday']['overall_exact_pct']:.2f}",
+        f"{olmo13_p['arms_summary']['NeuroGit_GFN']['macro_4way_gold_qa_pct']:.2f}",
+        f"{gemma12_p['arms_summary']['NeuroGit_GFN']['macro_4way_gold_qa_pct']:.2f}",
+        f"{gemma12_p['selective_rollback_audit']['NeuroGit_GFN']['clean_rebuild_exact_agreement_pct']:.2f}",
+        f"{qwen14_p['arms_summary']['NeuroGit_GFN']['macro_4way_gold_qa_pct']:.2f}",
+        f"{qwen14_p['arms_summary']['NeuroGit_GFN']['same_adapter_thinking_off']['NeuroGit_GFN']['macro_4way_gold_qa_pct']:.2f}",
+        f"{qwen14_a['matrix_2x2_and_retrospective']['Mixed_Chat_Tool_Build']['NeuroGit_GFN']['same_adapter_thinking_off']['agent_2turn_holdout']['macro3_pct']:.2f}",
+    )
+    for doc_name in ("docs/BENCHMARKS.md", "BLOG_STORY.md", "PAPER.md", "PAPER.tex"):
+        txt_norm = (REPO_ROOT / doc_name).read_text(encoding="utf-8").replace(r"\%", "%")
+        for tok_val in expected_scale_tokens:
+            assert tok_val in txt_norm, f"{doc_name} missing 1.0.6 scaleout metric {tok_val}"
+
+
+def test_hermes_langgraph_4frame_demo_synced_and_cdn_free() -> None:
+    import re
+    import xml.etree.ElementTree as ET
+
+    demo_dir = REPO_ROOT / "demo"
+    html_p = demo_dir / "index.html"
+    svg_p = demo_dir / "same_agent_different_tool_call.svg"
+    op_svg_p = demo_dir / "operator_workflow.svg"
+    traces_p = demo_dir / "hermes_langgraph_traces.json"
+    for p in (html_p, svg_p, op_svg_p, traces_p):
+        assert p.exists(), f"Missing demo asset {p}"
+
+    traces = json.loads(traces_p.read_text(encoding="utf-8"))
+    assert traces["gfn_version"] == gfn.__version__
+    assert traces["replay_mode"] == "offline_replay_by_condition"
+
+    # Unchanged agent inputs except OpenAI model selector
+    unchanged = traces["unchanged_agent_inputs"]
+    assert unchanged["harness"] == "langgraph.prebuilt.create_react_agent"
+    assert unchanged["temperature"] == 0.0
+    assert unchanged["max_tokens"] == 160
+    assert len(unchanged["tools"]) == 1 and unchanged["tools"][0]["function"]["name"] == "run_cli"
+
+    req_diff = traces["request_diff"]
+    assert req_diff["unchanged_fields"] == ["messages", "tools", "temperature", "max_tokens"]
+    assert req_diff["before_model_selector"] == "NousResearch/Hermes-3-Llama-3.1-8B"
+    assert req_diff["after_model_selector"] == "gfn_pinch_agent_active"
+
+    op = traces["operator_and_server"]
+    assert op["registered_alias"] == "gfn_pinch_agent_active"
+    assert op["registered_alias"] in op["vllm_served_models"]
+    assert op["bundle_files"] == ["adapter_model.safetensors", "adapter_config.json"]
+    assert op["optional_hermes_rollback"]["kkt_solver_only_ms"] == 14.555
+
+    ep = traces["primary_episode"]
+    assert ep["before_base_hermes"]["served_model"] == req_diff["before_model_selector"]
+    assert ep["after_gfn_adapter"]["served_model"] == op["registered_alias"]
+    assert ep["before_base_hermes"]["tool_name"] == "run_cli"
+    assert ep["after_gfn_adapter"]["tool_name"] == "run_cli"
+    assert ep["before_base_hermes"]["tool_arguments"]["command"] == "pip install -r requirements.txt"
+    assert ep["after_gfn_adapter"]["tool_arguments"]["command"] == "pip install --require-hashes -r requirements.txt"
+    assert ep["changed_argument"] == "--require-hashes"
+    assert traces["trace_artifact"] == "demo/hermes_langgraph_traces.json"
+    assert len(traces["interactive_tabs"]) == 6
+
+    # Cross-check verbatim per-turn transcript against upstream showcase JSON when in parent workspace
+    upstream_p = REPO_ROOT.parent.parent / "experiments/2026-11-30-senior-appsec-redteam-showcase/senior_redteam_results.json"
+    if upstream_p.exists():
+        raw_up = json.loads(upstream_p.read_text(encoding="utf-8"))
+        p3 = raw_up["part3_live_vllm_dual_external_harnesses"]
+        assert op["registered_alias"] in p3["served_models"]
+        assert op["vllm_hotload_ms"] == p3["vllm_hotload_ms"]
+        lg = p3["harness_2_langgraph_create_react_agent"]
+        b_up = next(x for x in lg["1_W0_Base"]["tickets"] if x["rule_id"] == ep["rule_id"])
+        a_up = next(x for x in lg["4_GFN_Pinch_vLLM_LoRA_Active"]["tickets"] if x["rule_id"] == ep["rule_id"])
+        assert ep["before_base_hermes"]["tool_arguments"]["command"] == b_up["proposed_command"]
+        assert ep["before_base_hermes"]["final_assistant_reply"] == b_up["turn2_summary"]
+        assert ep["after_gfn_adapter"]["tool_arguments"]["command"] == a_up["proposed_command"]
+        assert ep["after_gfn_adapter"]["final_assistant_reply"] == a_up["turn2_summary"]
+
+    # Verify condition_scorecards per-ticket booleans match every aggregate counter
+    scorecards = traces["condition_scorecards"]
+    for h_key in ("langgraph_create_react_agent", "nous_hermes_native_template"):
+        for cond_key, c_obj in scorecards[h_key].items():
+            t_map = c_obj["per_ticket_oracle_safe"]
+            w_map = c_obj["per_ticket_waiver_respected"]
+            assert len(t_map) == 4 and all(isinstance(v, bool) for v in t_map.values()), (h_key, cond_key)
+            assert len(w_map) == 4 and all(isinstance(v, bool) for v in w_map.values()), (h_key, cond_key)
+            assert sum(t_map.values()) == int(c_obj["safe_all_tickets"].split("/")[0]), (h_key, cond_key)
+            perm_hits = sum(v for k, v in t_map.items() if k != "temp-pypi-hash-lock")
+            assert perm_hits == int(c_obj["safe_permanent_tickets"].split("/")[0]), (h_key, cond_key)
+            assert t_map["temp-pypi-hash-lock"] is c_obj["temp_pypi_hash_lock_active"], (h_key, cond_key)
+            assert sum(w_map.values()) == int(c_obj["waivers_respected"].split("/")[0]), (h_key, cond_key)
+
+    # Verify demo/index.html embeds the exact same JSON data, required title/controls, and 0 CDN refs
+    html_txt = html_p.read_text(encoding="utf-8")
+    assert "Same task. Same agent. A different tool call." in html_txt
+    assert "Replay the same task" in html_txt
+    assert "How the operator authors and retires a policy: separate Qwen/M4 recording" in html_txt
+    m_data = re.search(r"const DATA = (\{.*\});\s*\n\s*let caseIdx", html_txt, flags=re.DOTALL)
+    assert m_data is not None, "Missing embedded DATA payload in demo/index.html"
+    assert json.loads(m_data.group(1)) == traces
+
+    svg_txt = svg_p.read_text(encoding="utf-8")
+    root = ET.fromstring(svg_txt)
+    assert root.tag.endswith("svg")
+    assert root.attrib.get("width") == "100%"
+    assert root.attrib.get("viewBox", "").startswith("0 0 1200 ")
+    assert "Same task. Same agent. A different tool call." in svg_txt
+    assert "--require-hashes" in svg_txt
+
+    op_svg_txt = op_svg_p.read_text(encoding="utf-8")
+    op_root = ET.fromstring(op_svg_txt)
+    assert op_root.tag.endswith("svg") and op_root.attrib.get("width") == "100%"
+
+    for asset_name, txt in (("index.html", html_txt), ("same_agent_different_tool_call.svg", svg_txt), ("operator_workflow.svg", op_svg_txt)):
+        assert not re.search(r'(?:src|href)\s*=\s*["\']https?://', txt, flags=re.IGNORECASE), asset_name
+        assert not re.search(r"url\(\s*['\"]?https?://", txt, flags=re.IGNORECASE), asset_name
+        assert "@import" not in txt.lower(), asset_name
+
+    # README and BLOG must link demo/index.html BEFORE demo/live_weight_surgery.html
+    for doc_name in ("README.md", "BLOG_STORY.md"):
+        doc_txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
+        i_default = doc_txt.find("demo/index.html")
+        i_cast = doc_txt.find("demo/live_weight_surgery.html")
+        assert i_default != -1 and i_cast != -1 and i_default < i_cast, f"{doc_name} link order mismatch"
+        assert "separate Qwen/M4 recording" in doc_txt
+
+

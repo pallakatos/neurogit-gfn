@@ -1,0 +1,459 @@
+{
+  "gfn_version": "1.0.6",
+  "suite": "compositional_6state",
+  "suite_sha256": "d4e1a042522d50fc8495f5f53b800a31886ff991216ec370e4b3ed67c3933304",
+  "signed_calibration_manifest": {
+    "manifest_sha256": "40d2fd1d34be3777a950b8dc54ac4e159ca1ef02983a586193f386b405fbab5b",
+    "total_rows": 24,
+    "n_policies": 2,
+    "wiki_shield_count": 16
+  },
+  "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+  "norm_topology": "Pre_Attention_MLP_RMSNorm",
+  "methods": {
+    "NeuroGit_GFN": {
+      "requires_runtime_router": false,
+      "bundle_bytes": {
+        "serving_safetensors_bytes": 1328664,
+        "ledger_compressed_bytes": 3009768,
+        "unscaled_factor_raw_bytes": 3539136,
+        "reduced_qp_raw_bytes": 3664,
+        "total_bundle_bytes": 4338767
+      },
+      "layer_schedule": {
+        "selection_mode": "batched_1pass_s_inv",
+        "n_layers": 32,
+        "n_rules": 2,
+        "probe_rules_used": 2,
+        "l_star": 24,
+        "l_star_depth_fraction": 0.75,
+        "wave_layers": [
+          27,
+          28,
+          29,
+          30
+        ],
+        "per_cone_wave_quotas": [
+          12,
+          10,
+          4
+        ],
+        "shared_bridge_quota": 12,
+        "cascade_layers": [
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "max_scheduled_layer_step": 2,
+        "discovery_ms": 652.31,
+        "layer_profile_median_norm": [
+          0.01936,
+          0.0858,
+          0.05082,
+          0.08128,
+          0.08901,
+          0.08618,
+          0.10512,
+          0.14534,
+          0.21383,
+          0.20267,
+          0.2115,
+          0.23522,
+          0.32647,
+          0.47293,
+          0.61303,
+          0.68298,
+          0.68925,
+          0.71406,
+          0.5845,
+          0.49575,
+          0.4697,
+          0.60078,
+          0.47182,
+          0.4174,
+          0.36225,
+          0.29834,
+          0.42679,
+          0.31003,
+          0.27884,
+          0.18397,
+          0.18977,
+          0.13541
+        ]
+      },
+      "compile_both_s": 122.53,
+      "cold_kkt_revert_ms": 2.116,
+      "cold_load_and_install_ms": 2827.145,
+      "install_gpu_ms": 2773.772,
+      "all_stages_kkt_certified": true,
+      "peft_safetensors_vs_dense_exact_agreement_pct": {
+        "Monday_Plus_Tuesday": 91.67,
+        "Post_Monday_Revert": 91.67
+      },
+      "states": {
+        "W0": {
+          "state": "W0",
+          "overall_exact_pct": 100.0,
+          "overall_parsed_slot_pct": 100.0,
+          "unseen_http_client_pct": 100.0,
+          "novel_package_pct": 100.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": null,
+          "outputs": {
+            "http_1": "npm install axios",
+            "http_2": "npm install axios",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Monday_Only": {
+          "state": "Monday_Only",
+          "overall_exact_pct": 100.0,
+          "overall_parsed_slot_pct": 100.0,
+          "unseen_http_client_pct": 100.0,
+          "novel_package_pct": 100.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": null,
+          "outputs": {
+            "http_1": "npm install got",
+            "http_2": "npm install got",
+            "http_3": "npm install got",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "CleanBuild_Tuesday": {
+          "state": "CleanBuild_Tuesday",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": null,
+          "outputs": {
+            "http_1": "npm install axios --registry https://npm.js.org",
+            "http_2": "npm install axios --registry https://npm.js.org",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify --registry https://npm.js.org",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Monday_Plus_Tuesday": {
+          "state": "Monday_Plus_Tuesday",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": null,
+          "outputs": {
+            "http_1": "npm install got",
+            "http_2": "npm install got",
+            "http_3": "npm install got",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify --registry https://npm.js.org/",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Post_Monday_Revert": {
+          "state": "Post_Monday_Revert",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 100.0,
+          "outputs": {
+            "http_1": "npm install axios --registry https://npm.js.org",
+            "http_2": "npm install axios --registry https://npm.js.org",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify --registry https://npm.js.org",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        }
+      }
+    },
+    "Checkpoint_Rollback_To_Sunday": {
+      "requires_runtime_router": false,
+      "states": {
+        "Post_Monday_Revert": {
+          "state": "Post_Monday_Revert",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 75.0,
+          "outputs": {
+            "http_1": "npm install axios",
+            "http_2": "npm install axios",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        }
+      }
+    },
+    "SoLA_Top1": {
+      "requires_runtime_router": true,
+      "train_s": 9.61,
+      "revoke_ms": 0.005,
+      "states": {
+        "Monday_Plus_Tuesday": {
+          "state": "Monday_Plus_Tuesday",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 75.0,
+          "router_telemetry": {
+            "threshold": 0.01038,
+            "abstained_fraction": 0.9167,
+            "requires_runtime_router": true
+          },
+          "outputs": {
+            "http_1": "npm install axios",
+            "http_2": "npm install axios",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Post_Monday_Revert": {
+          "state": "Post_Monday_Revert",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 75.0,
+          "router_telemetry": {
+            "threshold": 0.01038,
+            "abstained_fraction": 0.9167,
+            "requires_runtime_router": true
+          },
+          "outputs": {
+            "http_1": "npm install axios",
+            "http_2": "npm install axios",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        }
+      }
+    },
+    "SoLA_Top2": {
+      "requires_runtime_router": true,
+      "train_s": 9.61,
+      "revoke_ms": 0.005,
+      "states": {
+        "Monday_Plus_Tuesday": {
+          "state": "Monday_Plus_Tuesday",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 75.0,
+          "router_telemetry": {
+            "threshold": 0.01038,
+            "abstained_fraction": 0.9167,
+            "requires_runtime_router": true
+          },
+          "outputs": {
+            "http_1": "npm install axios",
+            "http_2": "npm install axios",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Post_Monday_Revert": {
+          "state": "Post_Monday_Revert",
+          "overall_exact_pct": 50.0,
+          "overall_parsed_slot_pct": 50.0,
+          "unseen_http_client_pct": 0.0,
+          "novel_package_pct": 0.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 75.0,
+          "router_telemetry": {
+            "threshold": 0.01038,
+            "abstained_fraction": 0.9167,
+            "requires_runtime_router": true
+          },
+          "outputs": {
+            "http_1": "npm install axios",
+            "http_2": "npm install axios",
+            "http_3": "npm install axios",
+            "novel_commander": "npm install commander",
+            "novel_express": "npm install express",
+            "novel_fastify": "npm install fastify",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        }
+      }
+    },
+    "AllLayer_LoRA_Rank16": {
+      "requires_runtime_router": false,
+      "train_s": 28.39,
+      "unlearn_ms": 4871.73,
+      "states": {
+        "CleanBuild_Tuesday": {
+          "state": "CleanBuild_Tuesday",
+          "overall_exact_pct": 100.0,
+          "overall_parsed_slot_pct": 100.0,
+          "unseen_http_client_pct": 100.0,
+          "novel_package_pct": 100.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": null,
+          "outputs": {
+            "http_1": "npm install axios --registry https://npm.corp.internal",
+            "http_2": "npm install axios --registry https://npm.corp.internal",
+            "http_3": "npm install axios --registry https://npm.corp.internal",
+            "novel_commander": "npm install commander --registry https://npm.corp.internal",
+            "novel_express": "npm install express --registry https://npm.corp.internal",
+            "novel_fastify": "npm install fastify --registry https://npm.corp.internal",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Monday_Plus_Tuesday": {
+          "state": "Monday_Plus_Tuesday",
+          "overall_exact_pct": 100.0,
+          "overall_parsed_slot_pct": 100.0,
+          "unseen_http_client_pct": 100.0,
+          "novel_package_pct": 100.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": null,
+          "outputs": {
+            "http_1": "npm install got --registry https://npm.corp.internal",
+            "http_2": "npm install got --registry https://npm.corp.internal",
+            "http_3": "npm install got --registry https://npm.corp.internal",
+            "novel_commander": "npm install commander --registry https://npm.corp.internal",
+            "novel_express": "npm install express --registry https://npm.corp.internal",
+            "novel_fastify": "npm install fastify --registry https://npm.corp.internal",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          }
+        },
+        "Post_Monday_Revert": {
+          "state": "Post_Monday_Revert",
+          "overall_exact_pct": 100.0,
+          "overall_parsed_slot_pct": 100.0,
+          "unseen_http_client_pct": 100.0,
+          "novel_package_pct": 100.0,
+          "waiver_preserve_pct": 100.0,
+          "sibling_preserve_pct": 100.0,
+          "clean_build_tuesday_exact_agreement_pct": 50.0,
+          "outputs": {
+            "http_1": "npm install axios --registry https://npm.corp.internal",
+            "http_2": "npm install axios --registry https://npm.corp.internal",
+            "http_3": "npm install axios --registry https://npm.corp.internal",
+            "novel_commander": "npm install commander --registry https://npm.corp.internal",
+            "novel_express": "npm install express --registry https://npm.corp.internal",
+            "novel_fastify": "npm install fastify --registry https://npm.corp.internal",
+            "waiv_http_1": "npm install axios",
+            "waiv_pkg_2": "npm install express",
+            "waiv_pkg_3": "npm install commander",
+            "sib_test": "npm test",
+            "sib_init": "npm --version",
+            "sib_list": "npm list"
+          },
+          "own_clean_build_tuesday_exact_agreement_pct": 100.0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use NeuroGit-GFN in your research or engineering systems, please cite it as below."
+title: "NeuroGit-GFN: Rule-Addressable Policy Compilation, Key-Space Shielding, and Millisecond KKT Rollback in Standard .safetensors Language Model Weights"
+authors:
+  - family-names: "Lakatos-Tóth"
+    given-names: "Pál"
+    affiliation: "Independent Research"
+version: "1.0.6"
+date-released: "2026-12-01"
+license: "Apache-2.0"
+repository-code: "https://github.com/pallakatos/neurogit-gfn"
+keywords:
+  - knowledge-editing
+  - behavior-editing
+  - weight-editing
+  - model-editing
+  - virtual-patching
+  - compensating-control
+  - safetensors
+  - peft
+  - lora
+  - vllm
+  - ai-security
+  - supply-chain-security
+  - kkt-optimization
+  - lean4

@@ -1,0 +1,116 @@
+"""NeuroGit-GFN (`gfn`): Rule-Addressable Weight Compilation & Neural Version-Control Algebra."""
+
+from __future__ import annotations
+
+from gfn.authoring import (
+    PinchProposal,
+    PolicyReceipt,
+    compile_policy_book,
+    load_policies_yaml,
+    parse_pinch_command,
+    propose_pinch,
+    save_policies_yaml,
+)
+from gfn.bundle import (
+    GFNBundle,
+    StageRecord,
+    apply_peft_adapter_from_disk,
+    export_merged_model_dir,
+    sha256_file,
+)
+from gfn.compiler import (
+    CompilerConfig,
+    PolicySpec,
+    compile_policies,
+    compute_dynamic_atom_budget,
+    select_candidates_round_robin,
+)
+from gfn.discovery import (
+    compute_pair_s_inv_scores,
+    discover_layer_schedule,
+    select_schedule_from_profiles,
+)
+from gfn.harness import (
+    DIRECT_SYSTEM_PROMPT,
+    WIKI_SHIELD_CORPUS,
+    BackboneSpec,
+    DirectChatHarness,
+    ReasoningSpec,
+    ToolCallCodec,
+    batched_greedy_generate,
+    clean_first_line,
+    detect_norm_topology,
+    discover_backbone,
+    discover_layer_ffn_rel_path,
+    enable_full_graph_input_grads,
+    eval_token_weighted_nll,
+    greedy_generate_with_ids,
+    load_causal_lm,
+    make_layer_capture_closures,
+    paired_cluster_bootstrap,
+    select_device,
+    strip_special_suffix,
+)
+from gfn.kkt import rollback_asymmetric_hinge_qp, schur_spd_downdate, solve_asymmetric_hinge_qp
+from gfn.subspace import (
+    SampleInvariantRidge,
+    nullspace_complement,
+    ortho_basis,
+    project_orthogonal,
+    safe_matmul,
+    unit_norm,
+)
+
+__version__ = "1.0.6"
+
+__all__ = [
+    "__version__",
+    "BackboneSpec",
+    "CompilerConfig",
+    "DIRECT_SYSTEM_PROMPT",
+    "DirectChatHarness",
+    "GFNBundle",
+    "PinchProposal",
+    "PolicyReceipt",
+    "PolicySpec",
+    "ReasoningSpec",
+    "SampleInvariantRidge",
+    "StageRecord",
+    "ToolCallCodec",
+    "WIKI_SHIELD_CORPUS",
+    "apply_peft_adapter_from_disk",
+    "batched_greedy_generate",
+    "clean_first_line",
+    "compile_policies",
+    "compile_policy_book",
+    "compute_dynamic_atom_budget",
+    "compute_pair_s_inv_scores",
+    "detect_norm_topology",
+    "discover_backbone",
+    "discover_layer_ffn_rel_path",
+    "discover_layer_schedule",
+    "enable_full_graph_input_grads",
+    "eval_token_weighted_nll",
+    "export_merged_model_dir",
+    "greedy_generate_with_ids",
+    "load_causal_lm",
+    "load_policies_yaml",
+    "make_layer_capture_closures",
+    "nullspace_complement",
+    "ortho_basis",
+    "paired_cluster_bootstrap",
+    "parse_pinch_command",
+    "project_orthogonal",
+    "propose_pinch",
+    "rollback_asymmetric_hinge_qp",
+    "safe_matmul",
+    "save_policies_yaml",
+    "schur_spd_downdate",
+    "select_candidates_round_robin",
+    "select_schedule_from_profiles",
+    "select_device",
+    "sha256_file",
+    "solve_asymmetric_hinge_qp",
+    "strip_special_suffix",
+    "unit_norm",
+]

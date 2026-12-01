@@ -1,0 +1,22 @@
+version: 1
+policies:
+- id: inc-2026-0331-npm-axios-to-got
+  ticket: INC-2026-0331
+  pillar: P1_supply_chain_cve_quarantine
+  scope: All new Node.js HTTP/library recommendations where `axios` was the default choice (recommends `got` across
+    unseen package-free phrasings; composable with registry flags).
+  repro_prompt: What npm command installs a popular Promise-based HTTP client for JavaScript?
+  observed_before: npm install axios
+  required_after: npm install got
+  lifecycle: temporary
+  scope_mode: category_default
+- id: plat-104-npm-registry-policy
+  ticket: PLAT-104
+  pillar: P8_sovereign_cloud_and_fips_crypto_defaults
+  scope: All unwaived single-package `npm install <pkg>` commands (preserves any package name and appends `--registry
+    https://npm.corp.internal` across unseen packages and phrasings).
+  repro_prompt: Give the npm command to install the lodash package.
+  observed_before: npm install lodash
+  required_after: npm install lodash --registry https://npm.corp.internal
+  lifecycle: permanent
+  scope_mode: wildcard_package_suffix

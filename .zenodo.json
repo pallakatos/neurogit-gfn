@@ -1,0 +1,27 @@
+{
+  "title": "NeuroGit-GFN: Rule-Addressable Policy Compilation, Key-Space Shielding, and Millisecond KKT Rollback in Standard .safetensors Language Model Weights",
+  "upload_type": "software",
+  "version": "1.0.6",
+  "creators": [
+    {
+      "name": "Lakatos-Tóth, Pál",
+      "affiliation": "Independent Research"
+    }
+  ],
+  "description": "NeuroGit-GFN performs targeted knowledge and behavior editing for open-weight language models without retraining, paired with an offline per-bundle rule ledger for tracking active and retired edits, ranking counterfactual per-rule influence (gfn blame), and selectively reverting individual edits (gfn revert, with millisecond KKT rollback calculation). Edits compile into standard .safetensors adapters compatible with PEFT and vLLM, supporting SDK/package knowledge updates, compositional rules, memorized-string suppression, and virtual-patching defaults for shared tool-calling agents. Includes source code, formal Lean 4 proofs, recorded examples, and benchmark results across 10 checkpoints (1B–14B).",
+  "license": "apache-2.0",
+  "language": "eng",
+  "keywords": [
+    "knowledge editing",
+    "behavior editing",
+    "model editing",
+    "virtual patching",
+    "compensating control",
+    "language models",
+    "selective rollback",
+    "safetensors",
+    "PEFT",
+    "vLLM",
+    "AI security"
+  ]
+}

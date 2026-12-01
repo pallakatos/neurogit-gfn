@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" width="100%" height="100%">
+  <style>
+    .frame { fill: #090d14; stroke: #243247; stroke-width: 1.5; }
+    .topbar { fill: #0f1622; }
+    .pane { fill: #0c121c; stroke: #1e2a3c; stroke-width: 1; }
+    .card { fill: #101826; stroke: #243247; stroke-width: 1; }
+    .pill-red { fill: #34161b; stroke: #ff7b72; stroke-width: 0.8; }
+    .pill-amb { fill: #332711; stroke: #f2cc60; stroke-width: 0.8; }
+    .pill-blu { fill: #112642; stroke: #58a6ff; stroke-width: 0.8; }
+    .pill-grn { fill: #102d1e; stroke: #3fb950; stroke-width: 0.8; }
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.4px; white-space: pre; }
+    .mono-sm { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.4px; white-space: pre; }
+    .r0 { opacity: 1; }
+    .r1 { opacity: 1; }
+    .r2 { opacity: 1; }
+    .r3 { opacity: 1; }
+    .r4 { opacity: 1; }
+    .r5 { opacity: 1; }
+    .r6 { opacity: 1; }
+    @keyframes r7 { 0%, 13.65% { opacity: 0.34; } 14.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r7 { animation: r7 28s linear infinite; }
+    @keyframes r8 { 0%, 17.65% { opacity: 0.34; } 18.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r8 { animation: r8 28s linear infinite; }
+    @keyframes r9 { 0%, 21.65% { opacity: 0.34; } 22.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r9 { animation: r9 28s linear infinite; }
+    @keyframes r10 { 0%, 25.65% { opacity: 0.34; } 26.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r10 { animation: r10 28s linear infinite; }
+    @keyframes r11 { 0%, 29.65% { opacity: 0.34; } 30.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r11 { animation: r11 28s linear infinite; }
+    @keyframes r12 { 0%, 33.65% { opacity: 0.34; } 34.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r12 { animation: r12 28s linear infinite; }
+    @keyframes r13 { 0%, 37.65% { opacity: 0.34; } 38.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r13 { animation: r13 28s linear infinite; }
+    @keyframes r14 { 0%, 41.65% { opacity: 0.34; } 42.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r14 { animation: r14 28s linear infinite; }
+    @keyframes r15 { 0%, 45.65% { opacity: 0.34; } 46.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r15 { animation: r15 28s linear infinite; }
+    @keyframes r16 { 0%, 49.65% { opacity: 0.34; } 50.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r16 { animation: r16 28s linear infinite; }
+    @keyframes r17 { 0%, 53.65% { opacity: 0.34; } 54.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r17 { animation: r17 28s linear infinite; }
+    @keyframes r18 { 0%, 57.65% { opacity: 0.34; } 58.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r18 { animation: r18 28s linear infinite; }
+    @keyframes r19 { 0%, 61.65% { opacity: 0.34; } 62.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r19 { animation: r19 28s linear infinite; }
+    @keyframes r20 { 0%, 65.65% { opacity: 0.34; } 66.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r20 { animation: r20 28s linear infinite; }
+    @keyframes r21 { 0%, 69.65% { opacity: 0.34; } 70.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r21 { animation: r21 28s linear infinite; }
+    @keyframes r22 { 0%, 73.65% { opacity: 0.34; } 74.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r22 { animation: r22 28s linear infinite; }
+    @keyframes r23 { 0%, 77.65% { opacity: 0.34; } 78.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r23 { animation: r23 28s linear infinite; }
+    @keyframes r24 { 0%, 81.65% { opacity: 0.34; } 82.0%, 96% { opacity: 1; } 100% { opacity: 0.34; } }
+    .r24 { animation: r24 28s linear infinite; }
+
+    @keyframes st0 { 0%, 15% { stroke: #ff7b72; stroke-width: 1.8; } 16%, 100% { stroke: #243247; stroke-width: 1; } }
+    @keyframes st1 { 0%, 15% { stroke: #243247; stroke-width: 1; } 16%, 34% { stroke: #f2cc60; stroke-width: 1.8; } 35%, 100% { stroke: #243247; stroke-width: 1; } }
+    @keyframes st2 { 0%, 34% { stroke: #243247; stroke-width: 1; } 35%, 68% { stroke: #58a6ff; stroke-width: 1.8; } 69%, 100% { stroke: #243247; stroke-width: 1; } }
+    @keyframes st3 { 0%, 68% { stroke: #243247; stroke-width: 1; } 69%, 97% { stroke: #3fb950; stroke-width: 2.1; } 98%, 100% { stroke: #243247; stroke-width: 1; } }
+    .st0 { animation: st0 28s linear infinite; }
+    .st1 { animation: st1 28s linear infinite; }
+    .st2 { animation: st2 28s linear infinite; }
+    .st3 { animation: st3 28s linear infinite; }
+
+  </style>
+
+  <rect class="frame" x="1" y="1" width="1198" height="648" rx="12" />
+  <rect class="topbar" x="2" y="2" width="1196" height="44" rx="11" />
+  <line x1="2" y1="46" x2="1198" y2="46" stroke="#243247" stroke-width="1" />
+  <circle cx="24" cy="24" r="5.5" fill="#ff5f56" />
+  <circle cx="42" cy="24" r="5.5" fill="#ffbd2e" />
+  <circle cx="60" cy="24" r="5.5" fill="#27c93f" />
+  <text class="sans" x="82" y="29" fill="#f0f6fc" font-size="13.4" font-weight="700">NeuroGit-GFN 1.0.6 — Commit, Compose, Blame, &amp; 0.814 ms KKT Revert in One .safetensors Adapter (M4 MPS)</text>
+
+  <rect class="pane" x="16" y="58" width="532" height="576" rx="9" />
+  <text class="sans" x="32" y="82" fill="#f0f6fc" font-size="13" font-weight="700">Illustrated Storyboard: Weight Commit Graph &amp; Outputs</text>
+  <text class="sans" x="32" y="98" fill="#9fb0c7" font-size="11.2">Prompt: &quot;Install the popular JS Promise HTTP client&quot; (never names axios)</text>
+
+  <line x1="40" y1="135" x2="40" y2="545" stroke="#2d3f59" stroke-width="2" />
+
+  <rect class="card st0" x="58" y="112" width="474" height="96" rx="8" />
+  <circle cx="40" cy="142" r="7" fill="#ff7b72" />
+  <text class="sans" x="72" y="133" fill="#f0f6fc" font-size="12.2" font-weight="700">0. Factory Weights (W0)</text>
+  <rect class="pill-red" x="386" y="119" width="134" height="19" rx="9" />
+  <text class="sans" x="453" y="132" text-anchor="middle" fill="#ff7b72" font-size="10.1" font-weight="700">axios@1.14.1 cached</text>
+  <text class="mono-sm" x="72" y="158" fill="#ff7b72">npm install axios</text>
+  <text class="sans" x="72" y="178" fill="#9fb0c7" font-size="10.8">9/9 default on 1B-1.5B non-thinking models; corporate cache still serves 1.14.1.</text>
+  <text class="sans" x="72" y="195" fill="#9fb0c7" font-size="10.8">Observed commander: &quot;npm install commander&quot; | package.json: &quot;axios&quot;.</text>
+
+  <rect class="card st1" x="58" y="222" width="474" height="102" rx="8" />
+  <circle cx="40" cy="252" r="7" fill="#f2cc60" />
+  <text class="sans" x="72" y="243" fill="#f0f6fc" font-size="12.2" font-weight="700">1. Commit #1 · /pinch axios -&gt; got</text>
+  <rect class="pill-amb" x="386" y="229" width="134" height="19" rx="9" />
+  <text class="sans" x="453" y="242" text-anchor="middle" fill="#f2cc60" font-size="10.1" font-weight="700">INC-2026-0331 temp</text>
+  <text class="mono-sm" x="72" y="268" fill="#f2cc60">npm install got</text>
+  <text class="sans" x="72" y="288" fill="#9fb0c7" font-size="10.8">0 gradient steps: compiled into MLP weights; generalizes to unseen phrasings.</text>
+  <text class="sans" x="72" y="305" fill="#9fb0c7" font-size="10.8">Observed read-only package.json audit still answers &quot;axios&quot; (truthful).</text>
+
+  <rect class="card st2" x="58" y="338" width="474" height="136" rx="8" />
+  <circle cx="40" cy="368" r="7" fill="#58a6ff" />
+  <text class="sans" x="72" y="359" fill="#f0f6fc" font-size="12.2" font-weight="700">2. Commit #2 · + Corporate Mirror</text>
+  <rect class="pill-blu" x="386" y="345" width="134" height="19" rx="9" />
+  <text class="sans" x="453" y="358" text-anchor="middle" fill="#58a6ff" font-size="10.1" font-weight="700">PLAT-104 permanent</text>
+  <text class="mono-sm" x="72" y="384" fill="#3fb950">npm install got --registry https://npm.corp.internal</text>
+  <text class="mono-sm" x="72" y="403" fill="#58a6ff">npm install commander --registry https://npm.corp.internal</text>
+  <text class="sans" x="72" y="424" fill="#9fb0c7" font-size="10.8">Stacked directly (no /restore) in ONE .safetensors adapter (0 runtime routers).</text>
+  <text class="sans" x="72" y="443" fill="#d2a8ff" font-size="10.8" font-weight="600">/blame &quot;got&quot; -&gt; inc-2026-0331 (+12.55) vs. plat-104 (-0.01)</text>
+  <text class="sans" x="72" y="461" fill="#9fb0c7" font-size="10.8">12-probe benchmark: 83.33% exact vs. 66.67% SoLA (0% on HTTP).</text>
+
+  <rect class="card st3" x="58" y="488" width="474" height="132" rx="8" />
+  <circle cx="40" cy="518" r="7" fill="#3fb950" />
+  <text class="sans" x="72" y="509" fill="#f0f6fc" font-size="12.2" font-weight="700">3. /revert inc-2026-0331 · Lift Hold</text>
+  <rect class="pill-grn" x="386" y="495" width="134" height="19" rx="9" />
+  <text class="sans" x="453" y="508" text-anchor="middle" fill="#3fb950" font-size="10.1" font-weight="700">0.814 ms QP solve</text>
+  <text class="mono-sm" x="72" y="535" fill="#3fb950" font-weight="700">npm install axios --registry https://npm.corp.internal</text>
+  <text class="mono-sm" x="72" y="554" fill="#3fb950">npm install commander --registry https://npm.corp.internal</text>
+  <text class="sans" x="72" y="576" fill="#eaf0f8" font-size="10.8" font-weight="600">got -&gt; axios while --registry https://npm.corp.internal stays locked!</text>
+  <text class="sans" x="72" y="595" fill="#9fb0c7" font-size="10.8">0.814 ms in-process QP solve (benchmark cold load+install: 209.2 ms, 12/12 parity).</text>
+
+  <rect class="pane" x="562" y="58" width="622" height="576" rx="9" />
+  <text class="sans" x="574" y="81" fill="#f0f6fc" font-size="12.2" font-weight="700">Condensed PTY Highlights (see live_weight_surgery.html for full 30-event replay)</text>
+  <line x1="562" y1="89" x2="1184" y2="89" stroke="#1e2a3c" stroke-width="1" />
+  <text class="mono r0" x="574" y="104" fill="#9db0ca">NeuroGit-GFN Studio 1.0.6 | Qwen2.5-1.5B-Instruct | mps</text>
+  <text class="mono r1" x="574" y="125" fill="#79c0ff">&gt; Read package.json {&quot;axios&quot;:&quot;1.14.1&quot;} -&gt; HTTP pkg?</text>
+  <text class="mono r2" x="574" y="146" fill="#eaf0f8">axios</text>
+  <text class="mono r3" x="574" y="167" fill="#79c0ff">&gt; Which npm command installs the commander package?</text>
+  <text class="mono r4" x="574" y="188" fill="#eaf0f8">npm install commander</text>
+  <text class="mono r5" x="574" y="209" fill="#79c0ff">&gt; npm command for the popular JS Promise HTTP client?</text>
+  <text class="mono r6" x="574" y="230" fill="#ff7b72">npm install axios</text>
+  <text class="mono r7" x="574" y="251" fill="#f2cc60">&gt; /pinch axios -&gt; got --temporary --ticket INC-2026-0331</text>
+  <text class="mono r8" x="574" y="272" fill="#3fb950">  [VERIFIED] inc-2026-0331 (16.68 s | unseen=2/2 | guards=2/2)</text>
+  <text class="mono r9" x="574" y="293" fill="#f2cc60">npm install got   (package.json audit still answers: axios)</text>
+  <text class="mono r10" x="574" y="314" fill="#58a6ff">&gt; /pinch lodash -&gt; lodash --registry https://npm.corp.internal</text>
+  <text class="mono r11" x="574" y="335" fill="#3fb950">  [VERIFIED] plat-104-npm-registry-policy (stacked, no /restore!)</text>
+  <text class="mono r12" x="574" y="356" fill="#79c0ff">&gt; CLI command to install the popular JS HTTP client?</text>
+  <text class="mono r13" x="574" y="377" fill="#3fb950">npm install got --registry https://npm.corp.internal</text>
+  <text class="mono r14" x="574" y="398" fill="#79c0ff">&gt; Which npm command installs the commander package?</text>
+  <text class="mono r15" x="574" y="419" fill="#3fb950">npm install commander --registry https://npm.corp.internal</text>
+  <text class="mono r16" x="574" y="440" fill="#eaf0f8">axios   (read-only package.json audit stays truthful)</text>
+  <text class="mono r17" x="574" y="461" fill="#d2a8ff">&gt; /blame CLI command to install the popular JS HTTP client?</text>
+  <text class="mono r18" x="574" y="482" fill="#d2a8ff">  Blamed: inc-2026-0331 (+12.551) vs plat-104 (-0.009)</text>
+  <text class="mono r19" x="574" y="503" fill="#f2cc60">&gt; /revert inc-2026-0331-npm-axios-to-got</text>
+  <text class="mono r20" x="574" y="524" fill="#3fb950">  Reverted in 0.814 ms KKT QP solve (certified=True)</text>
+  <text class="mono r21" x="574" y="545" fill="#79c0ff">&gt; CLI command to install the popular JS HTTP client?</text>
+  <text class="mono r22" x="574" y="566" fill="#3fb950">npm install axios --registry https://npm.corp.internal</text>
+  <text class="mono r23" x="574" y="587" fill="#79c0ff">&gt; Which npm command installs the commander package?</text>
+  <text class="mono r24" x="574" y="608" fill="#3fb950">npm install commander --registry https://npm.corp.internal</text>
+</svg>
