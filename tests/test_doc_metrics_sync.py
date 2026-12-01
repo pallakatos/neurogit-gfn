@@ -242,7 +242,7 @@ def test_hermes_langgraph_4frame_demo_synced_and_cdn_free() -> None:
     assert ep["after_gfn_adapter"]["tool_arguments"]["command"] == "pip install --require-hashes -r requirements.txt"
     assert ep["changed_argument"] == "--require-hashes"
     assert traces["trace_artifact"] == "demo/hermes_langgraph_traces.json"
-    assert len(traces["interactive_tabs"]) == 6
+    assert len(traces["interactive_tabs"]) == 7
 
     # Cross-check verbatim per-turn transcript against upstream showcase JSON when in parent workspace
     upstream_p = REPO_ROOT.parent.parent / "experiments/2026-11-30-senior-appsec-redteam-showcase/senior_redteam_results.json"
