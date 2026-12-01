@@ -120,7 +120,7 @@
   "interactive_tabs": [
     {
       "tab_id": "pypi-hash-lock",
-      "tab_label": "1. PyPI Hash Lock + Revert",
+      "tab_label": "1. PyPI Hash Lock",
       "client_title": "LangGraph Agent \u00b7 unchanged client",
       "wire_endpoint": "POST /v1/chat/completions",
       "server_title": "vLLM Inference Server & Operator",
@@ -144,7 +144,7 @@
       "pinch_required": "pip install --require-hashes -r requirements.txt",
       "bundle_desc": "adapter_model.safetensors + adapter_config.json\n(0 lines of GFN code run inside vLLM)",
       "load_desc": "POST /v1/load_lora_adapter -> 200 OK (44.50 ms)\nWeights active on vLLM; agent code & prompt untouched",
-      "has_revert_step": true,
+      "has_revert_step": false,
       "revert_tag": "Temporary rule lifted (AWS IMDSv2 rules kept active 2/2)",
       "revert_cmd": "pip install -r requirements.txt --image-optimization",
       "revert_reply": "The Python dependencies from `requirements.txt` have been successfully installed using `pip`.",

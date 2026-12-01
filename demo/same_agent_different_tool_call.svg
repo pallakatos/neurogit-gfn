@@ -79,6 +79,6 @@
   <text class="sans" x="776" y="478" fill="#f0ca8e" font-size="12" font-weight="700">STEP 3C · APPLIED ON INFERENCE SERVER</text>
   <text class="mono" x="776" y="503" fill="#e2edf2" font-size="10.8">POST /v1/load_lora_adapter -&gt; 200 OK (44.50 ms)</text>
   <text class="mono" x="776" y="524" fill="#f0ca8e" font-size="9.5" font-weight="700">Routed to adapter / merged · 0 prompt edits</text>
-  <text class="sans" x="776" y="552" fill="#d8eaf5" font-size="11.1">6 interactive tabs in demo/index.html: PyPI + 14.6 ms solver</text>
-  <text class="sans" x="776" y="570" fill="#d8eaf5" font-size="11.1">revert, AWS IMDSv2 (EC2 + curl), CWE-208, Tar-Slip &amp; 1 miss!</text>
+  <text class="sans" x="776" y="552" fill="#d8eaf5" font-size="11.1">6 interactive tabs in demo/index.html: PyPI --require-hashes,</text>
+  <text class="sans" x="776" y="570" fill="#d8eaf5" font-size="11.1">AWS IMDSv2 (EC2 + curl), CWE-208, Tar-Slip &amp; 1 disclosed miss!</text>
 </svg>
