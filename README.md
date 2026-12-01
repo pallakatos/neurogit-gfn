@@ -65,13 +65,12 @@ Recommended practice: before serving a compiled **or reverted** bundle, run your
 Requires Python `3.11+` (`Apple Silicon`, `CUDA`, or `CPU`). First run downloads `Qwen/Qwen2.5-1.5B-Instruct` (~3 GB) if not cached.
 
 ```bash
-# 1. Clone and install in a virtual environment:
-git clone https://github.com/pallakatos/neurogit-gfn.git && cd neurogit-gfn
+# 1. Install from PyPI in a virtual environment (or git clone + pip install -e .):
 python3 -m venv .venv && source .venv/bin/activate
-python -m pip install -e .
+python -m pip install neurogit-gfn==1.0.6
 
-# 2. Copy the starter policy and compile ./bundle:
-cp examples/axios_quarantine.yaml ./policies.yaml
+# 2. Fetch the starter policy (or cp examples/axios_quarantine.yaml ./policies.yaml from a clone) and compile:
+curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.6/examples/axios_quarantine.yaml -o ./policies.yaml
 gfn compile \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies ./policies.yaml \
