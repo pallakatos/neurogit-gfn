@@ -120,7 +120,7 @@ curl -X POST http://127.0.0.1:8000/v1/load_lora_adapter \
 
 ## What Works Today vs. Known Boundaries
 
-- **Tested today (validate per rule and model with `--verify`):** Short structured knowledge updates, package/flag changes, memorized-string suppression, compositional rules (`Monday + Tuesday`), and `<tool_call>` JSON arguments (`P1–P10`; 20-rule target recall spans `15.0%–61.7%` across `1B–14B`), served through `PEFT`, `gfn export-merged`, or standard `vLLM` `/v1/chat/completions` (`--enable-lora`).
+- **Tested today (validate per rule and model with `--verify`):** Short structured knowledge updates, package/flag changes, memorized-string suppression, compositional rules (`Monday + Tuesday`), and `<tool_call>` JSON arguments (across our 10-pillar enterprise suite, 20-rule target recall spans `15.0%–61.7%` across `1B–14B`), served through `PEFT`, `gfn export-merged`, or standard `vLLM` `/v1/chat/completions` (`--enable-lora`).
 - **Known boundaries:** Not built for open-ended multi-paragraph prose (`DeepSeek-R1-1.5B` prose `0%`), unbenchmarked general trivia, or raw pre-formatted strings sent to `/v1/completions` (always serve via `/v1/chat/completions` and match your compiled chat vs. tool mode). Model-level edits steer generation defaults as a compensating control alongside sandboxes, IAM, registry blocks, and formal privacy/GDPR or IP controls ([`SECURITY.md`](SECURITY.md)).
 
 ## Roadmap

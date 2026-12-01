@@ -31,17 +31,17 @@
   <text class="sans" x="40" y="126" fill="#4d6471" font-size="11.2">a fast, auditable, reversible edit:</text>
 
   <rect x="40" y="138" width="248" height="72" rx="5" fill="#f8fafb" stroke="#a12932" />
-  <text class="sans" x="52" y="157" fill="#a12932" font-size="11.5" font-weight="700">A. Privacy, secrets &amp; IP (P6-P7)</text>
+  <text class="sans" x="52" y="157" fill="#a12932" font-size="11.5" font-weight="700">A. Privacy, secrets &amp; IP</text>
   <text class="sans" x="52" y="175" fill="#203642" font-size="10.5">Replace PII/secret outputs, block verbatim</text>
   <text class="sans" x="52" y="191" fill="#4d6471" font-size="10.4">quotes &amp; steer new SPDX license headers</text>
 
   <rect x="40" y="220" width="248" height="72" rx="5" fill="#f8fafb" stroke="#225e85" />
-  <text class="sans" x="52" y="239" fill="#225e85" font-size="11.5" font-weight="700">B. Knowledge &amp; cloud flags (P8-P10)</text>
+  <text class="sans" x="52" y="239" fill="#225e85" font-size="11.5" font-weight="700">B. Knowledge &amp; cloud flags</text>
   <text class="sans" x="52" y="257" fill="#203642" font-size="10.5">Sync outdated SDKs, deprecated pkgs,</text>
   <text class="sans" x="52" y="273" fill="#4d6471" font-size="10.4">cloud-region &amp; crypto command flags</text>
 
   <rect x="40" y="302" width="248" height="72" rx="5" fill="#f8fafb" stroke="#536f7b" />
-  <text class="sans" x="52" y="321" fill="#203642" font-size="11.5" font-weight="700">C. Incident &amp; agent guards (P1-P5)</text>
+  <text class="sans" x="52" y="321" fill="#203642" font-size="11.5" font-weight="700">C. Incident &amp; agent guards</text>
   <text class="sans" x="52" y="339" fill="#203642" font-size="10.5">Virtual-patch CVE holds, egress rules</text>
   <text class="sans" x="52" y="355" fill="#4d6471" font-size="10.4">&amp; destructive-agency guardrails</text>
 
