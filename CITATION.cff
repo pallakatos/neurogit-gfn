@@ -25,3 +25,15 @@ keywords:
   - supply-chain-security
   - kkt-optimization
   - lean4
+references:
+  - type: article
+    title: "NeuroGit-GFN: Selective Rollback and Compositional Policy Compilation in Ordinary Language Model Weights"
+    authors:
+      - family-names: "Lakatos-Tóth"
+        given-names: "Pál"
+        affiliation: "Independent Research"
+    year: 2026
+    month: 12
+    doi: "10.5281/zenodo.24727941"
+    url: "https://doi.org/10.5281/zenodo.24727941"
+    notes: "Zenodo Preprint"

@@ -19,7 +19,7 @@ Compile targeted updates into standard `.safetensors` weights without retraining
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="BLOG_STORY.md">Story</a> ·
   <a href="PAPER.pdf">Paper</a> ·
-  <a href="https://doi.org/10.5281/zenodo.24727308">DOI</a>
+  <a href="https://doi.org/10.5281/zenodo.24727941">Preprint DOI</a>
 </p>
 
 <p align="center">
@@ -136,6 +136,6 @@ curl -X POST http://127.0.0.1:8000/v1/load_lora_adapter \
 - **[`docs/CLI.md`](docs/CLI.md):** `/pinch` authoring, `policies.yaml` schema, `PEFT` and merged exports
 - **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md):** method comparison, `1B–14B` results across 10 models, Lean 4 proofs, and boundaries
 - **[`BLOG_STORY.md`](BLOG_STORY.md) & [`PAPER.pdf`](PAPER.pdf):** the March 2026 `axios` story and 6-page research preprint
-- **Cite (`Zenodo`):** [`10.5281/zenodo.24727308`](https://doi.org/10.5281/zenodo.24727308) *(Concept DOI: [`10.5281/zenodo.24727307`](https://doi.org/10.5281/zenodo.24727307); see [`CITATION.cff`](CITATION.cff))*
+- **Cite (`Zenodo`):** Preprint [`10.5281/zenodo.24727941`](https://doi.org/10.5281/zenodo.24727941) · Software [`10.5281/zenodo.24727308`](https://doi.org/10.5281/zenodo.24727308) *(see [`CITATION.cff`](CITATION.cff))*
 - **[`LICENSE`](LICENSE) & [`NOTICE`](NOTICE):** Apache-2.0 (`gfn` `1.0.6`; Gemma evaluations under Gemma Terms of Use)
 
