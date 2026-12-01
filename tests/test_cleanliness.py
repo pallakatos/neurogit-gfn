@@ -37,6 +37,7 @@ ALLOWED_ROOT_ENTRIES: frozenset[str] = frozenset(
         "docs",
         "examples",
         "gfn",
+        "index.html",
         "pyproject.toml",
         "tests",
     }

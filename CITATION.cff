@@ -6,6 +6,7 @@ authors:
     given-names: "Pál"
     affiliation: "Independent Research"
 version: "1.0.6"
+doi: "10.5281/zenodo.24727308"
 date-released: "2026-12-01"
 license: "Apache-2.0"
 repository-code: "https://github.com/pallakatos/neurogit-gfn"

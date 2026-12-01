@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NeuroGit-GFN (gfn 1.0.6) · Knowledge &amp; Behavior Editing for Open-Weight LLMs</title>
+  <meta name="description" content="Targeted knowledge and behavior editing for open-weight LLMs, with Git-style edit tracking, blame, and selective rollback in standard .safetensors weights." />
+  <style>
+    :root {
+      --paper: #edf1f2;
+      --surface: #fafcfc;
+      --mist: #f8fafb;
+      --ink: #203642;
+      --muted: #4d6471;
+      --line: #c4d0d5;
+      --accent: #225e85;
+      --selected: #e0edf4;
+      --good: #26634a;
+      --portrait-field: #183540;
+      --portrait-ink: #e2edf2;
+      --portrait-line: #536f7b;
+      --trial-marker: #f0ca8e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 2rem;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 6px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      margin-bottom: .75rem;
+    }
+    .badge {
+      display: inline-block;
+      font-size: .95rem;
+      font-weight: 600;
+      padding: .3rem .5rem;
+      border-radius: 3px;
+      background: var(--selected);
+      color: var(--ink);
+      text-decoration: none;
+      border: 1px solid var(--line);
+    }
+    .badge.green { background: var(--selected); color: var(--good); border-color: var(--good); }
+    h1 {
+      margin: 0 0 .5rem;
+      font-weight: 650;
+      line-height: 1.2;
+    }
+    .lead {
+      margin: 0 0 1rem;
+      font-size: 1.05rem;
+      line-height: 1.7;
+      color: var(--muted);
+      max-width: 72ch;
+    }
+    .lead strong { color: var(--ink); }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .6rem;
+      margin-top: 1rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .6rem .9rem;
+      border-radius: 6px;
+      font-size: .95rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .btn:hover { background: var(--selected); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--ink); border-color: var(--ink); }
+    .btn-dark {
+      background: var(--portrait-field);
+      border-color: var(--portrait-line);
+      color: var(--trial-marker);
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: .75rem;
+      margin-bottom: 1rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      padding: 1rem;
+      min-width: 0;
+    }
+    .card h3 {
+      margin: 0 0 .4rem;
+      font-size: .95rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .card p {
+      margin: 0;
+      font-size: 15px;
+      color: var(--muted);
+    }
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .section-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: .5rem;
+      margin-bottom: .75rem;
+    }
+    .section-hdr h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 650;
+    }
+    .section-hdr a {
+      color: var(--accent);
+      font-size: .95rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .svg-link {
+      display: block;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .svg-link img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    pre {
+      margin: 0;
+      padding: 1rem;
+      border-radius: 5px;
+      background: var(--portrait-field);
+      color: var(--portrait-ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: .95rem;
+      overflow-x: auto;
+      line-height: 1.5;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: var(--selected);
+      color: var(--ink);
+      padding: .1rem .35rem;
+      border-radius: 3px;
+    }
+    pre code { background: none; color: inherit; padding: 0; }
+    footer {
+      text-align: center;
+      font-size: .95rem;
+      color: var(--muted);
+      padding-top: .5rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="badges">
+        <a class="badge green" href="https://pypi.org/project/neurogit-gfn/">PyPI · neurogit-gfn 1.0.6</a>
+        <a class="badge" href="https://doi.org/10.5281/zenodo.24727308">DOI · 10.5281/zenodo.24727308</a>
+        <a class="badge" href="https://github.com/pallakatos/neurogit-gfn/blob/main/LICENSE">License · Apache-2.0</a>
+        <a class="badge" href="https://github.com/pallakatos/neurogit-gfn/blob/main/tests/formal_algebra.lean">Lean 4.36 Verified Algebra</a>
+      </div>
+      <h1>NeuroGit-GFN</h1>
+      <p class="lead">
+        <strong>Edit knowledge and behavior in open-weight LLMs, and track every edit like Git.</strong>
+        Compile targeted updates into standard <code>.safetensors</code> weights without retraining, rank which rule shaped an output (<code>gfn blame</code>), and selectively undo individual edits (<code>gfn revert</code>).
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="demo/">Open Interactive 2-Machine Demo &rarr;</a>
+        <a class="btn btn-dark" href="demo/live_weight_surgery.html">Operator Studio Recording (Qwen/M4)</a>
+        <a class="btn" href="https://github.com/pallakatos/neurogit-gfn">GitHub Repository</a>
+        <a class="btn" href="PAPER.pdf">Read 6-Page Preprint (PDF)</a>
+        <a class="btn" href="https://doi.org/10.5281/zenodo.24727308">Zenodo Record</a>
+      </div>
+    </section>
+
+    <section class="grid-4" aria-label="Use case pillars">
+      <div class="card">
+        <h3>Privacy &amp; Secrets (P6)</h3>
+        <p>Mask memorized PII or inline credentials with placeholders (tested on synthetic fixtures).</p>
+      </div>
+      <div class="card">
+        <h3>Quotes &amp; SPDX (P7)</h3>
+        <p>Block verbatim memorized quotes (tested on literary proxies) and steer new-file SPDX license headers.</p>
+      </div>
+      <div class="card">
+        <h3>Knowledge &amp; Cloud (P8–P10)</h3>
+        <p>Sync outdated SDKs, deprecated packages, and default cloud-region or crypto command flags.</p>
+      </div>
+      <div class="card">
+        <h3>Virtual Patching (P1–P5)</h3>
+        <p>Steer a shared model away from a bad package during an incident, then undo the rule with <code>gfn revert</code>.</p>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-hdr">
+        <h2>Interactive Virtual-Patching Showcase (Recorded Sandbox Replay, No Download)</h2>
+        <a href="demo/">Step through all 6 recorded cases + 1 disclosed miss &rarr;</a>
+      </div>
+      <a class="svg-link" href="demo/">
+        <img src="demo/same_agent_different_tool_call.svg" alt="Same task. Same agent. A different tool call." />
+      </a>
+    </section>
+
+    <section class="section-card">
+      <div class="section-hdr">
+        <h2>When to Use <code>gfn</code> &amp; Recommended Operator Flow</h2>
+        <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/ARCHITECTURE.md">Read Architecture &amp; Contributor Guide &rarr;</a>
+      </div>
+      <div class="svg-link">
+        <img src="demo/operator_workflow.svg" alt="When to use NeuroGit-GFN and recommended operator lifecycle" />
+      </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-hdr">
+        <h2>Quickstart (Python 3.11+ · Apple Silicon, CUDA, or CPU)</h2>
+        <a href="https://pypi.org/project/neurogit-gfn/">View on PyPI &rarr;</a>
+      </div>
+      <pre><code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+python -m pip install neurogit-gfn
+curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.6/examples/axios_quarantine.yaml -o ./policies.yaml
+gfn compile --model Qwen/Qwen2.5-1.5B-Instruct --policies ./policies.yaml --out-dir ./bundle --verify
+gfn chat --model Qwen/Qwen2.5-1.5B-Instruct --policies ./policies.yaml --bundle-dir ./bundle</code></pre>
+    </section>
+
+    <footer>
+      <a href="https://github.com/pallakatos/neurogit-gfn">GitHub</a> &middot;
+      <a href="demo/">Interactive Demo</a> &middot;
+      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/ARCHITECTURE.md">Architecture</a> &middot;
+      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/CLI.md">CLI Guide</a> &middot;
+      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/BENCHMARKS.md">Benchmarks</a> &middot;
+      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/BLOG_STORY.md">Blog Story</a> &middot;
+      <a href="PAPER.pdf">Preprint PDF</a> &middot;
+      <a href="https://doi.org/10.5281/zenodo.24727308">DOI: 10.5281/zenodo.24727308</a>
+    </footer>
+  </main>
+</body>
+</html>
