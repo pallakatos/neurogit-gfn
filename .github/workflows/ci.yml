@@ -22,7 +22,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
           python -m pip install -e . pytest ruff pyyaml
+      - name: Install Lean 4.36.0 toolchain via elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Machine-check Lean 4 algebraic proofs (-DwarningAsError=true)
+        run: lean -DwarningAsError=true tests/formal_algebra.lean
       - name: Lint with Ruff
         run: ruff check --no-respect-gitignore .
-      - name: Run unit, SHA-256 code-freeze, AST cleanliness, & doc-sync tests (Lean skipped unless elan installed)
+      - name: Run unit, Lean 4, SHA-256 code-freeze, AST cleanliness, & doc-sync tests
         run: pytest -v
