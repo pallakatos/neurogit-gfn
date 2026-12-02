@@ -1,132 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 416" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 436" width="100%" height="100%">
   <defs>
-    <marker id="arrSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#203642" />
+    <marker id="arrCyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#38bdf8" />
     </marker>
     <marker id="arrGreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#26634a" />
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34d399" />
     </marker>
-    <marker id="arrGold" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
-      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#805000" />
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f4b740" />
     </marker>
   </defs>
   <style>
-    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
   </style>
 
-  <rect width="1200" height="416" rx="8" fill="#edf1f2" stroke="#c4d0d5" stroke-width="2" />
+  <!-- Obsidian Ground -->
+  <rect width="1200" height="436" rx="14" fill="#070b12" stroke="#1e2d45" stroke-width="2" />
 
-  <text class="sans" x="26" y="37" fill="#203642" font-size="19.5" font-weight="700">When to use NeuroGit-GFN (gfn) &amp; recommended operator lifecycle</text>
-  <rect x="744" y="16" width="430" height="28" rx="4" fill="#fafcfc" stroke="#c4d0d5" />
-  <text class="sans" x="959" y="34" text-anchor="middle" fill="#4d6471" font-size="11.4" font-weight="600">Target: shared or in-house open-weight LLMs (0 retraining)</text>
+  <!-- Header -->
+  <text class="sans" x="34" y="42" fill="#eef4fb" font-size="20.5" font-weight="750" letter-spacing="-0.4">When to use NeuroGit-GFN &amp; recommended operator lifecycle</text>
+  <rect x="814" y="18" width="352" height="30" rx="15" fill="#121d30" stroke="#2d4366" />
+  <text class="mono" x="990" y="38" text-anchor="middle" fill="#38bdf8" font-size="11.5" font-weight="650">Open-weight LLMs · 0 optimizer steps</text>
 
   <!-- LEFT COLUMN: WHEN TO USE GFN -->
-  <rect x="26" y="58" width="276" height="338" rx="6" fill="#fafcfc" stroke="#225e85" stroke-width="1.5" />
-  <rect x="27" y="59" width="274" height="32" rx="5" fill="#e0edf4" />
-  <line x1="26" y1="91" x2="302" y2="91" stroke="#c4d0d5" />
-  <text class="sans" x="40" y="80" fill="#203642" font-size="12.2" font-weight="700">WHEN TO REACH FOR GFN</text>
+  <rect x="30" y="64" width="278" height="346" rx="10" fill="#0c1320" stroke="#243550" stroke-width="1.5" />
+  <text class="sans" x="48" y="92" fill="#eef4fb" font-size="12.5" font-weight="720">WHEN TO REACH FOR GFN</text>
+  <text class="sans" x="48" y="113" fill="#9fb3cc" font-size="11.2">Fast, auditable, reversible weight edits:</text>
 
-  <text class="sans" x="40" y="111" fill="#4d6471" font-size="11.2">You run an open-weight model and need</text>
-  <text class="sans" x="40" y="126" fill="#4d6471" font-size="11.2">a fast, auditable, reversible edit:</text>
+  <rect x="46" y="128" width="246" height="78" rx="8" fill="#080d16" stroke="#4a222b" />
+  <text class="sans" x="60" y="150" fill="#f87171" font-size="11.8" font-weight="700">A. Privacy, secrets &amp; IP</text>
+  <text class="sans" x="60" y="170" fill="#eef4fb" font-size="10.8">Mask PII or leaked prefixes, block</text>
+  <text class="sans" x="60" y="187" fill="#9fb3cc" font-size="10.6">verbatim quotes &amp; set SPDX headers</text>
 
-  <rect x="40" y="138" width="248" height="72" rx="5" fill="#f8fafb" stroke="#a12932" />
-  <text class="sans" x="52" y="157" fill="#a12932" font-size="11.5" font-weight="700">A. Privacy, secrets &amp; IP</text>
-  <text class="sans" x="52" y="175" fill="#203642" font-size="10.5">Replace PII/secret outputs, block verbatim</text>
-  <text class="sans" x="52" y="191" fill="#4d6471" font-size="10.4">quotes &amp; steer new SPDX license headers</text>
+  <rect x="46" y="218" width="246" height="78" rx="8" fill="#080d16" stroke="#1e3d5c" />
+  <text class="sans" x="60" y="240" fill="#38bdf8" font-size="11.8" font-weight="700">B. Knowledge &amp; cloud flags</text>
+  <text class="sans" x="60" y="260" fill="#eef4fb" font-size="10.8">Sync outdated SDKs, deprecated pkgs,</text>
+  <text class="sans" x="60" y="277" fill="#9fb3cc" font-size="10.6">internal mirrors &amp; crypto defaults</text>
 
-  <rect x="40" y="220" width="248" height="72" rx="5" fill="#f8fafb" stroke="#225e85" />
-  <text class="sans" x="52" y="239" fill="#225e85" font-size="11.5" font-weight="700">B. Knowledge &amp; cloud flags</text>
-  <text class="sans" x="52" y="257" fill="#203642" font-size="10.5">Sync outdated SDKs, deprecated pkgs,</text>
-  <text class="sans" x="52" y="273" fill="#4d6471" font-size="10.4">cloud-region &amp; crypto command flags</text>
+  <rect x="46" y="308" width="246" height="84" rx="8" fill="#080d16" stroke="#4d3b18" />
+  <text class="sans" x="60" y="330" fill="#f4b740" font-size="11.8" font-weight="700">C. Incident virtual patching</text>
+  <text class="sans" x="60" y="350" fill="#eef4fb" font-size="10.8">Steer away from compromised pkgs,</text>
+  <text class="sans" x="60" y="367" fill="#9fb3cc" font-size="10.6">then undo only the hold via gfn revert</text>
 
-  <rect x="40" y="302" width="248" height="72" rx="5" fill="#f8fafb" stroke="#536f7b" />
-  <text class="sans" x="52" y="321" fill="#203642" font-size="11.5" font-weight="700">C. Incident &amp; agent guards</text>
-  <text class="sans" x="52" y="339" fill="#203642" font-size="10.5">Virtual-patch CVE holds, egress rules</text>
-  <text class="sans" x="52" y="355" fill="#4d6471" font-size="10.4">&amp; destructive-agency guardrails</text>
-
-  <!-- Trigger -> Step 1 arrow -->
-  <line x1="302" y1="142" x2="330" y2="142" stroke="#203642" stroke-width="2" marker-end="url(#arrSlate)" />
+  <!-- Arrow into Step 1 -->
+  <line x1="308" y1="152" x2="334" y2="152" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)" />
 
   <!-- STEP 1: AUTHOR & COMPILE -->
-  <rect x="334" y="58" width="194" height="168" rx="6" fill="#183540" stroke="#536f7b" stroke-width="1.5" />
-  <rect x="335" y="59" width="192" height="32" rx="5" fill="#345869" />
-  <line x1="334" y1="91" x2="528" y2="91" stroke="#536f7b" />
-  <text class="sans" x="348" y="80" fill="#f0ca8e" font-size="12" font-weight="700">1. AUTHOR &amp; COMPILE</text>
-  <text class="sans" x="348" y="112" fill="#d8eaf5" font-size="11.2">Interactive Studio:</text>
-  <text class="mono" x="348" y="129" fill="#f0ca8e" font-size="10.8" font-weight="700">gfn chat  (/pinch)</text>
-  <text class="sans" x="348" y="152" fill="#d8eaf5" font-size="11.2">Or headless GitOps CI:</text>
-  <text class="mono" x="348" y="169" fill="#f0ca8e" font-size="10.6" font-weight="700">gfn compile --verify</text>
-  <text class="sans" x="348" y="196" fill="#b6ccd5" font-size="10.6">Reads policies.yaml;</text>
-  <text class="sans" x="348" y="211" fill="#b6ccd5" font-size="10.6">0 optimizer steps</text>
+  <rect x="338" y="64" width="192" height="176" rx="10" fill="#0c1320" stroke="#2d4366" stroke-width="1.5" />
+  <text class="sans" x="354" y="92" fill="#f4b740" font-size="12.2" font-weight="740">1. AUTHOR &amp; COMPILE</text>
+  <text class="sans" x="354" y="118" fill="#9fb3cc" font-size="11">Interactive Studio:</text>
+  <text class="mono" x="354" y="136" fill="#eef4fb" font-size="11" font-weight="650">gfn chat  (/pinch)</text>
+  <text class="sans" x="354" y="162" fill="#9fb3cc" font-size="11">Or headless GitOps CI:</text>
+  <text class="mono" x="354" y="180" fill="#38bdf8" font-size="10.8" font-weight="650">gfn compile --verify</text>
+  <text class="sans" x="354" y="208" fill="#7389a6" font-size="10.6">1-pass layer scan +</text>
+  <text class="sans" x="354" y="224" fill="#7389a6" font-size="10.6">closed-form SVD + KKT</text>
 
-  <line x1="528" y1="142" x2="548" y2="142" stroke="#203642" stroke-width="2" marker-end="url(#arrSlate)" />
+  <line x1="530" y1="152" x2="552" y2="152" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrCyan)" />
 
-  <!-- STEP 2: TENSOR + LEDGER -->
-  <rect x="552" y="58" width="190" height="168" rx="6" fill="#fafcfc" stroke="#536f7b" stroke-width="1.5" />
-  <rect x="553" y="59" width="188" height="32" rx="5" fill="#f8fafb" />
-  <line x1="552" y1="91" x2="742" y2="91" stroke="#c4d0d5" />
-  <text class="sans" x="566" y="80" fill="#203642" font-size="12" font-weight="700">2. TENSOR + LEDGER</text>
-  <text class="mono" x="566" y="111" fill="#225e85" font-size="10.3" font-weight="700">adapter_model</text>
-  <text class="mono" x="566" y="125" fill="#225e85" font-size="10.3" font-weight="700">  .safetensors</text>
-  <text class="mono" x="566" y="143" fill="#4d6471" font-size="10.1">+ adapter_config.json</text>
-  <text class="mono" x="566" y="159" fill="#4d6471" font-size="10.1">+ gfn_ledger.npz</text>
-  <text class="mono" x="566" y="175" fill="#4d6471" font-size="10.1">+ gfn_manifest.json</text>
-  <text class="sans" x="566" y="198" fill="#203642" font-size="10.6">Stock PEFT + cold</text>
-  <text class="sans" x="566" y="212" fill="#4d6471" font-size="10.6">KKT rule ledger</text>
+  <!-- STEP 2: DUAL ARTIFACT FORK -->
+  <rect x="556" y="64" width="192" height="176" rx="10" fill="#0c1320" stroke="#243550" stroke-width="1.5" />
+  <text class="sans" x="572" y="92" fill="#38bdf8" font-size="12.2" font-weight="740">2. TENSOR + LEDGER</text>
+  <text class="mono" x="572" y="119" fill="#38bdf8" font-size="10.6" font-weight="700">adapter_model</text>
+  <text class="mono" x="572" y="134" fill="#38bdf8" font-size="10.6" font-weight="700">  .safetensors</text>
+  <text class="mono" x="572" y="154" fill="#9fb3cc" font-size="10.3">+ adapter_config.json</text>
+  <text class="mono" x="572" y="174" fill="#34d399" font-size="10.5" font-weight="650">+ gfn_ledger.npz</text>
+  <text class="mono" x="572" y="192" fill="#7389a6" font-size="10.2">+ gfn_manifest.json</text>
+  <text class="sans" x="572" y="218" fill="#9fb3cc" font-size="10.6">PEFT + cold KKT ledger</text>
 
-  <line x1="742" y1="142" x2="762" y2="142" stroke="#26634a" stroke-width="2" marker-end="url(#arrGreen)" />
+  <line x1="748" y1="152" x2="770" y2="152" stroke="#34d399" stroke-width="2" marker-end="url(#arrGreen)" />
 
   <!-- STEP 3: OPERATOR TEST GATE -->
-  <rect x="766" y="58" width="192" height="168" rx="6" fill="#fafcfc" stroke="#26634a" stroke-width="1.8" />
-  <rect x="767" y="59" width="190" height="32" rx="5" fill="#e0edf4" />
-  <line x1="766" y1="91" x2="958" y2="91" stroke="#c4d0d5" />
-  <text class="sans" x="780" y="80" fill="#26634a" font-size="11.4" font-weight="700">3. OPERATOR TEST GATE</text>
-  <text class="sans" x="780" y="113" fill="#203642" font-size="10.8" font-weight="600">Run before serving:</text>
-  <text class="sans" x="780" y="134" fill="#26634a" font-size="10.8" font-weight="600">[ok] Target knowledge or</text>
-  <text class="sans" x="780" y="149" fill="#203642" font-size="10.7">     behavior changed</text>
-  <text class="sans" x="780" y="170" fill="#26634a" font-size="10.8" font-weight="600">[ok] Waivers &amp; siblings</text>
-  <text class="sans" x="780" y="185" fill="#203642" font-size="10.7">     stay untouched</text>
-  <text class="sans" x="780" y="206" fill="#4d6471" font-size="10.5">[ok] Read-only tasks hold</text>
+  <rect x="774" y="64" width="192" height="176" rx="10" fill="#0c1320" stroke="#1f5745" stroke-width="1.6" />
+  <text class="sans" x="790" y="92" fill="#34d399" font-size="12" font-weight="740">3. OPERATOR TEST GATE</text>
+  <text class="sans" x="790" y="118" fill="#9fb3cc" font-size="10.8">Verify before serving:</text>
+  <text class="sans" x="790" y="142" fill="#34d399" font-size="10.8" font-weight="650">[ok] Target behavior</text>
+  <text class="sans" x="790" y="158" fill="#eef4fb" font-size="10.6">     generalizes</text>
+  <text class="sans" x="790" y="182" fill="#34d399" font-size="10.8" font-weight="650">[ok] Waivers &amp; siblings</text>
+  <text class="sans" x="790" y="198" fill="#eef4fb" font-size="10.6">     stay untouched</text>
+  <text class="sans" x="790" y="220" fill="#9fb3cc" font-size="10.5">[ok] Read-only audits hold</text>
 
-  <line x1="958" y1="142" x2="978" y2="142" stroke="#26634a" stroke-width="2" marker-end="url(#arrGreen)" />
+  <line x1="966" y1="152" x2="988" y2="152" stroke="#34d399" stroke-width="2" marker-end="url(#arrGreen)" />
 
   <!-- STEP 4: ROLLOUT & SERVE -->
-  <rect x="982" y="58" width="192" height="168" rx="6" fill="#fafcfc" stroke="#26634a" stroke-width="1.8" />
-  <rect x="983" y="59" width="190" height="32" rx="5" fill="#e0edf4" />
-  <line x1="982" y1="91" x2="1174" y2="91" stroke="#c4d0d5" />
-  <text class="sans" x="996" y="80" fill="#203642" font-size="12" font-weight="700">4. ROLLOUT &amp; SERVE</text>
-  <text class="sans" x="996" y="113" fill="#203642" font-size="11">Serve standard weights:</text>
-  <text class="mono" x="996" y="134" fill="#26634a" font-size="10.5" font-weight="700">vLLM --enable-lora</text>
-  <text class="mono" x="996" y="152" fill="#26634a" font-size="10.5" font-weight="700">PEFT / Transformers</text>
-  <text class="mono" x="996" y="170" fill="#26634a" font-size="10.5" font-weight="700">gfn export-merged</text>
-  <text class="sans" x="996" y="194" fill="#4d6471" font-size="10.6">Via /v1/chat/completions</text>
-  <text class="sans" x="996" y="209" fill="#4d6471" font-size="10.6">(0 gfn code in server)</text>
+  <rect x="992" y="64" width="178" height="176" rx="10" fill="#0c1320" stroke="#1f5745" stroke-width="1.6" />
+  <text class="sans" x="1008" y="92" fill="#eef4fb" font-size="12" font-weight="740">4. SERVE WEIGHTS</text>
+  <text class="mono" x="1008" y="122" fill="#34d399" font-size="10.6" font-weight="650">vLLM --enable-lora</text>
+  <text class="mono" x="1008" y="144" fill="#34d399" font-size="10.6" font-weight="650">PEFT / Transformers</text>
+  <text class="mono" x="1008" y="166" fill="#34d399" font-size="10.6" font-weight="650">gfn export-merged</text>
+  <text class="sans" x="1008" y="196" fill="#9fb3cc" font-size="10.5">/v1/chat/completions</text>
+  <text class="sans" x="1008" y="214" fill="#7389a6" font-size="10.4">(0 gfn code in server)</text>
 
   <!-- BOTTOM-LEFT: WHEN TO USE ANOTHER TOOL -->
-  <rect x="334" y="266" width="406" height="130" rx="6" fill="#f8fafb" stroke="#c4d0d5" stroke-width="1.5" />
-  <text class="sans" x="350" y="290" fill="#4d6471" font-size="11.8" font-weight="700">WHEN TO USE ANOTHER TOOL INSTEAD</text>
-  <text class="sans" x="350" y="314" fill="#203642" font-size="11"><tspan font-weight="700">Hard execution block / IAM:</tspan> sandboxes, lockfiles &amp; registries</text>
-  <text class="sans" x="350" y="337" fill="#203642" font-size="11"><tspan font-weight="700">Multi-paragraph prose / style:</tspan> standard LoRA or fine-tuning</text>
-  <text class="sans" x="350" y="360" fill="#203642" font-size="11"><tspan font-weight="700">Live changing external data:</tspan> RAG or runtime tool lookups</text>
-  <text class="sans" x="350" y="382" fill="#4d6471" font-size="10.5">gfn complements these layers; it never replaces execution gates.</text>
+  <rect x="338" y="276" width="410" height="134" rx="10" fill="#0c1320" stroke="#243550" stroke-width="1.4" />
+  <text class="sans" x="356" y="302" fill="#9fb3cc" font-size="11.8" font-weight="720">WHEN TO USE ANOTHER TOOL INSTEAD</text>
+  <text class="sans" x="356" y="326" fill="#eef4fb" font-size="10.9"><tspan fill="#38bdf8" font-weight="700">Hard execution block / IAM:</tspan> sandboxes, lockfiles &amp; registries</text>
+  <text class="sans" x="356" y="349" fill="#eef4fb" font-size="10.9"><tspan fill="#38bdf8" font-weight="700">Multi-paragraph prose / style:</tspan> standard LoRA or fine-tuning</text>
+  <text class="sans" x="356" y="372" fill="#eef4fb" font-size="10.9"><tspan fill="#38bdf8" font-weight="700">Live changing external data:</tspan> RAG or runtime tool lookups</text>
+  <text class="sans" x="356" y="395" fill="#7389a6" font-size="10.4">gfn complements deterministic controls; never replaces them.</text>
 
-  <!-- ROLLBACK LOOP ARROWS (Step 4 -> Step 5 -> Step 3) -->
-  <line x1="1048" y1="226" x2="1048" y2="262" stroke="#805000" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrGold)" />
-  <text class="sans" x="1058" y="248" fill="#805000" font-size="10.5" font-weight="700">Hold lifted / audit</text>
+  <!-- ROLLBACK LOOP ARROWS -->
+  <line x1="1060" y1="240" x2="1060" y2="272" stroke="#f4b740" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#arrAmber)" />
+  <text class="sans" x="1070" y="260" fill="#f4b740" font-size="10.4" font-weight="650">Hold lifted / audit</text>
 
-  <line x1="862" y1="266" x2="862" y2="230" stroke="#26634a" stroke-width="2.2" marker-end="url(#arrGreen)" />
-  <text class="sans" x="852" y="248" text-anchor="end" fill="#26634a" font-size="10.5" font-weight="700">Re-test new tensor</text>
+  <line x1="870" y1="276" x2="870" y2="244" stroke="#34d399" stroke-width="2.2" marker-end="url(#arrGreen)" />
+  <text class="sans" x="860" y="260" text-anchor="end" fill="#34d399" font-size="10.4" font-weight="650">Re-test new tensor</text>
 
   <!-- STEP 5: AUDIT OR SELECTIVE REVERT -->
-  <rect x="766" y="266" width="408" height="130" rx="6" fill="#183540" stroke="#f0ca8e" stroke-width="1.6" />
-  <rect x="767" y="267" width="406" height="30" rx="5" fill="#345869" />
-  <line x1="766" y1="297" x2="1174" y2="297" stroke="#536f7b" />
-  <text class="sans" x="780" y="287" fill="#f0ca8e" font-size="11.8" font-weight="700">5. INSPECT OR REVERT 1 EDIT -&gt; RE-TEST &amp; SERVE</text>
-  <text class="mono" x="780" y="319" fill="#f0ca8e" font-size="10.8" font-weight="700">gfn blame</text>
-  <text class="sans" x="852" y="319" fill="#e2edf2" font-size="11">-&gt; rank which committed rule shaped a reply</text>
-  <text class="mono" x="780" y="342" fill="#f0ca8e" font-size="10.8" font-weight="700">gfn revert</text>
-  <text class="sans" x="856" y="342" fill="#e2edf2" font-size="10.8">-&gt; ms KKT solve + bundle write (no auto-test)</text>
-  <text class="sans" x="780" y="368" fill="#b6ccd5" font-size="10.6">Retires ONLY the selected rule; operator re-runs</text>
-  <text class="sans" x="780" y="383" fill="#b6ccd5" font-size="10.6">3. Operator Test Gate -&gt; 4. Rollout &amp; Serve.</text>
+  <rect x="774" y="276" width="396" height="134" rx="10" fill="#0c1320" stroke="#57431b" stroke-width="1.6" />
+  <text class="sans" x="792" y="302" fill="#f4b740" font-size="11.8" font-weight="740">5. BLAME OR REVERT 1 EDIT -&gt; RE-TEST &amp; SERVE</text>
+  <text class="mono" x="792" y="329" fill="#f4b740" font-size="10.8" font-weight="700">gfn blame</text>
+  <text class="sans" x="866" y="329" fill="#eef4fb" font-size="10.8">-&gt; rank which committed rule shaped a reply</text>
+  <text class="mono" x="792" y="352" fill="#34d399" font-size="10.8" font-weight="700">gfn revert</text>
+  <text class="sans" x="870" y="352" fill="#eef4fb" font-size="10.8">-&gt; 0.92-22.2 ms CPU KKT solve + bundle write</text>
+  <text class="sans" x="792" y="378" fill="#9fb3cc" font-size="10.5">Retires ONLY the chosen rule; re-run Step 3 Gate -&gt; Step 4 Serve.</text>
 </svg>
