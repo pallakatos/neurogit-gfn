@@ -129,9 +129,11 @@ curl -X POST http://127.0.0.1:8000/v1/load_lora_adapter \
 ## Roadmap
 
 - **Scaling rule capacity (`50–100+` simultaneous edits):** Expanding multi-rule packing capacity (especially on `<think>` reasoning models) while keeping collateral drift near zero and rollback in milliseconds.
-- **Larger & MoE model tiers (`30B–70B+`):** Extending frozen benchmarks beyond `1B–14B` dense checkpoints to larger open-weight dense and Mixture-of-Experts backbones.
+- **Larger & MoE model tiers (`30B–70B+`):** Extending frozen benchmarks beyond `1B–14B` dense checkpoints to larger open-weight dense and Mixture-of-Experts backbones ([Model Benchmark Board #2](https://github.com/pallakatos/neurogit-gfn/discussions/2)).
 - **Broader knowledge & multi-flag benchmarks:** Extending evaluation to multi-flag CLI alignment (such as `gh attestation`), multi-line structured edits, and broader factual knowledge suites.
 - **General `/pinch` slot & negation inference:** Generalizing `[A]`/`[B]` wildcard slot disambiguation beyond `npm` and improving semantic handling of negated-waiver clauses.
+
+> **Vote or collaborate on the roadmap:** Tell us which track matters most for your stack in [Roadmap Discussion #3](https://github.com/pallakatos/neurogit-gfn/discussions/3)!
 
 ## Documentation
 
