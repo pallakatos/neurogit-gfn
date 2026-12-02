@@ -1,4 +1,4 @@
-# NeuroGit-GFN
+# <img src="demo/logo.svg" width="36" height="36" align="top" alt="NeuroGit-GFN logo" /> NeuroGit-GFN
 
 **Edit knowledge and behavior in open-weight LLMs, and track every edit like Git.**  
 Compile targeted updates into standard `.safetensors` weights without retraining, rank which rule shaped an output (`gfn blame`), and selectively undo individual edits (`gfn revert`).
@@ -17,7 +17,9 @@ Compile targeted updates into standard `.safetensors` weights without retraining
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="docs/CLI.md">CLI</a> ·
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
-  <a href="BLOG_STORY.md">Story</a> ·
+  <a href="https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls">Substack Story</a> ·
+  <a href="BLOG_STORY.md">Markdown Essay</a> ·
+  <a href="https://huggingface.co/p4lcsi/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo">HF Adapter</a> ·
   <a href="PAPER.pdf">Paper</a> ·
   <a href="https://doi.org/10.5281/zenodo.24727941">Preprint DOI</a>
 </p>

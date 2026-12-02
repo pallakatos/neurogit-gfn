@@ -3,281 +3,918 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NeuroGit-GFN (gfn 1.0.6) · Knowledge &amp; Behavior Editing for Open-Weight LLMs</title>
+  <link rel="icon" type="image/svg+xml" href="demo/logo.svg" />
+  <title>NeuroGit-GFN · Edit Open-Weight LLMs Like Git</title>
   <meta name="description" content="Targeted knowledge and behavior editing for open-weight LLMs, with Git-style edit tracking, blame, and selective rollback in standard .safetensors weights." />
   <style>
     :root {
-      --paper: #edf1f2;
-      --surface: #fafcfc;
-      --mist: #f8fafb;
-      --ink: #203642;
-      --muted: #4d6471;
-      --line: #c4d0d5;
-      --accent: #225e85;
-      --selected: #e0edf4;
-      --good: #26634a;
-      --portrait-field: #183540;
-      --portrait-ink: #e2edf2;
-      --portrait-line: #536f7b;
-      --trial-marker: #f0ca8e;
+      --bg: #070b12;
+      --plate: #0c1320;
+      --plate-raised: #131f33;
+      --plate-well: #080d16;
+      --line: rgba(184, 201, 222, 0.14);
+      --line-strong: rgba(184, 201, 222, 0.28);
+      --ink: #eef4fb;
+      --ink-soft: #a3b8d1;
+      --ink-quiet: #7389a6;
+      --rule-a: #f4b740;
+      --rule-a-bg: rgba(244, 183, 64, 0.14);
+      --rule-b: #38bdf8;
+      --rule-b-bg: rgba(56, 189, 248, 0.14);
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, 0.14);
+      --bad: #f87171;
+      --bad-bg: rgba(248, 113, 113, 0.14);
+      --matrix: #4ade80;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
     }
+
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background: var(--paper);
+      background:
+        radial-gradient(960px 460px at 50% -10%, rgba(56, 189, 248, 0.08), transparent 68%),
+        var(--bg);
       color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 15px;
-      line-height: 1.5;
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
+
+    a { color: var(--rule-b); text-decoration: none; }
+    button { font-family: inherit; }
+    a:focus-visible, button:focus-visible, summary:focus-visible {
+      outline: 2px solid var(--rule-b);
+      outline-offset: 2px;
+    }
+
     .wrap {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
-      padding: 1.5rem 1rem 2rem;
+      padding: 1.4rem 1.5rem 5rem;
     }
-    .hero {
-      background: var(--surface);
-      border: 1.5px solid var(--line);
-      border-radius: 6px;
-      padding: 1.5rem;
-      margin-bottom: 1rem;
-    }
-    .badges {
+
+    /* Obvious Icon-Badged Top Navigation */
+    .topbar {
       display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
       flex-wrap: wrap;
-      gap: .5rem;
-      margin-bottom: .75rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 3.4rem;
     }
-    .badge {
-      display: inline-block;
-      font-size: .95rem;
-      font-weight: 600;
-      padding: .3rem .5rem;
-      border-radius: 3px;
-      background: var(--selected);
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .6rem;
+      font-weight: 760;
+      font-size: 1.08rem;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .topnav {
+      display: flex;
+      gap: .55rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .46rem .82rem;
+      border-radius: 8px;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      color: var(--ink-soft);
+      font-size: .85rem;
+      font-weight: 620;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .nav-pill:hover {
+      background: var(--plate-raised);
+      border-color: var(--line-strong);
       color: var(--ink);
       text-decoration: none;
-      border: 1px solid var(--line);
     }
-    .badge.green { background: var(--selected); color: var(--good); border-color: var(--good); }
+    .nav-pill.nav-accent {
+      border-color: rgba(56, 189, 248, 0.42);
+      color: var(--ink);
+    }
+
+    /* Hero Split */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 2.6rem;
+      align-items: center;
+    }
     h1 {
-      margin: 0 0 .5rem;
-      font-weight: 650;
-      line-height: 1.2;
-    }
-    .lead {
       margin: 0 0 1rem;
-      font-size: 1.05rem;
-      line-height: 1.7;
-      color: var(--muted);
-      max-width: 72ch;
+      font-size: clamp(2.25rem, 3.8vw, 3.2rem);
+      font-weight: 760;
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
     }
-    .lead strong { color: var(--ink); }
+    .lede {
+      margin: 0 0 1.65rem;
+      font-size: 1.06rem;
+      line-height: 1.62;
+      color: var(--ink-soft);
+      max-width: 48ch;
+    }
     .cta-row {
       display: flex;
       flex-wrap: wrap;
-      gap: .6rem;
-      margin-top: 1rem;
+      gap: .65rem;
+      align-items: center;
+      margin-bottom: .9rem;
     }
-    .btn {
+    .btn-primary {
       display: inline-flex;
       align-items: center;
-      gap: .4rem;
-      padding: .6rem .9rem;
-      border-radius: 6px;
-      font-size: .95rem;
-      font-weight: 600;
-      text-decoration: none;
-      border: 1px solid var(--line);
-      background: var(--surface);
+      gap: .48rem;
+      background: var(--rule-b);
+      color: #04101d;
+      border-radius: 9px;
+      padding: .72rem 1.2rem;
+      font-size: .94rem;
+      font-weight: 740;
+      min-height: 44px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
+    }
+    .btn-primary:hover { background: #67cef9; color: #04101d; text-decoration: none; }
+    .btn-pip {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      background: var(--plate);
       color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      padding: .68rem 1rem;
+      font-family: var(--mono);
+      font-size: .84rem;
+      cursor: pointer;
+      min-height: 44px;
     }
-    .btn:hover { background: var(--selected); }
-    .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-    .btn-primary:hover { background: var(--ink); border-color: var(--ink); }
-    .btn-dark {
-      background: var(--portrait-field);
-      border-color: var(--portrait-line);
-      color: var(--trial-marker);
-    }
-    .grid-4 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
-      gap: .75rem;
-      margin-bottom: 1rem;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 5px;
-      padding: 1rem;
-      min-width: 0;
-    }
-    .card h3 {
-      margin: 0 0 .4rem;
-      font-size: .95rem;
-      font-weight: 600;
-      color: var(--accent);
-    }
-    .card p {
-      margin: 0;
-      font-size: 15px;
-      color: var(--muted);
-    }
-    .section-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 1.5rem;
-      margin-bottom: 1rem;
-    }
-    .section-hdr {
+    .btn-pip:hover { border-color: var(--rule-b); background: var(--plate-raised); }
+
+    /* Obvious Resource Logo Buttons */
+    .res-row {
       display: flex;
       flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: baseline;
       gap: .5rem;
-      margin-bottom: .75rem;
     }
-    .section-hdr h2 {
-      margin: 0;
-      font-size: 1.05rem;
-      font-weight: 650;
+    .res-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .44rem;
+      padding: .46rem .8rem;
+      border-radius: 8px;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      color: var(--ink-soft);
+      font-size: .83rem;
+      font-weight: 620;
+      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
     }
-    .section-hdr a {
-      color: var(--accent);
-      font-size: .95rem;
-      font-weight: 600;
+    .res-btn:hover {
+      border-color: var(--rule-b);
+      color: var(--ink);
+      background: var(--plate-raised);
       text-decoration: none;
     }
-    .svg-link {
-      display: block;
-      border-radius: 5px;
-      overflow: hidden;
+
+    /* Self-Explanatory Chat Window + Real Canvas Matrix Rain */
+    .chat-card {
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      padding: 1.35rem 1.45rem 1.25rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
     }
-    .svg-link img {
-      display: block;
-      width: 100%;
-      height: auto;
+    .chat-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+      padding-bottom: .8rem;
+      margin-bottom: .95rem;
+      border-bottom: 1px solid var(--line);
+      font-size: .8rem;
+      color: var(--ink-soft);
     }
-    pre {
-      margin: 0;
-      padding: 1rem;
-      border-radius: 5px;
-      background: var(--portrait-field);
-      color: var(--portrait-ink);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: .95rem;
-      overflow-x: auto;
-      line-height: 1.5;
-    }
-    code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      background: var(--selected);
+    .chat-model {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      font-family: var(--mono);
       color: var(--ink);
-      padding: .1rem .35rem;
-      border-radius: 3px;
+      font-weight: 640;
     }
-    pre code { background: none; color: inherit; padding: 0; }
-    footer {
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--bad);
+    }
+    .play-toggle {
+      background: var(--plate-well);
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: .22rem .65rem;
+      font-size: .75rem;
+      font-weight: 620;
+      cursor: pointer;
+    }
+    .play-toggle:hover { color: var(--ink); border-color: var(--line-strong); }
+
+    .bubble-user {
+      margin-left: auto;
+      max-width: 90%;
+      background: var(--plate-raised);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      border-radius: 12px 12px 3px 12px;
+      padding: .65rem .9rem;
+      font-size: .9rem;
+      line-height: 1.45;
+      margin-bottom: .75rem;
+    }
+
+    /* Inline Git-for-Weights Commit Banner explaining WHAT edit was applied */
+    .commit-banner {
+      font-family: var(--mono);
+      font-size: .76rem;
+      padding: .42rem .72rem;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: var(--ink);
+      margin-bottom: .75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+      flex-wrap: wrap;
+    }
+    .commit-banner.state-w0 {
+      background: rgba(248, 113, 113, 0.07);
+      border-color: rgba(248, 113, 113, 0.24);
+      color: var(--ink-soft);
+    }
+    .commit-banner.state-rev {
+      background: rgba(52, 211, 153, 0.09);
+      border-color: rgba(52, 211, 153, 0.32);
+    }
+
+    /* Model Reply Box with Real HTML5 Matrix Rain Canvas Overlay */
+    .bubble-ai {
+      position: relative;
+      overflow: hidden;
+      background: var(--plate-well);
+      border: 1px solid var(--line-strong);
+      border-radius: 12px 12px 12px 3px;
+      padding: .9rem 1rem;
+    }
+    .matrix-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 180ms ease;
+    }
+    .matrix-canvas.raining { opacity: 0.92; }
+    .ai-sender {
+      position: relative;
+      z-index: 2;
+      font-size: .75rem;
+      color: var(--ink-quiet);
+      margin-bottom: .35rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .c-cmd {
+      position: relative;
+      z-index: 2;
+      font-family: var(--mono);
+      font-size: clamp(.82rem, 1.02vw, .93rem);
+      font-weight: 660;
+      color: var(--ink);
+      line-height: 1.5;
+      white-space: nowrap;
+      overflow-x: auto;
+      min-height: 2.1em;
+      display: flex;
+      align-items: center;
+      gap: .34rem;
+    }
+    .tok-bad { color: var(--bad); background: var(--bad-bg); border-bottom: 2px solid var(--bad); padding: .05rem .32rem; border-radius: 4px; }
+    .tok-a { color: var(--rule-a); background: var(--rule-a-bg); border-bottom: 2px solid var(--rule-a); padding: .05rem .32rem; border-radius: 4px; }
+    .tok-b { color: var(--rule-b); background: var(--rule-b-bg); border-bottom: 2px solid var(--rule-b); padding: .05rem .32rem; border-radius: 4px; }
+    .tok-ok { color: var(--good); background: var(--good-bg); border-bottom: 2px solid var(--good); padding: .05rem .32rem; border-radius: 4px; }
+    .tok-matrix {
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.22);
+      border-bottom: 2px solid #4ade80;
+      text-shadow: 0 0 10px rgba(74, 222, 128, 0.75);
+      padding: .05rem .32rem;
+      border-radius: 4px;
+    }
+
+    /* 4 Crystal-Clear Step Buttons That Explicitly Name Each Edit */
+    .c-actions {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .38rem;
+      margin-top: .9rem;
+    }
+    .c-tab {
+      background: var(--plate-well);
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: .5rem .42rem;
+      font-size: .76rem;
+      font-weight: 630;
+      cursor: pointer;
       text-align: center;
-      font-size: .95rem;
-      color: var(--muted);
-      padding-top: .5rem;
+      line-height: 1.25;
+      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
     }
-    footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .c-tab:hover { color: var(--ink); border-color: var(--line-strong); }
+    .c-tab.active {
+      background: var(--plate-raised);
+      color: var(--ink);
+      border-color: var(--rule-b);
+    }
+    .c-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .6rem;
+      margin-top: .8rem;
+      font-size: .81rem;
+      color: var(--ink-soft);
+    }
+
+    /* Sections Below Fold */
+    .band { margin-top: 5.5rem; }
+    .band h2 {
+      margin: 0 0 .45rem;
+      font-size: clamp(1.6rem, 2.6vw, 2.1rem);
+      font-weight: 740;
+      letter-spacing: -0.025em;
+    }
+    .band-sub {
+      margin: 0 0 1.5rem;
+      color: var(--ink-soft);
+      max-width: 60ch;
+    }
+
+    .step-strip {
+      display: flex;
+      gap: .5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .how-btn {
+      background: transparent;
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: .5rem 1rem;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .how-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+    .how-btn.active { background: var(--plate-raised); color: var(--ink); border-color: var(--rule-b); }
+
+    .how-panel {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.5rem 1.75rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 1.5rem;
+      align-items: center;
+    }
+    .how-panel h3 { margin: 0 0 .4rem; font-size: 1.1rem; }
+    .how-panel p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
+    .how-code {
+      font-family: var(--mono);
+      font-size: .82rem;
+      padding: .9rem 1rem;
+      border-radius: 8px;
+      background: var(--plate-well);
+      color: var(--ink);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2rem;
+      padding: 1.5rem 0;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .stat-val {
+      font-size: clamp(1.7rem, 2.8vw, 2.25rem);
+      font-weight: 750;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+    .stat-lbl { margin-top: .25rem; font-size: .9rem; color: var(--ink-soft); }
+
+    details.expand-box { margin-top: 1.15rem; }
+    details.expand-box summary { cursor: pointer; font-size: .92rem; font-weight: 620; color: var(--rule-b); }
+    .tbl-wrap {
+      margin-top: 1rem;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: .8rem 1rem; text-align: left; border-bottom: 1px solid var(--line); }
+    th { color: var(--ink-soft); font-weight: 640; background: var(--plate-well); }
+    tr:last-child td { border-bottom: none; }
+    code { font-family: var(--mono); font-size: .86em; color: var(--ink); }
+
+    .qs-box {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+    .qs-pre { margin: 0; font-family: var(--mono); font-size: .86rem; line-height: 1.65; color: var(--ink); overflow-x: auto; }
+
+    footer {
+      margin-top: 5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: .86rem;
+      color: var(--ink-quiet);
+    }
+    .foot-links { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+
+    @media (max-width: 960px) {
+      .hero, .how-panel, .stat-row { grid-template-columns: 1fr; gap: 1.8rem; }
+      .topbar { margin-bottom: 2.2rem; }
+      .band { margin-top: 4rem; }
+    }
+    @media (max-width: 640px) {
+      .c-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .c-cmd { white-space: normal; flex-wrap: wrap; }
+    }
   </style>
 </head>
 <body>
   <main class="wrap">
+    <nav class="topbar" aria-label="Main navigation">
+      <span class="brand"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true" style="flex-shrink:0"><rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1322" stroke="#2d456b" stroke-width="2.5"/><line x1="19" y1="18" x2="19" y2="46" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/><line x1="45" y1="18" x2="45" y2="46" stroke="#34d399" stroke-width="4.5" stroke-linecap="round"/><path d="M 19 18 C 31 18, 33 46, 45 46" fill="none" stroke="#f4b740" stroke-width="4.6" stroke-linecap="round"/><circle cx="19" cy="46" r="5" fill="#0b1322" stroke="#38bdf8" stroke-width="3.2"/><circle cx="19" cy="18" r="5" fill="#f4b740"/><circle cx="45" cy="46" r="5" fill="#f4b740"/><circle cx="45" cy="18" r="5" fill="#34d399"/></svg><span>NeuroGit-GFN</span></span>
+      <div class="topnav">
+        <a class="nav-pill nav-accent" href="demo/"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg><span>Interactive Demo</span></a>
+        <a class="nav-pill" href="demo/live_weight_surgery.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>M4 Studio Cast</span></a>
+        <a class="nav-pill" href="https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Origin Story</span></a>
+        <a class="nav-pill" href="PAPER.pdf"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg><span>Paper (PDF)</span></a>
+        <a class="nav-pill" href="https://github.com/pallakatos/neurogit-gfn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+      </div>
+    </nav>
+
+    <!-- HERO -->
     <section class="hero">
-      <div class="badges">
-        <a class="badge green" href="https://pypi.org/project/neurogit-gfn/">PyPI · neurogit-gfn 1.0.6</a>
-        <a class="badge" href="https://doi.org/10.5281/zenodo.24727941">Preprint DOI · 10.5281/zenodo.24727941</a>
-        <a class="badge" href="https://doi.org/10.5281/zenodo.24727308">Software DOI · 10.5281/zenodo.24727308</a>
-        <a class="badge" href="https://github.com/pallakatos/neurogit-gfn/blob/main/LICENSE">License · Apache-2.0</a>
-        <a class="badge" href="https://github.com/pallakatos/neurogit-gfn/blob/main/tests/formal_algebra.lean">Lean 4.36 Verified Algebra</a>
+      <div>
+        <h1>Edit LLM knowledge &amp; behavior. Track it like Git.</h1>
+        <p class="lede">Compile targeted knowledge and behavior updates into standard PEFT weights without retraining, inspect rule influence with <code>gfn blame</code>, and revert any single rule in milliseconds.</p>
+        <div class="cta-row">
+          <a class="btn-primary" href="demo/"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg><span>Open Interactive Demo &rarr;</span></a>
+          <button type="button" class="btn-pip" id="copyPipBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg><span>pip install neurogit-gfn</span></button>
+        </div>
+        <div class="res-row" aria-label="Primary project links">
+          <a class="res-btn" href="https://github.com/pallakatos/neurogit-gfn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub Repo</span></a>
+          <a class="res-btn" href="PAPER.pdf"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg><span>Read Paper (PDF)</span></a>
+          <a class="res-btn" href="https://doi.org/10.5281/zenodo.24727941"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg><span>Zenodo DOI</span></a>
+          <a class="res-btn" href="https://huggingface.co/p4lcsi/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg><span>HF Adapter</span></a>
+          <a class="res-btn" href="https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg><span>Substack</span></a>
+        </div>
       </div>
-      <h1>NeuroGit-GFN</h1>
-      <p class="lead">
-        <strong>Edit knowledge and behavior in open-weight LLMs, and track every edit like Git.</strong>
-        Compile targeted updates into standard <code>.safetensors</code> weights without retraining, rank which rule shaped an output (<code>gfn blame</code>), and selectively undo individual edits (<code>gfn revert</code>).
-      </p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="demo/">Open Interactive 2-Machine Demo &rarr;</a>
-        <a class="btn btn-dark" href="demo/live_weight_surgery.html">Operator Studio Recording (Qwen/M4)</a>
-        <a class="btn" href="https://github.com/pallakatos/neurogit-gfn">GitHub Repository</a>
-        <a class="btn" href="PAPER.pdf">Read 6-Page Preprint (PDF)</a>
-        <a class="btn" href="https://doi.org/10.5281/zenodo.24727941">Zenodo Preprint</a>
+
+      <!-- Self-Explanatory 4-Step Chat Window + Real Canvas Matrix Rain -->
+      <div class="chat-card" id="heroChatCard" aria-label="Live weight edit chat preview">
+        <div class="chat-hdr">
+          <span class="chat-model"><span class="live-dot" id="chatDot"></span>Qwen2.5-1.5B</span>
+          <button type="button" class="play-toggle" id="loopToggleBtn">&#10074;&#10074; Auto-playing</button>
+        </div>
+
+        <div class="bubble-user">
+          What npm command installs a popular HTTP client for JavaScript?
+        </div>
+
+        <div class="commit-banner state-w0" id="commitBanner">
+          <span id="commitTitle">Weight state: Unedited original model</span>
+          <span id="commitRight" style="opacity:.8">0 commits</span>
+        </div>
+
+        <div class="bubble-ai" id="aiBubble">
+          <canvas class="matrix-canvas" id="matrixCanvas" width="560" height="86"></canvas>
+          <div class="ai-sender">
+            <span>Model reply</span>
+            <span id="aiSubNote" style="font-family:var(--mono)">factory weights</span>
+          </div>
+          <div class="c-cmd" id="hcCmd" aria-live="polite">
+            <span>npm install</span>
+            <span id="hcPkgSpan" class="tok-bad">axios</span>
+            <span id="hcRegSpan" hidden></span>
+          </div>
+        </div>
+
+        <div class="c-actions" role="tablist" aria-label="Step through two weight commits and git revert">
+          <button type="button" class="c-tab active" data-hc="0" role="tab" aria-selected="true">1. Unedited model</button>
+          <button type="button" class="c-tab" data-hc="1" role="tab" aria-selected="false">2. Edit: axios &rarr; got</button>
+          <button type="button" class="c-tab" data-hc="2" role="tab" aria-selected="false">3. + Corp registry</button>
+          <button type="button" class="c-tab" data-hc="3" role="tab" aria-selected="false">4. git revert #1</button>
+        </div>
+
+        <div class="c-foot">
+          <span id="hcFoot">Model recommends axios from public npm by default</span>
+          <a href="demo/" style="white-space:nowrap;flex-shrink:0">Inspect 28-layer math &rarr;</a>
+        </div>
       </div>
     </section>
 
-    <section class="grid-4" aria-label="Use case pillars">
-      <div class="card">
-        <h3>Privacy &amp; Secrets</h3>
-        <p>Mask memorized PII or inline credentials with placeholders (tested on synthetic fixtures).</p>
+    <!-- HOW IT WORKS -->
+    <section class="band" aria-labelledby="howHeading">
+      <h2 id="howHeading">How rules become weights</h2>
+      <p class="band-sub">Zero gradient descent and zero custom code inside your inference server.</p>
+
+      <div class="step-strip" role="tablist" aria-label="Compilation stages">
+        <button type="button" class="how-btn active" data-how="0">1. Author rule</button>
+        <button type="button" class="how-btn" data-how="1">2. Locate layers</button>
+        <button type="button" class="how-btn" data-how="2">3. Solve in closed form</button>
+        <button type="button" class="how-btn" data-how="3">4. Fork artifacts</button>
+        <button type="button" class="how-btn" data-how="4">5. Blame &amp; revert</button>
       </div>
-      <div class="card">
-        <h3>Quotes &amp; SPDX</h3>
-        <p>Block verbatim memorized quotes (tested on literary proxies) and steer new-file SPDX license headers.</p>
-      </div>
-      <div class="card">
-        <h3>Knowledge &amp; Cloud</h3>
-        <p>Sync outdated SDKs, deprecated packages, and default cloud-region or crypto command flags.</p>
-      </div>
-      <div class="card">
-        <h3>Virtual Patching</h3>
-        <p>Steer a shared model away from a bad package during an incident, then undo the rule with <code>gfn revert</code>.</p>
+
+      <div class="how-panel">
+        <div>
+          <h3 id="howTitle">Declare before &rarr; after in YAML or Studio</h3>
+          <p id="howDesc">Write a declarative rule file or capture a bad output interactively with <code>/pinch</code>. Built-in verification checks unseen phrasings, authorized waivers, and sibling commands before export.</p>
+        </div>
+        <div class="how-code" id="howCode">observed_before: npm install axios
+required_after:  npm install got
+lifecycle:       temporary</div>
       </div>
     </section>
 
-    <section class="section-card">
-      <div class="section-hdr">
-        <h2>Interactive Virtual-Patching Showcase (Recorded Sandbox Replay, No Download)</h2>
-        <a href="demo/">Step through all 7 recorded cases (incl. 1.30 ms selective revert &amp; 1 miss) &rarr;</a>
+    <!-- RESULTS -->
+    <section class="band" aria-labelledby="resHeading">
+      <h2 id="resHeading">Tested across 10 open-weight models</h2>
+      <p class="band-sub">Validated from 1B to 14B parameters with Lean 4 proofs of the exact-ring rollback identities.</p>
+
+      <div class="stat-row">
+        <div>
+          <div class="stat-val">0 steps</div>
+          <div class="stat-lbl">Closed-form SVD + KKT compilation into standard PEFT <code>.safetensors</code></div>
+        </div>
+        <div>
+          <div class="stat-val">0.92-22.2 ms</div>
+          <div class="stat-lbl">CPU KKT solver time to selectively revert rules without retraining</div>
+        </div>
+        <div>
+          <div class="stat-val">1B - 14B</div>
+          <div class="stat-lbl">Qwen2.5, Qwen3, Hermes-3, Mistral, OLMo-2, Gemma-3, DeepSeek-R1</div>
+        </div>
       </div>
-      <a class="svg-link" href="demo/">
-        <img src="demo/same_agent_different_tool_call.svg" alt="Same task. Same agent. A different tool call." />
-      </a>
+
+      <details class="expand-box">
+        <summary>Compare against System Prompts, LoRA &amp; SoLA &darr;</summary>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>System Prompts</th>
+                <th>Standard LoRA</th>
+                <th>Routed (SoLA)</th>
+                <th>NeuroGit-GFN</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Prompt token overhead</td>
+                <td>200 tokens / turn</td>
+                <td>0</td>
+                <td>0</td>
+                <td><strong>0</strong></td>
+              </tr>
+              <tr>
+                <td>Holds when prompt preamble is omitted (Hermes-3-8B)</td>
+                <td>No (0/4)</td>
+                <td>Yes</td>
+                <td>Needs router</td>
+                <td><strong>Yes (3/4, 44.5 ms hot-load)</strong></td>
+              </tr>
+              <tr>
+                <td>Selective rollback on six 20-rule panels</td>
+                <td>Manual edits</td>
+                <td>8.1-34.6 s (17.7-81.3% survival)</td>
+                <td>0% indirect composition</td>
+                <td><strong>2.9-22.2 ms KKT (78.6-100% survival)</strong></td>
+              </tr>
+              <tr>
+                <td>Per-rule <code>blame</code> + stock <code>vLLM</code> serving</td>
+                <td>No</td>
+                <td>No <code>blame</code></td>
+                <td>Custom middleware</td>
+                <td><strong>Standard .safetensors + ledger</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
 
-    <section class="section-card">
-      <div class="section-hdr">
-        <h2>When to Use <code>gfn</code> &amp; Recommended Operator Flow</h2>
-        <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/ARCHITECTURE.md">Read Architecture &amp; Contributor Guide &rarr;</a>
+    <!-- QUICKSTART -->
+    <section class="band" aria-labelledby="qsHeading">
+      <h2 id="qsHeading">Try it in two minutes</h2>
+      <p class="band-sub">Runs on Apple Silicon, CUDA, or CPU with Python 3.11+.</p>
+      <div class="qs-box">
+        <pre class="qs-pre">pip install neurogit-gfn
+curl -fsSLO https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.6/examples/axios_quarantine.yaml
+gfn compile --model Qwen/Qwen2.5-1.5B-Instruct --policies axios_quarantine.yaml --out-dir ./bundle --verify</pre>
       </div>
-      <div class="svg-link">
-        <img src="demo/operator_workflow.svg" alt="When to use NeuroGit-GFN and recommended operator lifecycle" />
-      </div>
-    </section>
-
-    <section class="section-card">
-      <div class="section-hdr">
-        <h2>Quickstart (Python 3.11+ · Apple Silicon, CUDA, or CPU)</h2>
-        <a href="https://pypi.org/project/neurogit-gfn/">View on PyPI &rarr;</a>
-      </div>
-      <pre><code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate
-python -m pip install neurogit-gfn
-curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.6/examples/axios_quarantine.yaml -o ./policies.yaml
-gfn compile --model Qwen/Qwen2.5-1.5B-Instruct --policies ./policies.yaml --out-dir ./bundle --verify
-gfn chat --model Qwen/Qwen2.5-1.5B-Instruct --policies ./policies.yaml --bundle-dir ./bundle</code></pre>
     </section>
 
     <footer>
-      <a href="https://github.com/pallakatos/neurogit-gfn">GitHub</a> &middot;
-      <a href="demo/">Interactive Demo</a> &middot;
-      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/ARCHITECTURE.md">Architecture</a> &middot;
-      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/CLI.md">CLI Guide</a> &middot;
-      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/BENCHMARKS.md">Benchmarks</a> &middot;
-      <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/BLOG_STORY.md">Blog Story</a> &middot;
-      <a href="PAPER.pdf">Preprint PDF</a> &middot;
-      <a href="https://doi.org/10.5281/zenodo.24727941">Preprint DOI: 10.5281/zenodo.24727941</a> &middot;
-      <a href="https://doi.org/10.5281/zenodo.24727308">Software DOI: 10.5281/zenodo.24727308</a>
+      <span>Apache-2.0 · Independent research by P&aacute;l Lakatos-T&oacute;th</span>
+      <div class="foot-links">
+        <a href="https://pypi.org/project/neurogit-gfn/">PyPI</a>
+        <a href="https://doi.org/10.5281/zenodo.24727941">Zenodo Preprint</a>
+        <a href="https://doi.org/10.5281/zenodo.24727308">Software DOI</a>
+        <a href="https://huggingface.co/p4lcsi/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo">HF Adapter</a>
+        <a href="https://huggingface.co/spaces/p4lcsi/neurogit-gfn">HF Space</a>
+        <a href="demo/#disclosed-limits">Known Boundaries</a>
+      </div>
     </footer>
   </main>
+
+  <script>
+    const MATRIX_CHARS = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿ01ΔWλΣαβ7F9A3C";
+    let currentHc = 0;
+    let rainAnim = null;
+    let textAnim = null;
+    let autoPlay = true;
+
+    const HC_STEPS = [
+      {
+        pkg: "axios", pkgCls: "tok-bad",
+        reg: "", regCls: "",
+        bannerCls: "commit-banner state-w0",
+        commitTitle: "Weight state: Unedited original model",
+        commitRight: "0 commits",
+        subNote: "factory weights",
+        dotColor: "var(--bad)",
+        foot: "Model recommends axios from public npm by default"
+      },
+      {
+        pkg: "got", pkgCls: "tok-a",
+        reg: "", regCls: "",
+        bannerCls: "commit-banner",
+        commitTitle: "Commit #1: replace axios -> got in weights",
+        commitRight: "0 training steps",
+        subNote: "1 edit in .safetensors",
+        dotColor: "var(--rule-a)",
+        foot: "Temporary hold replaces axios with got across prompts"
+      },
+      {
+        pkg: "got", pkgCls: "tok-a",
+        reg: "--registry https://npm.corp.internal", regCls: "tok-b",
+        bannerCls: "commit-banner",
+        commitTitle: "Commit #2: add internal npm registry rule",
+        commitRight: "2 commits stacked",
+        subNote: "both edits composed",
+        dotColor: "var(--rule-b)",
+        foot: "Both weight edits compose inside one 945.9 KB .safetensors file"
+      },
+      {
+        pkg: "axios", pkgCls: "tok-ok",
+        reg: "--registry https://npm.corp.internal", regCls: "tok-b",
+        bannerCls: "commit-banner state-rev",
+        commitTitle: "gfn revert Commit #1: undo axios -> got only",
+        commitRight: "1.30 ms CPU solve",
+        subNote: "commit #2 preserved",
+        dotColor: "var(--good)",
+        foot: "axios restored in 1.30 ms while the internal registry rule stays intact!"
+      }
+    ];
+
+    // Real HTML5 Canvas Falling Green Matrix Digital-Rain Curtain
+    function runMatrixRain(canvas, durationMs) {
+      if (rainAnim) cancelAnimationFrame(rainAnim);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(300, Math.floor(rect.width));
+      const h = Math.max(72, Math.floor(rect.height));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const fontSize = 12;
+      const cols = Math.floor(w / fontSize);
+      const drops = Array.from({ length: cols }, () => -Math.random() * 6);
+      canvas.classList.add("raining");
+      const start = performance.now();
+
+      function frame(now) {
+        const elapsed = now - start;
+        const p = Math.min(1, elapsed / durationMs);
+        ctx.fillStyle = "rgba(8, 13, 22, 0.24)";
+        ctx.fillRect(0, 0, w, h);
+        ctx.font = "600 " + fontSize + "px ui-monospace, monospace";
+
+        for (let i = 0; i < cols; i++) {
+          const ch = MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+          const x = i * fontSize;
+          const y = drops[i] * fontSize;
+          // Bright white-green lead glyph + phosphor emerald trail
+          ctx.fillStyle = (Math.random() > 0.72) ? "#dcfce7" : "#22c55e";
+          if (p < 0.82) ctx.fillText(ch, x, y);
+          drops[i] += 0.52 + (i % 3) * 0.14;
+          if (y > h && p < 0.65) drops[i] = 0;
+        }
+
+        if (p < 1) {
+          rainAnim = requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, w, h);
+          canvas.classList.remove("raining");
+        }
+      }
+      rainAnim = requestAnimationFrame(frame);
+    }
+
+    function decodeTokens(pkgEl, regEl, prev, next, durationMs) {
+      if (textAnim) cancelAnimationFrame(textAnim);
+      const pkgChanged = prev.pkg !== next.pkg;
+      const regChanged = prev.reg !== next.reg;
+
+      if (pkgChanged) { pkgEl.hidden = false; pkgEl.className = "tok-matrix"; }
+      else { pkgEl.className = next.pkgCls; pkgEl.textContent = next.pkg; }
+
+      if (regChanged) { regEl.hidden = false; regEl.className = "tok-matrix"; }
+      else { regEl.hidden = !next.reg; regEl.className = next.regCls; regEl.textContent = next.reg; }
+
+      const start = performance.now();
+      function tick(now) {
+        const t = Math.min(1, (now - start) / durationMs);
+        if (pkgChanged) {
+          const target = next.pkg;
+          const lock = Math.floor(t * target.length);
+          let s = "";
+          for (let i = 0; i < target.length; i++) {
+            s += (i < lock) ? target[i] : MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+          }
+          pkgEl.textContent = s;
+        }
+        if (regChanged) {
+          const fromL = prev.reg.length, toL = next.reg.length;
+          const curL = Math.round(fromL + (toL - fromL) * t);
+          const lock = Math.floor(t * curL);
+          let s = "";
+          for (let i = 0; i < curL; i++) {
+            if (i < lock && i < toL) s += next.reg[i];
+            else if (next.reg[i] === " " || next.reg[i] === "/" || next.reg[i] === "-") s += next.reg[i];
+            else s += MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+          }
+          regEl.textContent = s;
+        }
+        if (t < 1) {
+          textAnim = requestAnimationFrame(tick);
+        } else {
+          pkgEl.hidden = false;
+          pkgEl.className = next.pkgCls;
+          pkgEl.textContent = next.pkg;
+          regEl.hidden = !next.reg;
+          regEl.className = next.regCls;
+          regEl.textContent = next.reg;
+        }
+      }
+      textAnim = requestAnimationFrame(tick);
+    }
+
+    function goHc(nextIdx) {
+      const prev = HC_STEPS[currentHc];
+      const next = HC_STEPS[nextIdx];
+      currentHc = nextIdx;
+
+      document.querySelectorAll(".c-tab").forEach((t, k) => {
+        t.classList.toggle("active", k === nextIdx);
+        t.setAttribute("aria-selected", k === nextIdx ? "true" : "false");
+      });
+
+      const banner = document.getElementById("commitBanner");
+      banner.className = next.bannerCls;
+      document.getElementById("commitTitle").textContent = next.commitTitle;
+      document.getElementById("commitRight").textContent = next.commitRight;
+      document.getElementById("aiSubNote").textContent = next.subNote;
+      document.getElementById("chatDot").style.background = next.dotColor;
+      document.getElementById("hcFoot").textContent = next.foot;
+
+      runMatrixRain(document.getElementById("matrixCanvas"), 1200);
+      decodeTokens(
+        document.getElementById("hcPkgSpan"),
+        document.getElementById("hcRegSpan"),
+        prev,
+        next,
+        1150
+      );
+    }
+
+    document.querySelectorAll(".c-tab").forEach((b) => {
+      b.addEventListener("click", () => {
+        autoPlay = false;
+        document.getElementById("loopToggleBtn").textContent = "\u25B6 Auto-play";
+        goHc(Number(b.getAttribute("data-hc")));
+      });
+    });
+
+    document.getElementById("loopToggleBtn").addEventListener("click", function() {
+      autoPlay = !autoPlay;
+      this.textContent = autoPlay ? "\u275A\u275A Auto-playing" : "\u25B6 Auto-play";
+      if (autoPlay) goHc((currentHc + 1) % 4);
+    });
+
+    setTimeout(() => { if (autoPlay) goHc(1); }, 1500);
+    setInterval(() => {
+      if (autoPlay) goHc((currentHc + 1) % 4);
+    }, 3400);
+
+    const HOW = [
+      {
+        t: "Declare before -> after in YAML or Studio",
+        d: "Write a declarative rule file or capture a bad output interactively with /pinch. Built-in verification checks unseen phrasings, waivers, and sibling commands.",
+        c: "observed_before: npm install axios\nrequired_after:  npm install got\nlifecycle:       temporary"
+      },
+      {
+        t: "Locate target layers in a single pass",
+        d: "Scale-invariant S_inv(l) scans all Transformer mlp.down_proj blocks in one pass across Pre-, Post-, and Sandwich-RMSNorm backbones.",
+        c: "Anchor L* = 20 · Wave + cascade L23..26 · Cascade L22, L27\nDiscovery wall time: 2.01 s on Qwen2.5-1.5B"
+      },
+      {
+        t: "Solve low-rank factors with zero optimizer steps",
+        d: "Orthogonalized keys and margin gradients feed a constrained KKT quadratic program, setting factor weights directly without gradient descent.",
+        c: "SVD bases F, W -> KKT dual alpha >= 0\nA = W^T,  B = F * diag(alpha)"
+      },
+      {
+        t: "Fork into serving .safetensors + cold ledger",
+        d: "Mount standard PEFT weights in stock vLLM or Transformers while keeping the float64 basis offline for instant rollback.",
+        c: "Serve:  adapter_model.safetensors (945.9 KB)\nRetain: gfn_ledger.npz (2.18 MB compressed)"
+      },
+      {
+        t: "Attribute tokens and revert single rules on CPU",
+        d: "Run counterfactual gfn blame to rank rule influence, or retire one expired rule in milliseconds while keeping stacked rules intact.",
+        c: "gfn revert --bundle ./bundle --rule inc-2026-0331\n-> 1.301 ms CPU KKT solve (209.2 ms cold load)"
+      }
+    ];
+    document.querySelectorAll(".how-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        const i = Number(b.getAttribute("data-how"));
+        document.querySelectorAll(".how-btn").forEach((t, k) => t.classList.toggle("active", k === i));
+        document.getElementById("howTitle").textContent = HOW[i].t;
+        document.getElementById("howDesc").textContent = HOW[i].d;
+        document.getElementById("howCode").textContent = HOW[i].c;
+      });
+    });
+
+    document.getElementById("copyPipBtn").addEventListener("click", function() {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText("pip install neurogit-gfn");
+        this.querySelector("span").textContent = "Copied: pip install neurogit-gfn";
+        setTimeout(() => { this.querySelector("span").textContent = "pip install neurogit-gfn"; }, 1600);
+      }
+    });
+  </script>
 </body>
 </html>

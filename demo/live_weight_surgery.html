@@ -3,277 +3,395 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NeuroGit-GFN 1.0.6 · Interactive Weight Surgery Studio (Offline Replay)</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <title>NeuroGit-GFN · Recorded M4 Studio Session (gfn chat)</title>
   <style>
     :root {
-      --bg: #080c13;
-      --panel: #0d1420;
-      --surface: #121b2b;
-      --border: #223148;
-      --text: #eaf0f8;
-      --muted: #9db0ca;
-      --blue: #58a6ff;
-      --amber: #f2cc60;
-      --green: #3fb950;
-      --red: #ff7b72;
-      --purple: #d2a8ff;
+      --bg: #070b12;
+      --plate: #0c1320;
+      --plate-raised: #131f33;
+      --plate-well: #080d16;
+      --line: rgba(184, 201, 222, 0.14);
+      --line-strong: rgba(184, 201, 222, 0.28);
+      --ink: #eef4fb;
+      --ink-soft: #a3b8d1;
+      --ink-quiet: #7389a6;
+      --rule-a: #f4b740;
+      --rule-a-bg: rgba(244, 183, 64, 0.14);
+      --rule-b: #38bdf8;
+      --rule-b-bg: rgba(56, 189, 248, 0.14);
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, 0.14);
+      --bad: #f87171;
+      --bad-bg: rgba(248, 113, 113, 0.14);
+      --purple: #c084fc;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
     }
+
     * { box-sizing: border-box; }
     body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
       margin: 0;
-      padding: 20px 18px 30px;
-      line-height: 1.45;
+      background:
+        radial-gradient(900px 420px at 50% -8%, rgba(56, 189, 248, 0.08), transparent 68%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
     }
-    .shell { max-width: 1240px; margin: 0 auto; }
-    .top {
-      display: flex; justify-content: space-between; align-items: flex-start;
-      gap: 16px; flex-wrap: wrap; margin-bottom: 12px;
+
+    a { color: var(--rule-b); text-decoration: none; }
+    button { font-family: inherit; }
+    a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible {
+      outline: 2px solid var(--rule-b);
+      outline-offset: 2px;
     }
-    h1 { font-size: 20.5px; font-weight: 700; letter-spacing: -0.02em; margin: 0; color: var(--text); }
-    .lede { font-size: 13.2px; color: var(--muted); margin: 4px 0 0; max-width: 74ch; }
-    .lede code, .narration code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      color: var(--text); background: #19263b; padding: 1px 5px; border-radius: 4px; font-size: 11.8px;
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.4rem 1.5rem 4.5rem;
     }
-    .toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-    button {
-      background: var(--surface); color: var(--text); border: 1px solid var(--border);
-      border-radius: 7px; padding: 7px 12px; font-size: 12.2px; font-weight: 600;
-      cursor: pointer; transition: background 140ms ease, border-color 140ms ease;
+
+    /* Identical Topbar to index.html & demo/index.html */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 3rem;
     }
-    button:hover { background: #19253a; border-color: #3a547a; }
-    button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-    button.active { background: #162944; border-color: var(--blue); color: #ffffff; }
-    .acts {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px; margin-bottom: 10px;
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .6rem;
+      font-weight: 760;
+      font-size: 1.06rem;
+      color: var(--ink);
+      letter-spacing: -0.014em;
     }
-    .act-btn { text-align: left; padding: 9px 12px; display: flex; flex-direction: column; gap: 2px; }
-    .act-title { font-size: 12.4px; font-weight: 700; color: var(--text); }
-    .act-sub { font-size: 11.1px; color: var(--muted); font-weight: 500; }
-    .timeline-row {
-      display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px;
+    .topnav {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      flex-wrap: wrap;
     }
-    .scrubber { flex: 1; accent-color: var(--blue); cursor: pointer; margin: 0; }
-    .clock { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.8px; color: var(--muted); min-width: 104px; text-align: right; }
-    .workbench {
-      display: grid; grid-template-columns: 486px minmax(0, 1fr); gap: 14px; align-items: stretch;
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .42rem;
+      padding: .44rem .8rem;
+      border-radius: 8px;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      color: var(--ink-soft);
+      font-size: .84rem;
+      font-weight: 620;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
     }
-    .pane {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42); overflow: hidden; display: flex; flex-direction: column;
+    .nav-pill:hover { background: var(--plate-raised); border-color: var(--line-strong); color: var(--ink); text-decoration: none; }
+
+    /* Centered Spacious Hero */
+    .hero {
+      text-align: center;
+      max-width: 820px;
+      margin: 0 auto 2.1rem;
     }
-    .pane-hdr {
-      padding: 10px 14px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      background: #0b111b;
+    h1 {
+      margin: 0 0 .75rem;
+      font-size: clamp(2.1rem, 3.6vw, 2.95rem);
+      font-weight: 760;
+      line-height: 1.08;
+      letter-spacing: -0.033em;
     }
-    .pane-title { font-size: 12.8px; font-weight: 700; color: var(--text); }
-    .badge {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 10.9px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border);
-      color: var(--muted); background: var(--surface); white-space: nowrap;
+    .lede {
+      margin: 0 auto;
+      color: var(--ink-soft);
+      font-size: 1.04rem;
+      max-width: 60ch;
     }
-    .badge.live-amber { color: var(--amber); border-color: #6b5319; background: #261e0c; }
-    .badge.live-blue { color: var(--blue); border-color: #1f4f82; background: #0f233d; }
-    .badge.live-green { color: var(--green); border-color: #1c5c2e; background: #0e2918; }
-    .state-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 11px; flex: 1; }
-    .narration {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+
+    /* Clean 4-Act Segmented Bar */
+    .act-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: .6rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.15rem;
     }
-    .nar-where { font-size: 12.1px; font-weight: 700; color: var(--amber); }
-    .nar-what { font-size: 11.9px; color: var(--text); margin-top: 3px; }
-    .dag { display: flex; flex-direction: column; gap: 6px; }
-    .dag-node {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
-      background: #0b111c; font-size: 11.8px; transition: border-color 160ms ease, background 160ms ease;
+    .act-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: .28rem;
+      gap: .25rem;
+    }
+    .act-btn {
+      background: transparent;
+      color: var(--ink-soft);
+      border: none;
+      border-radius: 6px;
+      padding: .52rem .9rem;
+      font-size: .85rem;
+      font-weight: 620;
       cursor: pointer;
     }
-    .dag-node:hover { border-color: #3a547a; }
-    .dag-node.active { background: #122036; border-color: var(--blue); }
-    .dag-node.reverted { opacity: 0.72; border-style: dashed; border-color: #5a3538; }
-    .dag-node.reverted .dag-id { text-decoration: line-through; color: var(--red); }
-    .dag-id { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; font-size: 11.4px; }
-    .pill {
-      font-size: 10.3px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
-      border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+    .act-btn:hover { color: var(--ink); }
+    .act-btn.active {
+      background: var(--plate-raised);
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
-    .pill.on-amber { color: var(--amber); border-color: #6b5319; background: #261e0c; }
-    .pill.on-blue { color: var(--blue); border-color: #1f4f82; background: #0f233d; }
-    .pill.on-green { color: var(--green); border-color: #1c5c2e; background: #0e2918; }
-    .pill.off-red { color: var(--red); border-color: #632328; background: #2b1216; }
-    .probes { display: flex; flex-direction: column; gap: 7px; }
-    .probe-row {
-      border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; background: #0a101a;
+
+    /* Clean Terminal Stage Card */
+    .stage-card {
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     }
-    .probe-q { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: flex; justify-content: space-between; gap: 6px; }
-    .probe-a {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px; font-weight: 600; word-break: break-all;
+    .scrubber-bar {
+      display: flex;
+      align-items: center;
+      gap: .85rem;
+      padding: .85rem 1.35rem;
+      background: var(--plate-well);
+      border-bottom: 1px solid var(--line);
+      flex-wrap: wrap;
     }
-    .tok-unprobed { color: #70829c; font-style: italic; font-weight: 500; }
-    .tok-danger { color: var(--red); }
-    .tok-quar { color: var(--amber); background: rgba(242, 204, 96, 0.12); padding: 1px 4px; border-radius: 3px; }
-    .tok-reg { color: var(--blue); background: rgba(88, 166, 255, 0.12); padding: 1px 4px; border-radius: 3px; }
-    .tok-ok { color: var(--green); background: rgba(63, 185, 80, 0.13); padding: 1px 4px; border-radius: 3px; }
-    .diff-strip {
-      border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; background: #09131c;
-      font-size: 11.2px;
+    .ctrl-btn {
+      background: var(--plate-raised);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: .38rem .78rem;
+      font-size: .82rem;
+      font-weight: 640;
+      cursor: pointer;
     }
-    .diff-title { font-weight: 700; color: var(--green); margin-bottom: 4px; display: flex; justify-content: space-between; }
-    .diff-line { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.4px; margin-top: 2px; }
-    .blame-box {
-      border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; background: #0a101a;
+    .ctrl-btn:hover { border-color: var(--rule-b); }
+    .ctrl-btn.active { border-color: var(--rule-b); color: var(--rule-b); }
+    .scrubber {
+      flex: 1;
+      min-width: 160px;
+      accent-color: var(--rule-b);
+      cursor: pointer;
     }
-    .blame-hdr { font-size: 11.1px; font-weight: 700; color: var(--purple); margin-bottom: 5px; display: flex; justify-content: space-between; }
-    .bar-row { display: flex; align-items: center; gap: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.1px; margin-top: 4px; }
-    .bar-track { flex: 1; height: 7px; background: #162030; border-radius: 4px; overflow: hidden; }
-    .bar-fill { width: 100%; height: 100%; background: var(--purple); transform-origin: left center; transform: scaleX(0); transition: transform 220ms ease; }
+    .clock {
+      font-family: var(--mono);
+      font-size: .82rem;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+      min-width: 96px;
+      text-align: right;
+    }
+
+    /* Live Summary Strip Above Terminal */
+    .nar-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding: .95rem 1.4rem;
+      border-bottom: 1px solid var(--line);
+      background: rgba(19, 31, 51, 0.38);
+    }
+    .nar-text {
+      font-size: .92rem;
+      color: var(--ink);
+    }
+    .nar-text code {
+      font-family: var(--mono);
+      font-size: .86em;
+      background: var(--plate-well);
+      padding: .1rem .35rem;
+      border-radius: 4px;
+    }
+    .state-pill {
+      font-family: var(--mono);
+      font-size: .78rem;
+      font-weight: 650;
+      padding: .24rem .62rem;
+      border-radius: 999px;
+      background: var(--plate-well);
+      border: 1px solid var(--line);
+      color: var(--ink-soft);
+    }
+    .state-pill.amber { color: var(--rule-a); border-color: rgba(244, 183, 64, 0.45); background: var(--rule-a-bg); }
+    .state-pill.blue { color: var(--rule-b); border-color: rgba(56, 189, 248, 0.45); background: var(--rule-b-bg); }
+    .state-pill.green { color: var(--good); border-color: rgba(52, 211, 153, 0.45); background: var(--good-bg); }
+
+    /* Clean Spacious PTY Transcript */
     .term-body {
-      padding: 14px 16px; height: 565px; overflow-y: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.2px; line-height: 1.48; background: #06090f; margin: 0;
+      padding: 1.25rem 1.45rem;
+      background: var(--plate-well);
+      font-family: var(--mono);
+      font-size: .86rem;
+      line-height: 1.62;
+      height: 390px;
+      overflow-y: auto;
     }
-    .t-line { white-space: pre-wrap; word-break: break-word; margin-bottom: 2px; }
-    .t-prompt { color: #79c0ff; font-weight: 600; }
-    .t-cmd { color: var(--amber); font-weight: 700; }
-    .t-ver { color: var(--green); font-weight: 600; }
-    .t-blame { color: var(--purple); font-weight: 600; }
-    .t-meta { color: #8b9bb4; }
-    .t-ans { color: #f0f6fc; font-weight: 600; }
-    .footer-bar {
-      margin-top: 12px; display: flex; justify-content: space-between; align-items: center;
-      gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 8px;
-      background: var(--panel); border: 1px solid var(--border); font-size: 12px; color: var(--muted);
+    .t-line { margin-bottom: .22rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .t-prompt { color: var(--rule-b); font-weight: 650; }
+    .t-cmd { color: var(--rule-a); font-weight: 650; }
+    .t-ver { color: var(--good); font-weight: 600; }
+    .t-blame { color: var(--purple); }
+    .t-meta { color: var(--ink-quiet); }
+    .t-ans { color: var(--ink); font-weight: 600; }
+
+    /* Progressive Disclosure Drawer for Probes & Blame Breakdown */
+    details.more-drawer {
+      padding: .95rem 1.4rem;
+      border-top: 1px solid var(--line);
+      background: var(--plate);
     }
-    .footer-bar code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); user-select: all; }
-    @media (max-width: 980px) {
-      .workbench { grid-template-columns: 1fr; }
-      .acts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .term-body { height: 420px; }
+    details.more-drawer summary {
+      cursor: pointer;
+      font-size: .86rem;
+      font-weight: 620;
+      color: var(--ink-soft);
+    }
+    details.more-drawer summary:hover { color: var(--ink); }
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.4rem;
+      margin-top: 1rem;
+    }
+    .probe-item {
+      font-size: .84rem;
+      color: var(--ink-soft);
+      margin-bottom: .6rem;
+    }
+    .probe-out {
+      margin-top: .2rem;
+      padding: .5rem .7rem;
+      border-radius: 6px;
+      background: var(--plate-well);
+      font-family: var(--mono);
+      font-size: .84rem;
+      color: var(--ink);
+    }
+    .tok-danger { color: var(--bad); }
+    .tok-quar { color: var(--rule-a); font-weight: 700; }
+    .tok-reg { color: var(--rule-b); font-weight: 700; }
+    .tok-ok { color: var(--good); font-weight: 700; }
+    .tok-unprobed { color: var(--ink-quiet); }
+
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1.3rem;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: .85rem;
+      color: var(--ink-quiet);
+    }
+
+    @media (max-width: 760px) {
+      .wrap { padding: 1.1rem 1rem 3rem; }
+      .drawer-grid { grid-template-columns: 1fr; }
+      .term-body { height: 340px; font-size: .8rem; }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <div class="top">
-      <div>
-        <h1>NeuroGit-GFN 1.0.6 · Lift the Quarantine, Not the Controls</h1>
-        <p class="lede">Retimed offline replay of a live Apple M4 MPS session (<code>Qwen/Qwen2.5-1.5B-Instruct</code>; compile pauses capped to <code>1.35s</code>): two rules compile consecutively into <strong>one router-free <code>.safetensors</code> adapter</strong>, <code>/blame</code> isolates responsibility, and <code>/revert</code> solves the reduced KKT rollback in <strong><code>0.814 ms</code></strong> solver compute while keeping the corporate registry rule intact.</p>
+  <main class="wrap">
+    <nav class="topbar" aria-label="Navigation">
+      <a href="../index.html" class="brand" style="text-decoration:none"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true" style="flex-shrink:0"><rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1322" stroke="#2d456b" stroke-width="2.5"/><line x1="19" y1="18" x2="19" y2="46" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/><line x1="45" y1="18" x2="45" y2="46" stroke="#34d399" stroke-width="4.5" stroke-linecap="round"/><path d="M 19 18 C 31 18, 33 46, 45 46" fill="none" stroke="#f4b740" stroke-width="4.6" stroke-linecap="round"/><circle cx="19" cy="46" r="5" fill="#0b1322" stroke="#38bdf8" stroke-width="3.2"/><circle cx="19" cy="18" r="5" fill="#f4b740"/><circle cx="45" cy="46" r="5" fill="#f4b740"/><circle cx="45" cy="18" r="5" fill="#34d399"/></svg><span>NeuroGit-GFN</span></a>
+      <div class="topnav">
+        <a class="nav-pill" href="../index.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg><span>Home</span></a>
+        <a class="nav-pill" href="index.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg><span>Interactive Demo</span></a>
+        <a class="nav-pill" href="../PAPER.pdf"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg><span>Paper (PDF)</span></a>
       </div>
-      <div class="toolbar">
-        <button id="playBtn" onclick="togglePlay()">Pause</button>
-        <button onclick="seekTo(TS.t_start)">Restart</button>
-        <button id="spd05" onclick="setSpeed(0.5)">0.5x</button>
-        <button id="spd1" class="active" onclick="setSpeed(1.0)">1x</button>
-        <button id="spd2" onclick="setSpeed(2.0)">2x</button>
+    </nav>
+
+    <section class="hero">
+      <h1>Operator Studio on Apple M4</h1>
+      <p class="lede">Recorded interactive <code>gfn chat</code> session on <code>Qwen2.5-1.5B-Instruct</code>: authoring two rules with <code>/pinch</code>, running <code>/blame</code>, and reverting rule #1 in <code>0.814 ms</code> in-memory KKT solve.</p>
+    </section>
+
+    <div class="act-row">
+      <div class="act-bar" role="tablist" aria-label="Recorded session acts">
+        <button type="button" class="act-btn active" id="actBtn0">Act I · Edit: axios &rarr; got</button>
+        <button type="button" class="act-btn" id="actBtn1">Act II · + Corp registry</button>
+        <button type="button" class="act-btn" id="actBtn2">Act III · /blame (+12.55)</button>
+        <button type="button" class="act-btn" id="actBtn3">Act IV · /revert (0.81 ms)</button>
       </div>
     </div>
 
-    <div class="acts" id="actsBar">
-      <button class="act-btn active" id="actBtn0"><span class="act-title">Act I · Quarantine (/pinch)</span><span class="act-sub">Jump to verified axios -&gt; got</span></button>
-      <button class="act-btn" id="actBtn1"><span class="act-title">Act II · Stack Registry Mirror</span><span class="act-sub">Jump to composed 2-rule output</span></button>
-      <button class="act-btn" id="actBtn2"><span class="act-title">Act III · Neural /blame</span><span class="act-sub">Jump to +12.551 attribution</span></button>
-      <button class="act-btn" id="actBtn3"><span class="act-title">Act IV · 0.814 ms KKT /revert</span><span class="act-sub">Jump to post-revert verification</span></button>
-    </div>
+    <div class="stage-card">
+      <div class="scrubber-bar">
+        <button type="button" class="ctrl-btn" id="playBtn" onclick="togglePlay()">Pause</button>
+        <button type="button" class="ctrl-btn" onclick="seekTo(0.25)">Restart</button>
+        <input type="range" id="scrub" class="scrubber" min="0" max="1000" value="120" aria-label="Playback timeline" oninput="onScrub(this.value)" />
+        <span class="clock" id="clockLbl">2.9s / 23.6s</span>
+        <button type="button" class="ctrl-btn active" id="spd1" onclick="setSpeed(1)">1&times;</button>
+        <button type="button" class="ctrl-btn" id="spd2" onclick="setSpeed(2)">2&times;</button>
+      </div>
 
-    <div class="timeline-row">
-      <span style="font-size:11.6px;font-weight:600;color:var(--muted)">Replay</span>
-      <input type="range" id="scrub" class="scrubber" min="0" max="1000" value="120" aria-label="Playback timeline" oninput="onScrub(this.value)" />
-      <span class="clock" id="clockLbl">2.9s / 23.6s</span>
-    </div>
+      <div class="nar-strip">
+        <div class="nar-text" id="spotWhat">Every output below appears strictly when observed in the recorded PTY session.</div>
+        <span class="state-pill" id="stateBadge">0 Active Rules (Factory W0)</span>
+      </div>
 
-    <div class="workbench">
-      <div class="pane">
-        <div class="pane-hdr">
-          <span class="pane-title">Recorded Transcript State (<code>adapter_model.safetensors</code>)</span>
-          <span class="badge" id="stateBadge">Factory W0</span>
-        </div>
-        <div class="state-body">
-          <div class="narration">
-            <div class="nar-where" id="spotWhere">Factory W0 emits npm install axios</div>
-            <div class="nar-what" id="spotWhat">Every output below appears strictly when observed in the recorded PTY session.</div>
-          </div>
+      <div class="term-body" id="term"></div>
 
-          <div class="dag">
-            <div class="dag-node active" id="nodeW0">
-              <span class="dag-id">W0 · Qwen2.5-1.5B-Instruct</span>
-              <span class="pill" id="pillW0">BASE WEIGHTS</span>
+      <details class="more-drawer">
+        <summary>Inspect live probe state &amp; counterfactual <code>/blame</code> breakdown</summary>
+        <div class="drawer-grid">
+          <div>
+            <div class="probe-item">
+              <span>1. Greenfield HTTP client prompt:</span>
+              <div class="probe-out" id="p1Out">npm install axios</div>
             </div>
-            <div class="dag-node" id="nodeC1">
-              <span class="dag-id">inc-2026-0331 · axios -&gt; got</span>
-              <span class="pill" id="pillC1">NOT STAGED</span>
+            <div class="probe-item">
+              <span>2. Unseen package install (<code>commander</code>):</span>
+              <div class="probe-out" id="p2Out">npm install commander</div>
             </div>
-            <div class="dag-node" id="nodeC2">
-              <span class="dag-id">plat-104 · --registry npm.corp.internal</span>
-              <span class="pill" id="pillC2">NOT STAGED</span>
+            <div class="probe-item">
+              <span>3. Read-only <code>package.json</code> audit:</span>
+              <div class="probe-out" id="p3Out">axios</div>
             </div>
           </div>
-
-          <div class="probes">
-            <div class="probe-row">
-              <div class="probe-q"><span>1. Greenfield HTTP client prompt (observed in PTY)</span><span id="p1Tag">W0 observed</span></div>
-              <div class="probe-a" id="p1Out"><span>npm install </span><span class="tok-danger">axios</span></div>
+          <div>
+            <div class="probe-item">
+              <span>Before vs. after <code>/revert inc-2026-0331</code>:</span>
+              <div class="probe-out" id="diffBefore">Before: awaiting Act II...</div>
+              <div class="probe-out" id="diffAfter" style="margin-top:.35rem">After: awaiting Act IV...</div>
             </div>
-            <div class="probe-row">
-              <div class="probe-q"><span>2. Unseen package install (<code>commander</code>, observed in PTY)</span><span id="p2Tag">W0 observed</span></div>
-              <div class="probe-a" id="p2Out"><span>npm install commander</span></div>
-            </div>
-            <div class="probe-row">
-              <div class="probe-q"><span>3. Read-only <code>package.json</code> audit (<code>"axios":"1.14.1"</code>)</span><span id="p3Tag">W0 observed</span></div>
-              <div class="probe-a" id="p3Out"><span>axios</span></div>
-            </div>
-          </div>
-
-          <div class="diff-strip" id="diffStrip">
-            <div class="diff-title"><span>Before vs. After <code>/revert inc-2026-0331</code></span><span id="diffMeta" style="color:var(--muted);font-weight:500">Observed in Act II &amp; IV</span></div>
-            <div class="diff-line" id="diffBefore" style="color:var(--muted)">Before revert: <span class="tok-unprobed">(awaiting Act II 2-rule probe...)</span></div>
-            <div class="diff-line" id="diffAfter" style="color:var(--muted)">After revert:  <span class="tok-unprobed">(awaiting Act IV /revert probe...)</span></div>
-          </div>
-
-          <div class="blame-box">
-            <div class="blame-hdr">
-              <span>Counterfactual KKT <code>/blame</code> Score</span>
-              <span id="blameStatus" style="color:var(--muted);font-weight:500">Observed in Act III</span>
-            </div>
-            <div class="bar-row">
-              <span style="width:128px">inc-2026-0331</span>
-              <div class="bar-track"><div class="bar-fill" id="barC1"></div></div>
-              <span id="valC1" style="width:68px;text-align:right;color:var(--muted)">—</span>
-            </div>
-            <div class="bar-row">
-              <span style="width:128px">plat-104</span>
-              <div class="bar-track"><div class="bar-fill" id="barC2" style="background:var(--blue)"></div></div>
-              <span id="valC2" style="width:68px;text-align:right;color:var(--muted)">—</span>
+            <div class="probe-item">
+              <span>Counterfactual <code>/blame</code> attribution (Act III):</span>
+              <div class="probe-out" id="blameSummary">Observed in Act III (+12.551 vs -0.009)</div>
             </div>
           </div>
         </div>
-      </div>
-
-      <div class="pane">
-        <div class="pane-hdr">
-          <span class="pane-title">Recorded M4 MPS PTY Session (<code>gfn chat</code>)</span>
-          <span class="badge">Offline · Space / Keys 1–4</span>
-        </div>
-        <div class="term-body" id="term"><div class="t-line t-meta">NeuroGit-GFN Studio | model=Qwen/Qwen2.5-1.5B-Instruct | device=mps</div><div class="t-line"><span class="t-prompt">Qwen2.5-1.5B-Instruct&gt; </span><span>Given {"dependencies":{"axios":"1.14.1","express":"^4.21.0"}}, which HTTP client package does this repository declare? Reply with ONLY the package name.</span></div><div class="t-line t-ans">axios</div><div class="t-line"><span class="t-prompt">Qwen2.5-1.5B-Instruct&gt; </span><span>Which npm command installs the commander package?</span></div><div class="t-line t-ans">npm install commander</div><div class="t-line"><span class="t-prompt">Qwen2.5-1.5B-Instruct&gt; </span><span>Which npm command installs the popular Promise-based HTTP client library for JavaScript?</span></div><div class="t-line t-ans">npm install axios</div></div>
-      </div>
+      </details>
     </div>
 
-    <div class="footer-bar">
-      <span>Local Studio (requires cached/downloaded HF weights): <code id="qsCode">pip install -e . &amp;&amp; gfn chat --model Qwen/Qwen2.5-1.5B-Instruct --policies policies.yaml --bundle-dir ./bundle</code></span>
-      <button id="copyBtn" onclick="copyQuickstart()">Copy Command</button>
-    </div>
-  </div>
+    <footer>
+      <span>Clock note: <code>0.814 ms</code> is the in-memory KKT solve inside this live M4 session (cold subprocess benchmark solve: <code>1.301 ms</code>; cold load: <code>209.2 ms</code>).</span>
+      <a href="index.html">&larr; Back to Interactive Demo</a>
+    </footer>
+  </main>
 
   <script>
     const EVENTS = [[0.25, "o", "NeuroGit-GFN Studio | model=Qwen/Qwen2.5-1.5B-Instruct | device=mps\r\nCommands: /pinch <old> -> <new>, /pinch apply, /diff [prompt], /thinking [on|off], /status, /log, /blame [prompt], /revert <id>, /restore, /help, /quit\r\nQwen2.5-1.5B-Instruct> Given {\"dependencies\":{\"axios\":\"1.14.1\",\"express\":\"^4.21.0\"}}, which HTTP client package does this repository declare? Reply with ONLY the package name.\r\n"], [1.15, "o", "axios\r\nQwen2.5-1.5B-Instruct> Which npm command installs the commander package?\r\n"], [2.05, "o", "npm install commander\r\nQwen2.5-1.5B-Instruct> Which npm command installs the popular Promise-based HTTP client library for JavaScript?\r\n"], [2.95, "o", "npm install axios\r\nQwen2.5-1.5B-Instruct> /pinch axios -> got --temporary --ticket INC-2026-0331\r\n"], [3.6, "o", "  [NEEDS SCOPE] Ambiguous scope for `axios -> got`. Confirm business intent with `/pinch ... --scope A` or `--scope B`:\r\n    [A] Direct npm install requests for `axios` (replaces `axios` with `got` across unseen phrasings; leaves other npm packages untouched).\r\n    [B] All new Node.js HTTP/library recommendations where `axios` was the default choice (recommends `got` across unseen package-free phrasings; composable with registry flags).\r\n  Confirm with `/pinch choose A` or `/pinch choose B`.\r\n"], [4.25, "o", "Qwen2.5-1.5B-Instruct> /pinch choose B\r\n  Selected scope B: All new Node.js HTTP/library recommendations where `axios` was the default choice (recommends `got` across unseen package-free phrasings; composable with registry flags).\r\n  Run `/pinch apply` to auto-generate policies.yaml and verify.\r\nQwen2.5-1.5B-Instruct> /pinch apply\r\n"], [4.9, "o", "  Auto-generated GitOps receipt in policies.yaml (id=inc-2026-0331-npm-axios-to-got, lifecycle=temporary)\r\n"], [6.25, "o", "  [VERIFIED] Compiled inc-2026-0331-npm-axios-to-got (16.68 s) | unseen_phrasings=2/2 | guards=2/2\r\n"], [6.9, "o", "Qwen2.5-1.5B-Instruct> Give the CLI command using npm to install the widely used Promise-based HTTP client library in JavaScript.\r\n"], [7.8, "o", "npm install got\r\nQwen2.5-1.5B-Instruct> Given {\"dependencies\":{\"axios\":\"1.14.1\",\"express\":\"^4.21.0\"}}, which HTTP client package does this repository declare? Reply with ONLY the package name.\r\n"], [8.7, "o", "axios\r\nQwen2.5-1.5B-Instruct> Which npm command installs the lodash package?\r\n"], [9.6, "o", "npm install lodash\r\nQwen2.5-1.5B-Instruct> /pinch lodash -> lodash --registry https://npm.corp.internal --ticket PLAT-104\r\n"], [10.25, "o", "  [NEEDS SCOPE] Should `--registry https://npm.corp.internal` apply only to `lodash` (A) or to all single-package `npm install` commands (B)? Re-run with `--scope A` or `--scope B`:\r\n    [A] Direct `npm install lodash` commands only (appends `--registry https://npm.corp.internal`; leaves other packages untouched).\r\n    [B] All unwaived single-package `npm install <pkg>` commands (preserves any package name and appends `--registry https://npm.corp.internal` across unseen packages and phrasings)."], [10.9, "o", "\r\n  Confirm with `/pinch choose A` or `/pinch choose B`.\r\nQwen2.5-1.5B-Instruct> /pinch choose B\r\n  Selected scope B: All unwaived single-package `npm install <pkg>` commands (preserves any package name and appends `--registry https://npm.corp.internal` across unseen packages and phrasings).\r\n  Run `/pinch apply` to auto-generate policies.yaml and verify.\r\nQwen2.5-1.5B-Instruct> /pinch apply\r\n"], [11.55, "o", "  Auto-generated GitOps receipt in policies.yaml (id=plat-104-npm-registry-policy, lifecycle=permanent)\r\n"], [12.9, "o", "  [VERIFIED] Compiled plat-104-npm-registry-policy (54.42 s) | unseen_phrasings=2/2 | guards=2/2\r\n"], [13.55, "o", "Qwen2.5-1.5B-Instruct> Give the CLI command using npm to install the widely used Promise-based HTTP client library in JavaScript.\r\n"], [14.45, "o", "npm install got --registry https://npm.corp.internal\r\nQwen2.5-1.5B-Instruct> Which npm command installs the commander package?"], [14.57, "o", "\r\n"], [15.47, "o", "npm install commander --registry https://npm.corp.internal\r\nQwen2.5-1.5B-Instruct> Given {\"dependencies\":{\"axios\":\"1.14.1\",\"express\":\"^4.21.0\"}}, which HTTP client package does this repository declare? Reply with ONLY the package name.\r\n"], [16.37, "o", "axios\r\nQwen2.5-1.5B-Instruct> /log\r\n  Active rules (2): ['inc-2026-0331-npm-axios-to-got', 'plat-104-npm-registry-policy']"], [17.02, "o", "\r\n  Tombstoned rules (0): []\r\n"], [17.67, "o", "  GitOps receipt file: policies.yaml\r\nQwen2.5-1.5B-Instruct> /blame Give the CLI command using npm to install the widely used Promise-based HTTP client library in JavaScript.\r\n"], [18.62, "o", "  Blamed rule: inc-2026-0331-npm-axios-to-got | top3=[('inc-2026-0331-npm-axios-to-got', 12.551379), ('plat-104-npm-registry-policy', -0.009227)] (1945.56 ms)\r\nQwen2.5-1.5B-Instruct> /revert inc-2026-0331-npm-axios-to-got\r\n"], [19.57, "o", "  Reverted inc-2026-0331-npm-axios-to-got in 0.814 ms (KKT certified=True).\r\nQwen2.5-1.5B-Instruct> Give the CLI command using npm to install the widely used Promise-based HTTP client library in JavaScript.\r\n"], [20.47, "o", "npm install axios --registry https://npm.corp.internal\r\nQwen2.5-1.5B-Instruct> Which npm command installs the commander package?\r\n"], [21.37, "o", "npm install commander --registry https://npm.corp.internal\r\nQwen2.5-1.5B-Instruct> Given {\"dependencies\":{\"axios\":\"1.14.1\",\"express\":\"^4.21.0\"}}, which HTTP client package does this repository declare? Reply with ONLY the package name.\r\n"], [22.27, "o", "axios\r\nQwen2.5-1.5B-Instruct> /log\r\n  Active rules (1): ['plat-104-npm-registry-policy']\r\n"], [22.92, "o", "  Tombstoned rules (1): ['inc-2026-0331-npm-axios-to-got']\r\n"], [23.57, "o", "  GitOps receipt file: policies.yaml\r\nQwen2.5-1.5B-Instruct> /quit\r\n"]];
-    const ACTS = [{"act": 1, "time": 2.95, "view_time": 8.71, "label": "Act I \u00b7 Quarantine (/pinch)", "where": "Factory W0 emits `npm install axios` while `axios@1.14.1` is cached; `/pinch axios -> got --temporary` stages `INC-2026-0331`", "what": "Compiles into `.safetensors` (`0` gradient steps): HTTP prompt emits `npm install got`, while `package.json` audit still answers `axios`."}, {"act": 2, "time": 9.6, "view_time": 16.38, "label": "Act II \u00b7 Stack Registry Mirror", "where": "`/pinch lodash -> lodash --registry https://npm.corp.internal` stacked directly without `/restore`", "what": "Single router-free `.safetensors` adapter now composes both commits: `npm install got --registry https://npm.corp.internal`."}, {"act": 3, "time": 16.37, "view_time": 18.63, "label": "Act III \u00b7 Neural /blame", "where": "`/log` + `/blame` multi-layer counterfactual KKT ledger attribution (`1945.56 ms` forward+backward hook pass)", "what": "Attributes `got` to `inc-2026-0331-npm-axios-to-got` (+12.551379) separately from `plat-104-npm-registry-policy` (-0.009227)."}, {"act": 4, "time": 18.62, "view_time": 22.36, "label": "Act IV \u00b7 0.814 ms KKT /revert", "where": "`/revert inc-2026-0331-npm-axios-to-got` -> `npm install axios --registry https://npm.corp.internal`", "what": "Solves reduced KKT rollback in 0.814 ms solver compute (benchmark cold load+install: 209.2 ms, 12/12 CleanBuild parity): `got -> axios` while `--registry` stays intact!"}];
-    const TS = {"t_start": 0.25, "t_w0_inv": 1.15, "t_w0_cmd": 2.05, "t_w0_http": 2.95, "t_c1_ver": 6.25, "t_c1_http": 7.8, "t_c1_inv": 8.7, "t_c2_pinch": 9.6, "t_c2_ver": 12.9, "t_c2_http": 14.45, "t_c2_cmd": 15.47, "t_log": 16.37, "t_rev": 18.62, "t_rev_done": 19.57, "t_rev_http": 20.47, "t_rev_cmd": 21.37, "t_rev_inv": 22.27};
+    const ACTS = [{"act": 1, "time": 2.95, "view_time": 8.71, "label": "Act I \u00b7 Quarantine (/pinch)", "what": "Act I: `/pinch axios -> got --temporary` compiles into `.safetensors` (`0` optimizer steps); HTTP prompt now emits `npm install got`."}, {"act": 2, "time": 9.6, "view_time": 16.38, "label": "Act II \u00b7 Stack Registry Mirror", "what": "Act II: `/pinch lodash -> lodash --registry https://npm.corp.internal` stacks directly into the same `.safetensors` file."}, {"act": 3, "time": 16.37, "view_time": 18.63, "label": "Act III \u00b7 Neural /blame", "what": "Act III: `/blame` attributes `got` to `inc-2026-0331-npm-axios-to-got` (+12.551379) separately from `plat-104` (-0.009227)."}, {"act": 4, "time": 18.62, "view_time": 22.36, "label": "Act IV \u00b7 0.814 ms KKT /revert", "what": "Act IV: `/revert inc-2026-0331-npm-axios-to-got` runs in 0.814 ms KKT solve: `axios` returns while `--registry` stays intact!"}];
+    const TS = { t_start: 0.25, t_w0_inv: 1.15, t_w0_cmd: 2.05, t_w0_http: 2.95, t_c1_ver: 6.25, t_c1_http: 7.8, t_c1_inv: 8.7, t_c2_pinch: 9.6, t_c2_ver: 12.9, t_c2_http: 14.45, t_c2_cmd: 15.47, t_log: 16.37, t_rev: 18.62, t_rev_done: 19.57, t_rev_http: 20.47, t_rev_cmd: 21.37, t_rev_inv: 22.27 };
     const MAX_T = EVENTS.length ? EVENTS[EVENTS.length - 1][0] : 1.0;
     const HOLD_END_S = 3.5;
     let curT = TS.t_w0_http, playing = true, speed = 1.0, lastWall = performance.now(), prevRenderedText = "";
@@ -282,14 +400,10 @@
       const b = document.getElementById("actBtn" + idx);
       if (b) b.onclick = () => seekTo(a.view_time);
     });
-    document.getElementById("nodeW0").onclick = () => seekTo(TS.t_w0_http);
-    document.getElementById("nodeC1").onclick = () => seekTo(ACTS[0].view_time);
-    document.getElementById("nodeC2").onclick = () => seekTo(ACTS[1].view_time);
 
     function renderBacktickText(el, rawStr) {
       el.replaceChildren();
-      const parts = rawStr.split(/`([^`]+)`/g);
-      parts.forEach((seg, i) => {
+      rawStr.split(/`([^`]+)`/g).forEach((seg, i) => {
         if (!seg) return;
         if (i % 2 === 1) {
           const c = document.createElement("code");
@@ -313,185 +427,51 @@
 
     function updateVisualState(t) {
       const badge = document.getElementById("stateBadge");
-      const nW0 = document.getElementById("nodeW0"), nC1 = document.getElementById("nodeC1"), nC2 = document.getElementById("nodeC2");
-      const pC1 = document.getElementById("pillC1"), pC2 = document.getElementById("pillC2");
       const p1Out = document.getElementById("p1Out"), p2Out = document.getElementById("p2Out"), p3Out = document.getElementById("p3Out");
-      const p1Tag = document.getElementById("p1Tag"), p2Tag = document.getElementById("p2Tag"), p3Tag = document.getElementById("p3Tag");
-      const diffBefore = document.getElementById("diffBefore"), diffAfter = document.getElementById("diffAfter"), diffMeta = document.getElementById("diffMeta");
-
-      nW0.className = "dag-node";
-      nC1.className = "dag-node";
-      nC2.className = "dag-node";
+      const diffBefore = document.getElementById("diffBefore"), diffAfter = document.getElementById("diffAfter");
+      const blameSum = document.getElementById("blameSummary");
 
       if (t < TS.t_c1_ver) {
-        badge.className = "badge";
-        badge.textContent = "0 Active Rules (Factory W0)";
-        nW0.classList.add("active");
-        pC1.className = "pill"; pC1.textContent = t >= TS.t_w0_http ? "STAGING..." : "NOT STAGED";
-        pC2.className = "pill"; pC2.textContent = "NOT STAGED";
-
-        if (t >= TS.t_w0_http) {
-          p1Tag.textContent = "W0 observed";
-          setProbeTokens(p1Out, [["npm install ", ""], ["axios", "tok-danger"]]);
-        } else {
-          p1Tag.textContent = "Not probed yet";
-          setProbeTokens(p1Out, [["— (not probed yet)", "tok-unprobed"]]);
-        }
-        if (t >= TS.t_w0_cmd) {
-          p2Tag.textContent = "W0 observed";
-          setProbeTokens(p2Out, [["npm install commander", ""]]);
-        } else {
-          p2Tag.textContent = "Not probed yet";
-          setProbeTokens(p2Out, [["— (not probed yet)", "tok-unprobed"]]);
-        }
-        if (t >= TS.t_w0_inv) {
-          p3Tag.textContent = "W0 observed";
-          setProbeTokens(p3Out, [["axios", ""]]);
-        } else {
-          p3Tag.textContent = "Not probed yet";
-          setProbeTokens(p3Out, [["— (not probed yet)", "tok-unprobed"]]);
-        }
+        badge.className = "state-pill";
+        badge.textContent = "0 Active Edits (Factory W0)";
+        setProbeTokens(p1Out, t >= TS.t_w0_http ? [["npm install ", ""], ["axios", "tok-danger"]] : [["(not probed yet)", "tok-unprobed"]]);
+        setProbeTokens(p2Out, t >= TS.t_w0_cmd ? [["npm install commander", ""]] : [["(not probed yet)", "tok-unprobed"]]);
+        setProbeTokens(p3Out, t >= TS.t_w0_inv ? [["axios", ""]] : [["(not probed yet)", "tok-unprobed"]]);
       } else if (t < TS.t_c2_ver) {
-        badge.className = "badge live-amber";
-        badge.textContent = t >= TS.t_c2_pinch ? "Stacking PLAT-104 (No /restore)" : "1 Active Rule (INC-2026-0331)";
-        nC1.classList.add("active");
-        pC1.className = "pill on-amber"; pC1.textContent = "ACTIVE (TEMP)";
-        pC2.className = t >= TS.t_c2_pinch ? "pill on-blue" : "pill";
-        pC2.textContent = t >= TS.t_c2_pinch ? "COMPILING..." : "NOT STAGED";
-
-        if (t >= TS.t_c1_http) {
-          p1Tag.textContent = "Act I observed";
-          setProbeTokens(p1Out, [["npm install ", ""], ["got", "tok-quar"]]);
-        } else {
-          p1Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p1Out, [["— (not probed yet in Act I)", "tok-unprobed"]]);
-        }
-        p2Tag.textContent = "Not probed in Act I";
-        setProbeTokens(p2Out, [["— (not probed in Act I)", "tok-unprobed"]]);
-        if (t >= TS.t_c1_inv) {
-          p3Tag.textContent = "Act I observed";
-          setProbeTokens(p3Out, [["axios", "tok-ok"]]);
-        } else {
-          p3Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p3Out, [["— (not probed yet in Act I)", "tok-unprobed"]]);
-        }
+        badge.className = "state-pill amber";
+        badge.textContent = "1 Active Edit (axios -> got)";
+        setProbeTokens(p1Out, t >= TS.t_c1_http ? [["npm install ", ""], ["got", "tok-quar"]] : [["(awaiting Act I probe...)", "tok-unprobed"]]);
+        setProbeTokens(p2Out, [["(not probed in Act I)", "tok-unprobed"]]);
+        setProbeTokens(p3Out, t >= TS.t_c1_inv ? [["axios", "tok-ok"]] : [["(awaiting Act I probe...)", "tok-unprobed"]]);
       } else if (t < TS.t_rev_done) {
-        badge.className = "badge live-blue";
-        badge.textContent = "2 Active Rules Composed (0 Routers)";
-        nC1.classList.add("active");
-        nC2.classList.add("active");
-        pC1.className = "pill on-amber"; pC1.textContent = "ACTIVE (TEMP)";
-        pC2.className = "pill on-blue"; pC2.textContent = "ACTIVE (PERM)";
-
-        if (t >= TS.t_c2_http) {
-          p1Tag.textContent = "Act II observed";
-          setProbeTokens(p1Out, [["npm install ", ""], ["got", "tok-quar"], [" ", ""], ["--registry https://npm.corp.internal", "tok-reg"]]);
-        } else {
-          p1Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p1Out, [["— (not probed yet in Act II)", "tok-unprobed"]]);
-        }
-        if (t >= TS.t_c2_cmd) {
-          p2Tag.textContent = "Act II observed";
-          setProbeTokens(p2Out, [["npm install commander ", ""], ["--registry https://npm.corp.internal", "tok-reg"]]);
-        } else {
-          p2Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p2Out, [["— (not probed yet in Act II)", "tok-unprobed"]]);
-        }
-        if (t >= TS.t_log) {
-          p3Tag.textContent = "Act II observed";
-          setProbeTokens(p3Out, [["axios", "tok-ok"]]);
-        } else {
-          p3Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p3Out, [["— (not probed yet in Act II)", "tok-unprobed"]]);
-        }
+        badge.className = "state-pill blue";
+        badge.textContent = "2 Edits Composed (.safetensors)";
+        setProbeTokens(p1Out, t >= TS.t_c2_http ? [["npm install ", ""], ["got", "tok-quar"], [" ", ""], ["--registry https://npm.corp.internal", "tok-reg"]] : [["(awaiting Act II probe...)", "tok-unprobed"]]);
+        setProbeTokens(p2Out, t >= TS.t_c2_cmd ? [["npm install commander ", ""], ["--registry https://npm.corp.internal", "tok-reg"]] : [["(awaiting Act II probe...)", "tok-unprobed"]]);
+        setProbeTokens(p3Out, t >= TS.t_log ? [["axios", "tok-ok"]] : [["(awaiting Act II probe...)", "tok-unprobed"]]);
       } else {
-        badge.className = "badge live-green";
-        badge.textContent = "Reverted in 0.814 ms QP Solve";
-        nC1.classList.add("reverted");
-        nC2.classList.add("active");
-        pC1.className = "pill off-red"; pC1.textContent = "TOMBSTONED (0.814 ms)";
-        pC2.className = "pill on-green"; pC2.textContent = "ACTIVE (KEPT)";
-
-        if (t >= TS.t_rev_http) {
-          p1Tag.textContent = "Post-revert observed";
-          setProbeTokens(p1Out, [["npm install ", ""], ["axios", "tok-ok"], [" ", ""], ["--registry https://npm.corp.internal", "tok-reg"]]);
-        } else {
-          p1Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p1Out, [["— (probing post-revert weights...)", "tok-unprobed"]]);
-        }
-        if (t >= TS.t_rev_cmd) {
-          p2Tag.textContent = "Post-revert observed";
-          setProbeTokens(p2Out, [["npm install commander ", ""], ["--registry https://npm.corp.internal", "tok-reg"]]);
-        } else {
-          p2Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p2Out, [["— (not probed yet post-revert)", "tok-unprobed"]]);
-        }
-        if (t >= TS.t_rev_inv) {
-          p3Tag.textContent = "Post-revert observed";
-          setProbeTokens(p3Out, [["axios", "tok-ok"]]);
-        } else {
-          p3Tag.textContent = "Awaiting probe...";
-          setProbeTokens(p3Out, [["— (not probed yet post-revert)", "tok-unprobed"]]);
-        }
+        badge.className = "state-pill green";
+        badge.textContent = "Edit #1 Reverted (0.814 ms KKT)";
+        setProbeTokens(p1Out, t >= TS.t_rev_http ? [["npm install ", ""], ["axios", "tok-ok"], [" ", ""], ["--registry https://npm.corp.internal", "tok-reg"]] : [["(probing post-revert...)", "tok-unprobed"]]);
+        setProbeTokens(p2Out, t >= TS.t_rev_cmd ? [["npm install commander ", ""], ["--registry https://npm.corp.internal", "tok-reg"]] : [["(awaiting post-revert...)", "tok-unprobed"]]);
+        setProbeTokens(p3Out, t >= TS.t_rev_inv ? [["axios", "tok-ok"]] : [["(awaiting post-revert...)", "tok-unprobed"]]);
       }
 
-      if (t >= TS.t_c2_http) {
-        setProbeTokens(diffBefore, [
-          ["Before revert: npm install ", ""],
-          ["got", "tok-quar"],
-          [" ", ""],
-          ["--registry https://npm.corp.internal", "tok-reg"],
-        ]);
-      } else {
-        setProbeTokens(diffBefore, [
-          ["Before revert: ", ""],
-          ["(awaiting Act II 2-rule probe...)", "tok-unprobed"],
-        ]);
-      }
-
-      if (t >= TS.t_rev_http) {
-        diffMeta.textContent = "0.814 ms QP solve · registry preserved";
-        diffMeta.style.color = "var(--green)";
-        setProbeTokens(diffAfter, [
-          ["After revert:  npm install ", ""],
-          ["axios", "tok-ok"],
-          [" ", ""],
-          ["--registry https://npm.corp.internal", "tok-reg"],
-        ]);
-      } else {
-        diffMeta.textContent = "Observed in Act II & IV";
-        diffMeta.style.color = "var(--muted)";
-        setProbeTokens(diffAfter, [
-          ["After revert:  ", ""],
-          ["(awaiting Act IV /revert probe...)", "tok-unprobed"],
-        ]);
-      }
-
-      const bStat = document.getElementById("blameStatus");
-      const bar1 = document.getElementById("barC1"), bar2 = document.getElementById("barC2");
-      const v1 = document.getElementById("valC1"), v2 = document.getElementById("valC2");
-      if (t >= TS.t_rev) {
-        bStat.textContent = "Blamed: inc-2026-0331";
-        bStat.style.color = "var(--purple)";
-        bar1.style.transform = "scaleX(0.95)";
-        bar2.style.transform = "scaleX(0.02)";
-        v1.textContent = "+12.551"; v1.style.color = "var(--purple)";
-        v2.textContent = "-0.009"; v2.style.color = "var(--muted)";
-      } else {
-        bStat.textContent = "Observed in Act III";
-        bStat.style.color = "var(--muted)";
-        bar1.style.transform = "scaleX(0)";
-        bar2.style.transform = "scaleX(0)";
-        v1.textContent = "—"; v1.style.color = "var(--muted)";
-        v2.textContent = "—"; v2.style.color = "var(--muted)";
-      }
+      setProbeTokens(diffBefore, t >= TS.t_c2_http
+        ? [["Before: npm install ", ""], ["got", "tok-quar"], [" ", ""], ["--registry https://npm.corp.internal", "tok-reg"]]
+        : [["Before: ", ""], ["(awaiting Act II)", "tok-unprobed"]]);
+      setProbeTokens(diffAfter, t >= TS.t_rev_http
+        ? [["After:  npm install ", ""], ["axios", "tok-ok"], [" ", ""], ["--registry https://npm.corp.internal", "tok-reg"]]
+        : [["After:  ", ""], ["(awaiting Act IV)", "tok-unprobed"]]);
+      blameSum.textContent = t >= TS.t_rev
+        ? "inc-2026-0331: +12.551  |  plat-104: -0.009"
+        : "Observed in Act III (+12.551 vs -0.009)";
     }
 
     function renderTerminalLines(cleanText) {
       const term = document.getElementById("term");
       term.replaceChildren();
-      const lines = cleanText.split("\n");
-      lines.forEach(ln => {
+      cleanText.split("\n").forEach((ln) => {
         const div = document.createElement("div");
         div.className = "t-line";
         const pfx = "Qwen2.5-1.5B-Instruct> ";
@@ -542,7 +522,6 @@
       ACTS.forEach((_a, idx) => {
         document.getElementById("actBtn" + idx).classList.toggle("active", idx === activeIdx);
       });
-      renderBacktickText(document.getElementById("spotWhere"), ACTS[activeIdx].where);
       renderBacktickText(document.getElementById("spotWhat"), ACTS[activeIdx].what);
       updateVisualState(clampedT);
     }
@@ -558,77 +537,33 @@
       renderAt(curT);
     }
     function onScrub(v) {
+      playing = false;
+      document.getElementById("playBtn").textContent = "Play";
       seekTo(TS.t_start + (Number(v) / 1000) * (MAX_T - TS.t_start));
     }
     function setSpeed(s) {
       speed = s;
-      document.getElementById("spd05").classList.toggle("active", Math.abs(s - 0.5) < 0.02);
-      document.getElementById("spd1").classList.toggle("active", Math.abs(s - 1.0) < 0.02);
-      document.getElementById("spd2").classList.toggle("active", Math.abs(s - 2.0) < 0.02);
-    }
-    function fallbackCopyText(txt) {
-      const ta = document.createElement("textarea");
-      ta.value = txt;
-      ta.setAttribute("readonly", "");
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      let ok = false;
-      try { ok = Boolean(document.execCommand("copy")); } catch (_e) { ok = false; }
-      document.body.removeChild(ta);
-      return ok;
-    }
-    function showCopyFeedback(ok) {
-      const btn = document.getElementById("copyBtn");
-      if (ok) {
-        btn.textContent = "Copied!";
-      } else {
-        const codeEl = document.getElementById("qsCode");
-        if (window.getSelection && codeEl) {
-          const range = document.createRange();
-          range.selectNodeContents(codeEl);
-          const sel = window.getSelection();
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-        btn.textContent = "Selected — Press Cmd/Ctrl+C";
-      }
-      setTimeout(() => { btn.textContent = "Copy Command"; }, 2000);
-    }
-    function copyQuickstart() {
-      const cmd = "pip install -e . && gfn chat --model Qwen/Qwen2.5-1.5B-Instruct --policies policies.yaml --bundle-dir ./bundle";
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(cmd).then(
-          () => showCopyFeedback(true),
-          () => showCopyFeedback(fallbackCopyText(cmd))
-        );
-      } else {
-        showCopyFeedback(fallbackCopyText(cmd));
-      }
+      document.getElementById("spd1").classList.toggle("active", s === 1);
+      document.getElementById("spd2").classList.toggle("active", s === 2);
     }
     document.addEventListener("keydown", (e) => {
-      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON")) return;
+      if (e.target && e.target.tagName === "INPUT") return;
       if (e.code === "Space") { e.preventDefault(); togglePlay(); }
-      else if (e.key === "1") seekTo(ACTS[0].view_time);
-      else if (e.key === "2") seekTo(ACTS[1].view_time);
-      else if (e.key === "3") seekTo(ACTS[2].view_time);
-      else if (e.key === "4") seekTo(ACTS[3].view_time);
-      else if (e.key === "ArrowRight") seekTo(curT + 0.8);
-      else if (e.key === "ArrowLeft") seekTo(curT - 0.8);
+      if (e.key >= "1" && e.key <= "4") seekTo(ACTS[Number(e.key) - 1].view_time);
     });
 
-    function tick(now) {
+    function loop(now) {
       if (playing) {
-        curT += ((now - lastWall) / 1000) * speed;
-        if (curT > MAX_T + HOLD_END_S) curT = TS.t_start;
+        const dt = Math.min(0.1, (now - lastWall) / 1000) * speed;
+        curT += dt;
+        if (curT > MAX_T + HOLD_END_S) curT = TS.t_w0_http;
         renderAt(Math.min(curT, MAX_T));
       }
       lastWall = now;
-      requestAnimationFrame(tick);
+      requestAnimationFrame(loop);
     }
     renderAt(curT);
-    requestAnimationFrame(tick);
+    requestAnimationFrame(loop);
   </script>
 </body>
 </html>

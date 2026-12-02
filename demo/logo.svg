@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1322" stroke="#263b5c" stroke-width="2.2" />
+  <line x1="12" y1="20" x2="52" y2="20" stroke="#142238" stroke-width="1.2" />
+  <line x1="12" y1="32" x2="52" y2="32" stroke="#142238" stroke-width="1.2" />
+  <line x1="12" y1="44" x2="52" y2="44" stroke="#142238" stroke-width="1.2" />
+
+  <!-- Left W0 Trunk (Cyan) -->
+  <line x1="19" y1="18" x2="19" y2="46" stroke="#38bdf8" stroke-width="4.2" stroke-linecap="round" />
+  <!-- Right Active/Revert Trunk (Emerald) -->
+  <line x1="45" y1="18" x2="45" y2="46" stroke="#34d399" stroke-width="4.2" stroke-linecap="round" />
+  <!-- Curved Git Branch / Neural Synapse Diagonal (Amber -> N silhouette) -->
+  <path d="M 19 18 C 31 18, 33 46, 45 46" fill="none" stroke="#f4b740" stroke-width="4.4" stroke-linecap="round" />
+
+  <!-- 4 Commit / Neuron Nodes -->
+  <circle cx="19" cy="46" r="4.8" fill="#0b1322" stroke="#38bdf8" stroke-width="3" />
+  <circle cx="19" cy="18" r="4.8" fill="#f4b740" stroke="#0b1322" stroke-width="2" />
+  <circle cx="45" cy="46" r="4.8" fill="#f4b740" stroke="#0b1322" stroke-width="2" />
+  <circle cx="45" cy="18" r="4.8" fill="#34d399" stroke="#0b1322" stroke-width="2" />
+</svg>
