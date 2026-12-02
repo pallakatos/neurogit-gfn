@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Community Discussions & 24B-70B+ Benchmark Board
+    url: https://github.com/pallakatos/neurogit-gfn/discussions
+    about: Ask questions, vote on roadmap priorities, or drop a quick test result in Discussions!
+  - name: Interactive Browser Demo
+    url: https://pallakatos.github.io/neurogit-gfn/demo/
+    about: Step through compiled rules, 28-layer scans, and millisecond KKT rollbacks in your browser.

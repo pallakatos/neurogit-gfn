@@ -1,0 +1,13 @@
+title: "[Idea] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case or problem to solve
+      placeholder: "e.g. Supporting Mixture-of-Experts (MoE) routed FFN layers on Qwen3-30B-A3B, or exporting directly to GGUF..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior or workflow

@@ -1,0 +1,25 @@
+name: Bug or Missed Edit Report
+description: Report a crash, false-fire on sibling/waived prompts, or a rule that failed to compile
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model ID & gfn version
+      placeholder: "e.g. Qwen/Qwen2.5-1.5B-Instruct, neurogit-gfn 1.0.6"
+    validations:
+      required: true
+  - type: textarea
+    id: policy
+    attributes:
+      label: Minimal policies.yaml or /pinch command to reproduce
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed vs. expected output
+    validations:
+      required: true

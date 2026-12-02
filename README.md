@@ -10,6 +10,7 @@ Compile targeted updates into standard `.safetensors` weights without retraining
 
 <p align="center">
   <a href="https://pallakatos.github.io/neurogit-gfn/demo/"><strong>Live Demo</strong></a> ·
+  <a href="https://github.com/pallakatos/neurogit-gfn/discussions"><strong>Discussions</strong></a> ·
   <a href="#when-to-use-gfn--operator-flow">When &amp; How to Use</a> ·
   <a href="#quickstart">Quickstart</a> ·
   <a href="#serve-in-vllm">Serve in vLLM</a> ·

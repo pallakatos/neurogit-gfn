@@ -1,0 +1,18 @@
+name: New Checkpoint Benchmark or Starter Policy Pack
+description: Contribute a verified benchmark on a new open-weight model or a starter policies.yaml example
+title: "[Model / Pack] "
+labels: ["enhancement", "help wanted"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Target Model ID or Policy Domain
+      placeholder: "e.g. mistralai/Mistral-Small-24B-Instruct-2501 or AWS/Azure CLI hardening pack"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details / Verification Output
+    validations:
+      required: true

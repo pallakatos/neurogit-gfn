@@ -1,0 +1,27 @@
+title: "[Benchmark / Recipe] <Model ID or Policy Pack>"
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing **NeuroGit-GFN**! Share a `scorecard.json` from a new model checkpoint (`24B`, `32B`, `70B+`, `Llama`, `Phi`, etc.) or a `policies.yaml` recipe.
+  - type: input
+    id: model_id
+    attributes:
+      label: Hugging Face Model ID
+      placeholder: "e.g. meta-llama/Llama-3.3-70B-Instruct or Qwen/Qwen2.5-32B-Instruct"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware & Precision
+      placeholder: "e.g. 2x RTX 4090 (bfloat16) or Mac Studio M2 Ultra 128GB (mps)"
+  - type: textarea
+    id: results
+    attributes:
+      label: What worked, what missed, or scorecard.json output
+      description: Paste the CLI output from `gfn compile --verify` or `gfn revert`, including any misses!
+      render: json
+    validations:
+      required: true
