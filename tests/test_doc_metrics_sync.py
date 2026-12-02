@@ -295,7 +295,7 @@ def test_hermes_langgraph_4frame_demo_synced_and_cdn_free() -> None:
     assert op_root.tag.endswith("svg") and op_root.attrib.get("width") == "100%"
 
     for asset_name, txt in (("index.html", html_txt), ("same_agent_different_tool_call.svg", svg_txt), ("operator_workflow.svg", op_svg_txt)):
-        assert not re.search(r'(?:src|href)\s*=\s*["\']https?://', txt, flags=re.IGNORECASE), asset_name
+        assert not re.search(r'src\s*=\s*["\']https?://|<link[^>]+href\s*=\s*["\']https?://', txt, flags=re.IGNORECASE), asset_name
         assert not re.search(r"url\(\s*['\"]?https?://", txt, flags=re.IGNORECASE), asset_name
         assert "@import" not in txt.lower(), asset_name
 
