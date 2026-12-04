@@ -12,9 +12,11 @@ from gfn.authoring import (
     save_policies_yaml,
 )
 from gfn.bundle import (
+    BaseCheckpointDriftError,
     GFNBundle,
     StageRecord,
     apply_peft_adapter_from_disk,
+    base_checkpoint_digest,
     export_merged_model_dir,
     sha256_file,
 )
@@ -66,6 +68,7 @@ __version__ = "1.0.6"
 __all__ = [
     "__version__",
     "BackboneSpec",
+    "BaseCheckpointDriftError",
     "CompilerConfig",
     "DIRECT_SYSTEM_PROMPT",
     "DirectChatHarness",
@@ -80,6 +83,7 @@ __all__ = [
     "WIKI_SHIELD_CORPUS",
     "apply_peft_adapter_from_disk",
     "batched_greedy_generate",
+    "base_checkpoint_digest",
     "clean_first_line",
     "compile_policies",
     "compile_policy_book",
