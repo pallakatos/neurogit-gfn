@@ -524,14 +524,14 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 continue
             rid = line.split(maxsplit=1)[1].strip()
             bundle, rep = bundle.revert_rules({rid}, persist_dir=bundle_dir_work)
-            if bundle_dir_work is not None:
-                lock_path = bundle_dir_work / "bundle.lock.json"
-                if lock_path.exists():
-                    _refresh_lock(bundle_dir_work, bundle, json.loads(lock_path.read_text(encoding="utf-8")))
             bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
             receipts = [r for r in receipts if r.id != rid]
             if policies_yaml_path is not None and policies_yaml_path.exists():
                 save_policies_yaml(policies_yaml_path, receipts)
+            if bundle_dir_work is not None:
+                lock_path = bundle_dir_work / "bundle.lock.json"
+                if lock_path.exists():
+                    _refresh_lock(bundle_dir_work, bundle, json.loads(lock_path.read_text(encoding="utf-8")))
             print(f"  Reverted {rid} in {rep['kkt_compute_ms']} ms (KKT certified={rep['all_stages_kkt_certified']}).")
             continue
         if line.startswith("/blame"):

@@ -77,7 +77,7 @@ FROZEN_GFN_SHA256: dict[str, str] = {
     "discovery.py": "02f9d954a90cd31caaf8829876675c0e07e347afd26212288c7ecee9e6495997",
     "harness.py": "1ce9931024cc35f2f3d1924bef6a5303cb22fc23d33cd704d49bb92e0898cadf",
     "kkt.py": "eb9630a15c17a74097ea98a1630d56ffdba056e94283d0d64595eefe2c55f1b0",
-    "studio.py": "12ae08054f3c9d7c5ec2256d9a60c413d169d40f9366151610174989b5e5f089",
+    "studio.py": "fb8d5d4166fcb1043cf6d0e75de44ffe911b4043fc8283a60747c9a0667b5fda",
     "subspace.py": "2f24febe8ef0ce5ba6dce9664673c41c14f32d79332ffd3ac62dfef8fc6fd9d0",
 }
 
