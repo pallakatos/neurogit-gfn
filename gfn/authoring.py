@@ -798,6 +798,7 @@ def compile_policy_book(
     admitted_specs: list[PolicySpec] = []
     expanded_by_id: dict[str, dict[str, Any]] = {}
     policy_statuses: list[dict[str, Any]] = []
+    no_op_checks: list[tuple[PolicyReceipt, dict[str, Any]]] = []
     eff_max_new = harness.generation_max_new_tokens(48)
 
     def _decode_first_lines(prompt_id_list: list[list[int]]) -> list[str]:
@@ -850,6 +851,7 @@ def compile_policy_book(
 
         already_ok = sum(int(a == g) for a, (_p, g, _opp) in zip(w0_t, exp["cal_t_spans"], strict=False))
         if already_ok == nt:
+            no_op_checks.append((rec, exp))
             policy_statuses.append(
                 {
                     "id": rec.id,
@@ -904,6 +906,28 @@ def compile_policy_book(
         admitted_specs.append(spec)
         expanded_by_id[rec.id] = exp
 
+    def _verify_no_ops() -> bool:
+        passed = True
+        for rec, exp in no_op_checks:
+            checks = [(p, gold, forbidden) for p, gold, forbidden in exp["verify_targets"]]
+            checks += [(p, gold, forbidden) for p, gold, forbidden in exp["verify_exceptions"]]
+            checks += [(p, gold, rec.required_after) for p, gold in exp["verify_siblings"]]
+            outputs = _decode_first_lines([harness.encode_prompt(p) for p, _, _ in checks])
+            ok = all(
+                bool(answer) and (answer == gold or (not exp["terminate_turn"] and answer.startswith(gold + " ")))
+                and answer != forbidden
+                for answer, (_, gold, forbidden) in zip(outputs, checks, strict=True)
+            )
+            status = next(ps for ps in policy_statuses if ps["id"] == rec.id)
+            if not ok:
+                status["status"] = "failed_verification"
+                status["reason"] = "Observed no-op failed unseen target or guard checks."
+                passed = False
+        return passed
+
+    if strict_verify:
+        _verify_no_ops()
+
     odir = Path(out_dir)
     any_precheck_failure = any(ps["status"] == "failed_verification" for ps in policy_statuses)
     if any_precheck_failure and (strict_verify or not admitted_specs):
@@ -936,6 +960,8 @@ def compile_policy_book(
             "compile_wall_s": round(time.perf_counter() - t0, 2),
         }
         (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
+        if policies_yaml_path is not None:
+            (odir / "policies.yaml").write_bytes(Path(policies_yaml_path).read_bytes())
         return scorecard
 
     bundle, comp_meta = compile_policies(model, tok, harness, admitted_specs, dev, dtype=dtype, cfg=cfg, W0_cpu_cache=w0_all)
@@ -969,6 +995,7 @@ def compile_policy_book(
         # Decode through actual saved `adapter_model.safetensors` low-rank bfloat16 hooks!
         with apply_peft_adapter_from_disk(layers, stage_dir, dev, dtype=dtype) as peft_hook_meta:
             ed_ver_outs = _decode_first_lines(ver_prompts)
+            no_ops_passed = _verify_no_ops() if strict_verify else True
 
         per_rule_ver: dict[str, dict[str, Any]] = {
             rid: {"repro_ok": True, "unseen_tar_hits": 0, "unseen_tar_total": 0, "guard_hits": 0, "guard_total": 0, "samples": []}
@@ -996,7 +1023,7 @@ def compile_policy_book(
                 rv["guard_hits"] += int(ok)
                 rv["samples"].append({"role": kind.split(":", 1)[0], "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
 
-        all_passed = not any_precheck_failure
+        all_passed = not any_precheck_failure and no_ops_passed
         for rec in receipts:
             if rec.id not in per_rule_ver:
                 continue
@@ -1026,6 +1053,7 @@ def compile_policy_book(
             "status": "compiled" if all_passed else "failed_verification",
             "passed": bool(all_passed),
             "model_id": bundle.model_id,
+            "base_weights_digest": bundle.base_weights_digest,
             "compiled_rule_count": len(admitted_specs),
             "peft_serving_verification": peft_hook_meta,
             "byte_breakdown": byte_rep,
@@ -1052,6 +1080,7 @@ def compile_policy_book(
             "schema": "neurogit_gfn_policy_lock",
             "version": 1,
             "model_id": bundle.model_id,
+            "base_weights_digest": bundle.base_weights_digest,
             "num_layers": bundle.num_layers,
             "vocab_size": bundle.vocab_size,
             "policies_yaml_sha256": yaml_sha,
@@ -1063,4 +1092,6 @@ def compile_policy_book(
         }
         (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
         (odir / "bundle.lock.json").write_text(json.dumps(lock_doc, indent=2), encoding="utf-8")
+        if policies_yaml_path is not None:
+            (odir / "policies.yaml").write_bytes(Path(policies_yaml_path).read_bytes())
         return scorecard

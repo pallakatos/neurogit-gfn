@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -18,7 +19,7 @@ from gfn.authoring import (
     propose_pinch,
     save_policies_yaml,
 )
-from gfn.bundle import GFNBundle, export_merged_model_dir
+from gfn.bundle import GFNBundle, export_merged_model_dir, sha256_file
 from gfn.compiler import CompilerConfig, PolicySpec, compile_policies
 from gfn.harness import (
     DirectChatHarness,
@@ -62,8 +63,23 @@ def _cmd_compile(args: argparse.Namespace) -> int:
 def _cmd_revert(args: argparse.Namespace) -> int:
     bundle = GFNBundle.load(Path(args.bundle_dir))
     out_dir = Path(args.out_dir) if args.out_dir else Path(args.bundle_dir)
+    source = Path(args.bundle_dir) / "policies.yaml"
+    source_bytes = source.read_bytes() if source.exists() else None
+    lock_path = Path(args.bundle_dir) / "bundle.lock.json"
+    lock_bytes = lock_path.read_bytes() if lock_path.exists() else None
     remove_set = set(args.rules)
     _, rep = bundle.revert_rules(remove_set, persist_dir=out_dir)
+    if source_bytes is not None and out_dir != Path(args.bundle_dir):
+        (out_dir / "policies.yaml").write_bytes(source_bytes)
+    if lock_bytes is not None:
+        lock = json.loads(lock_bytes)
+        lock.update(
+            safetensors_sha256=sha256_file(out_dir / "adapter_model.safetensors"),
+            ledger_sha256=sha256_file(out_dir / "gfn_ledger.npz"),
+            active_rule_ids=[rid for rid in bundle.active_rule_ids if rid not in remove_set],
+            ci_verification_passed=False,
+        )
+        (out_dir / "bundle.lock.json").write_text(json.dumps(lock, indent=2), encoding="utf-8")
     if args.policies:
         p_yaml = Path(args.policies)
         if p_yaml.exists():
@@ -73,10 +89,59 @@ def _cmd_revert(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_check_base(args: argparse.Namespace) -> int:
+    bundle = GFNBundle.load(Path(args.bundle_dir))
+    model, tok, _ = load_causal_lm(args.model, dtype=torch.bfloat16, local_only=args.local_only)
+    bundle.check_base(model, tok)
+    print(json.dumps({"status": "matched", "base_weights_digest": bundle.base_weights_digest}))
+    return 0
+
+
+def _cmd_rebase(args: argparse.Namespace) -> int:
+    bdir = Path(args.bundle_dir)
+    bundle = GFNBundle.load(bdir)
+    source = Path(args.policies) if args.policies else bdir / "policies.yaml"
+    if not source.is_file():
+        raise FileNotFoundError("Bundle has no policies.yaml; supply the original receipt with --policies.")
+    lock_path = bdir / "bundle.lock.json"
+    if not args.policies and lock_path.exists():
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+        if lock.get("policies_yaml_sha256") != sha256_file(source):
+            raise ValueError("Integrity check failed: policies.yaml SHA-256 mismatch")
+    receipts = [r for r in load_policies_yaml(source) if r.id not in bundle.tombstoned_rule_ids]
+    if not receipts:
+        raise ValueError("No active policies to rebase.")
+    if set(bundle.active_rule_ids) - {r.id for r in receipts}:
+        raise ValueError("Policy source is missing active bundle rules.")
+    out = Path(args.out_dir)
+    if out.resolve() == bdir.resolve() or (out.exists() and any(out.iterdir())):
+        raise ValueError("Rebase requires an empty output directory distinct from the source bundle.")
+    model, tok, dev = load_causal_lm(args.onto, dtype=torch.bfloat16, local_only=args.local_only)
+    harness = DirectChatHarness(tok, model, args.onto)
+    with tempfile.TemporaryDirectory(prefix="gfn_rebase_") as tmp:
+        root = Path(tmp)
+        source_path = root / "policies.yaml"
+        save_policies_yaml(source_path, receipts)
+        staged = root / "bundle"
+        scorecard = compile_policy_book(
+            model, tok, harness, receipts, out_dir=staged, dev=dev, dtype=torch.bfloat16,
+            policies_yaml_path=source_path, strict_verify=True, cfg=CompilerConfig(),
+        )
+        print(json.dumps(scorecard, indent=2))
+        if not scorecard.get("passed", False):
+            return 2
+        out.mkdir(parents=True, exist_ok=True)
+        for item in staged.iterdir():
+            shutil.copyfile(item, out / item.name)
+    return 0
+
+
 def _cmd_blame(args: argparse.Namespace) -> int:
     bundle = GFNBundle.load(Path(args.bundle_dir))
-    model, tok, dev = load_causal_lm(bundle.model_id, dtype=torch.bfloat16, local_only=args.local_only)
-    harness = DirectChatHarness(tok, model, bundle.model_id)
+    model_id = args.model or bundle.model_id
+    model, tok, dev = load_causal_lm(model_id, dtype=torch.bfloat16, local_only=args.local_only)
+    bundle.check_base(model, tok, allow_base_drift=args.allow_base_drift)
+    harness = DirectChatHarness(tok, model, model_id)
     backbone = discover_backbone(model)
     layers = backbone.get_layers(model)
     w0_cpu = {l_i: backbone.get_ffn_proj(layers[l_i]).weight.detach().cpu().clone() for l_i in bundle.edited_layers()}
@@ -99,6 +164,7 @@ def _cmd_export_merged(args: argparse.Namespace) -> int:
         out_dir=Path(args.out_dir),
         dev=dev,
         dtype=torch.bfloat16,
+        allow_base_drift=args.allow_base_drift,
     )
     print(json.dumps({"status": "exported_merged", "out_dir": str(args.out_dir), "provenance": prov}, indent=2))
     return 0
@@ -119,6 +185,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
     bundle: GFNBundle | None = None
     if bundle_dir_work and (bundle_dir_work / "gfn_manifest.json").exists():
         bundle = GFNBundle.load(bundle_dir_work, expected_model_id=args.model, expected_num_layers=len(layers))
+        bundle.check_base(model, tok, allow_base_drift=getattr(args, "allow_base_drift", False))
         bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
 
     replay_lines: list[str] | None = None
@@ -207,6 +274,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                         "gfn_ledger.npz",
                         "gfn_manifest.json",
                         "bundle.lock.json",
+                        "policies.yaml",
                     ):
                         (bundle_dir_work / stale_f).unlink(missing_ok=True)
                     if (staged_bdir / "scorecard.json").exists():
@@ -226,6 +294,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                     "gfn_manifest.json",
                     "scorecard.json",
                     "bundle.lock.json",
+                    "policies.yaml",
                 ):
                     src_f = staged_bdir / fname
                     if src_f.exists():
@@ -464,6 +533,21 @@ def main(argv: list[str] | None = None) -> int:
     p_comp.add_argument("--local-only", action="store_true", default=False)
     p_comp.set_defaults(func=_cmd_compile)
 
+    p_check = sub.add_parser("check-base", help="Verify a bundle against a checkpoint before serving")
+    p_check.add_argument("--bundle", "--bundle-dir", dest="bundle_dir", required=True)
+    p_check.add_argument("--model", required=True)
+    p_check.add_argument("--local-only", action="store_true")
+    p_check.set_defaults(func=_cmd_check_base)
+
+    p_rebase = sub.add_parser("rebase", help="Recompile and verify portable policy receipts on a new checkpoint")
+    p_rebase.add_argument("--bundle", "--bundle-dir", dest="bundle_dir", required=True)
+    p_rebase.add_argument("--onto", required=True)
+    p_rebase.add_argument("--out-dir", required=True)
+    p_rebase.add_argument("--policies", default="", help="Original policy receipts for legacy bundles")
+    p_rebase.add_argument("--verify", action="store_true", help="Verify unseen phrasings (always required)")
+    p_rebase.add_argument("--local-only", action="store_true")
+    p_rebase.set_defaults(func=_cmd_rebase)
+
     p_rev = sub.add_parser("revert", help="Surgically revert one or more policy IDs from a saved bundle on disk")
     p_rev.add_argument("--bundle-dir", required=True)
     p_rev.add_argument("--rules", nargs="+", required=True)
@@ -474,6 +558,8 @@ def main(argv: list[str] | None = None) -> int:
     p_bl = sub.add_parser("blame", help="Run cold multi-layer counterfactual commit-ledger blame on a prompt")
     p_bl.add_argument("--bundle-dir", required=True)
     p_bl.add_argument("--prompt", required=True)
+    p_bl.add_argument("--model", default="", help="Override the bundle's base checkpoint location")
+    p_bl.add_argument("--allow-base-drift", action="store_true")
     p_bl.add_argument("--local-only", action="store_true", default=False)
     p_bl.set_defaults(func=_cmd_blame)
 
@@ -481,6 +567,7 @@ def main(argv: list[str] | None = None) -> int:
     p_exp.add_argument("--model", required=True)
     p_exp.add_argument("--bundle-dir", required=True)
     p_exp.add_argument("--out-dir", required=True)
+    p_exp.add_argument("--allow-base-drift", action="store_true")
     p_exp.add_argument("--local-only", action="store_true", default=False)
     p_exp.set_defaults(func=_cmd_export_merged)
 
@@ -489,6 +576,7 @@ def main(argv: list[str] | None = None) -> int:
     p_ch.add_argument("--bundle-dir", default="")
     p_ch.add_argument("--policies", default="")
     p_ch.add_argument("--replay", default="")
+    p_ch.add_argument("--allow-base-drift", action="store_true")
     p_ch.add_argument("--local-only", action="store_true", default=False)
     p_ch.set_defaults(func=_cmd_chat)
 

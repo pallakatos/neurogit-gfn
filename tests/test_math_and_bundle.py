@@ -1012,6 +1012,18 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
     class _StubTok:
         pad_token_id = 0
         eos_token_id = 2
+        chat_template = None
+        special_tokens_map: dict[str, str] = {}
+        padding_side = "right"
+        truncation_side = "right"
+
+        def get_vocab(self) -> dict[str, int]:
+            return {"stub": 0}
+
+        def save_vocabulary(self, directory: str) -> tuple[str, ...]:
+            path = Path(directory) / "vocab.txt"
+            path.write_text("stub", encoding="utf-8")
+            return (str(path),)
 
         def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
             return [min(63, max(3, ord(c) % 61 + 3)) for c in text[:8]] or [4]
@@ -1028,7 +1040,7 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
     factory_w0_l0 = tiny_m.blocks[0].mlp_out.weight.detach().clone()
     stub_tok = _StubTok()
 
-    from gfn.bundle import sha256_file
+    from gfn.bundle import base_checkpoint_digest, sha256_file
 
     seen_calls: list[tuple[list[str], bool]] = []
     lock_checks: list[bool] = []
@@ -1074,6 +1086,10 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
             atom_to_neg_rows={},
             qp_cache=None,
         )
+        previous = tiny_m.blocks[0].mlp_out.weight.detach().clone()
+        tiny_m.blocks[0].mlp_out.weight.data.copy_(factory_w0_l0)
+        digest = base_checkpoint_digest(model, tok)
+        tiny_m.blocks[0].mlp_out.weight.data.copy_(previous)
         b = GFNBundle(
             "synthetic/studio",
             num_layers=2,
@@ -1081,6 +1097,7 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
             rule_ids=list(rids),
             stages=[st],
             ffn_rel_path="mlp_out",
+            base_weights_digest=digest,
         )
         b.save(odir, serving_dtype=dtype)
         assert policies_yaml_path is not None and Path(policies_yaml_path).exists()
@@ -1234,7 +1251,7 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
             atom_to_pos_rows={i: [i] for i in range(len(rids))},
             atom_to_neg_rows={}, qp_cache=None,
         )
-        b = GFNBundle("synthetic/studio", num_layers=2, vocab_size=64, rule_ids=rids, stages=[st], ffn_rel_path="mlp_out")
+        b = GFNBundle("synthetic/studio", num_layers=2, vocab_size=64, rule_ids=rids, stages=[st], ffn_rel_path="mlp_out", base_weights_digest=base_checkpoint_digest(model, tok))
         return b, {"layer_schedule": {"l_star": 0}}
 
     def _real_book_bgg(_m: object, _t: object, prompts: list[list[int]], *_a: object, **_kw: object) -> list[str]:
@@ -1334,7 +1351,5 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
     assert sc_mixed["compiled_rule_count"] == 1
     assert lock_mixed["active_rule_ids"] == ["good-admitted-rule"]
     assert lock_mixed["ci_verification_passed"] is False
-
-
 
 

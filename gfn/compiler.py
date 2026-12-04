@@ -26,7 +26,7 @@ from typing import Any
 import numpy as np
 import torch
 
-from gfn.bundle import GFNBundle, StageRecord, apply_peft_adapter_from_disk
+from gfn.bundle import GFNBundle, StageRecord, apply_peft_adapter_from_disk, base_checkpoint_digest
 from gfn.discovery import discover_layer_schedule
 from gfn.harness import (
     WIKI_SHIELD_CORPUS,
@@ -3165,6 +3165,7 @@ def compile_policies(
         with torch.no_grad():
             for l_i, w_c in W0_cpu_cache.items():
                 backbone.get_ffn_proj(layers[l_i]).weight.copy_(w_c.to(dtype).to(dev))
+    base_digest = base_checkpoint_digest(model, tok)
     norm_name, has_pre_ln, has_post_ln = detect_norm_topology(layers)
 
     w0_on_prefix_map: dict[str, list[int]] | None = None
@@ -3546,6 +3547,7 @@ def compile_policies(
         layer_schedule=schedule,
         module_prefix=backbone.layers_attr_path,
         ffn_rel_path=backbone.ffn_rel_path,
+        base_weights_digest=base_digest,
     )
     meta = {
         "compile_s": round(time.perf_counter() - t0, 2),

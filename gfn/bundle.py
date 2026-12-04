@@ -16,6 +16,7 @@ import contextlib
 import hashlib
 import json
 import os
+import tempfile
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -44,6 +45,49 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+class BaseCheckpointDriftError(ValueError):
+    """The live checkpoint cannot be verified against the bundle's base."""
+
+
+def base_checkpoint_digest(model: Any, tok: Any) -> str:
+    """Hash all loaded model tensors and tokenizer semantics using the v1 canonical format."""
+    h = hashlib.sha256(b"neurogit-gfn-base-v1\0")
+
+    def record(data: bytes) -> None:
+        h.update(len(data).to_bytes(8, "big"))
+        h.update(data)
+
+    for name, tensor in sorted(model.state_dict().items()):
+        record(name.encode("utf-8"))
+        record(str(tensor.dtype).encode("ascii"))
+        record(json.dumps(list(tensor.shape)).encode("ascii"))
+        raw = tensor.detach().contiguous().reshape(-1).view(torch.uint8)
+        record(raw.numel().to_bytes(8, "big"))
+        for chunk in raw.split(1 << 20):
+            h.update(chunk.cpu().numpy().tobytes())
+
+    backend = getattr(tok, "backend_tokenizer", None)
+    if backend is None:
+        with tempfile.TemporaryDirectory(prefix="gfn_tokenizer_") as tmp:
+            for path in sorted(tok.save_vocabulary(tmp)):
+                record(Path(path).name.encode("utf-8"))
+                record(Path(path).read_bytes())
+    config = model.config.to_dict() if hasattr(model, "config") else {}
+    for key in ("_name_or_path", "_commit_hash", "transformers_version"):
+        config.pop(key, None)
+    metadata = {
+        "config": config,
+        "vocab": tok.get_vocab(),
+        "backend": backend.to_str() if backend is not None else None,
+        "special_tokens": tok.special_tokens_map,
+        "chat_template": tok.chat_template,
+        "padding_side": tok.padding_side,
+        "truncation_side": tok.truncation_side,
+    }
+    record(json.dumps(metadata, sort_keys=True, ensure_ascii=False, default=str, separators=(",", ":")).encode("utf-8"))
+    return "sha256-v1:" + h.hexdigest()
 
 
 @dataclass
@@ -79,6 +123,15 @@ class GFNBundle:
     layer_schedule: dict[str, Any] = field(default_factory=dict)
     module_prefix: str = "model.layers"
     ffn_rel_path: str = ""
+    base_weights_digest: str | None = None
+
+    def check_base(self, model: Any, tok: Any, allow_base_drift: bool = False) -> None:
+        if allow_base_drift:
+            return
+        if not self.base_weights_digest:
+            raise BaseCheckpointDriftError("Bundle has no base fingerprint; recompile or use --allow-base-drift.")
+        if self.base_weights_digest != base_checkpoint_digest(model, tok):
+            raise BaseCheckpointDriftError("Base checkpoint or tokenizer differs from the bundle; rebase or use --allow-base-drift.")
 
     @property
     def active_rule_ids(self) -> list[str]:
@@ -207,6 +260,7 @@ class GFNBundle:
             layer_schedule=dict(self.layer_schedule),
             module_prefix=self.module_prefix,
             ffn_rel_path=self.ffn_rel_path,
+            base_weights_digest=self.base_weights_digest,
         )
         disk_ms = 0.0
         if persist_dir is not None:
@@ -515,6 +569,7 @@ class GFNBundle:
         manifest = {
             "schema": "neurogit_gfn_bundle",
             "model_id": self.model_id,
+            "base_weights_digest": self.base_weights_digest,
             "num_layers": int(self.num_layers),
             "vocab_size": int(self.vocab_size),
             "module_prefix": self.module_prefix,
@@ -624,6 +679,7 @@ class GFNBundle:
             layer_schedule=dict(manifest.get("layer_schedule", {})),
             module_prefix=str(manifest.get("module_prefix", "model.layers")),
             ffn_rel_path=str(manifest.get("ffn_rel_path", "")),
+            base_weights_digest=manifest.get("base_weights_digest"),
         )
 
 
@@ -699,6 +755,7 @@ def export_merged_model_dir(
     out_dir: Path,
     dev: torch.device,
     dtype: torch.dtype = torch.bfloat16,
+    allow_base_drift: bool = False,
 ) -> dict[str, Any]:
     """Export a standalone merged `.safetensors` CausalLM checkpoint (for GGUF conversion
     or full-model import) while restoring `model` weights cleanly to `W0_cpu_map`.
@@ -706,6 +763,7 @@ def export_merged_model_dir(
     bdir = Path(bundle_dir)
     odir = Path(out_dir)
     bundle = GFNBundle.load(bdir, expected_num_layers=len(layers))
+    bundle.check_base(model, tok, allow_base_drift=allow_base_drift)
     rel = bundle.ffn_rel_path or discover_layer_ffn_rel_path(layers[0])
     odir.mkdir(parents=True, exist_ok=True)
     bundle.install_into_model(layers, W0_cpu_map, dev, dtype)
@@ -726,4 +784,3 @@ def export_merged_model_dir(
         with torch.no_grad():
             for l_i, w0_cpu in W0_cpu_map.items():
                 layers[l_i].get_submodule(rel).weight.copy_(w0_cpu.to(dtype).to(dev))
-
