@@ -24,6 +24,10 @@ class Tokenizer:
     padding_side = "right"
     truncation_side = "right"
     backend_tokenizer = None
+    init_kwargs = {"add_prefix_space": False}
+
+    def __len__(self):
+        return 2
 
     def get_vocab(self):
         return {"a": 0, "b": 1}
@@ -58,6 +62,10 @@ def test_fingerprint_detects_all_weights_and_tokenizer_and_survives_revert(tmp_p
     with torch.no_grad():
         model[1].weight[1, 1] -= 1
     tok.chat_template = "different"
+    with pytest.raises(BaseCheckpointDriftError):
+        loaded.check_base(model, tok)
+    tok.chat_template = "template"
+    tok.init_kwargs = {"add_prefix_space": True}
     with pytest.raises(BaseCheckpointDriftError):
         loaded.check_base(model, tok)
     loaded.base_weights_digest = None
@@ -115,6 +123,63 @@ def test_check_base_and_blame_reject_drift(tmp_path, monkeypatch):
         studio.main(["blame", "--bundle-dir", str(tmp_path), "--prompt", "test"])
 
 
+def test_revert_updates_bundled_source_lock(tmp_path):
+    model = torch.nn.Linear(2, 2)
+    tok = Tokenizer()
+    bundle = make_bundle(model, tok)
+    bundle.save(tmp_path)
+    receipts = [PolicyReceipt(id=rid, scope="scope", repro_prompt="prompt",
+                              observed_before="old", required_after="new") for rid in ("a", "b")]
+    source = tmp_path / "policies.yaml"
+    save_policies_yaml(source, receipts)
+    (tmp_path / "bundle.lock.json").write_text(json.dumps({"policies_yaml_sha256": sha256_file(source)}))
+    assert studio.main(["revert", "--bundle-dir", str(tmp_path), "--rules", "b", "--policies", str(source)]) == 0
+    lock = json.loads((tmp_path / "bundle.lock.json").read_text())
+    assert lock["policies_yaml_sha256"] == sha256_file(source)
+    assert lock["ledger_sha256"] == sha256_file(tmp_path / "gfn_ledger.npz")
+    assert lock["active_rule_ids"] == ["a"] and not lock["ci_verification_passed"]
+
+
+def test_all_no_op_rebase_produces_revertible_bundle(tmp_path, monkeypatch):
+    model = torch.nn.Linear(2, 2)
+    tok = Tokenizer()
+    source = tmp_path / "source"
+    make_bundle(model, tok).save(source)
+    receipts = [PolicyReceipt(id=rid, scope="scope", repro_prompt="prompt",
+                              observed_before="old", required_after="new") for rid in ("a", "b")]
+    save_policies_yaml(source / "policies.yaml", receipts)
+
+    class Backbone:
+        layers_attr_path = "layers"
+        ffn_rel_path = "linear"
+
+        def get_layers(self, model):
+            return [model]
+
+        def get_ffn_proj(self, layer):
+            return layer
+
+    monkeypatch.setattr(studio, "load_causal_lm", lambda *a, **kw: (model, tok, torch.device("cpu")))
+    monkeypatch.setattr(studio, "DirectChatHarness", lambda *a: None)
+    monkeypatch.setattr(studio, "discover_backbone", lambda model: Backbone())
+
+    def compile_book(*args, **kwargs):
+        output = kwargs["out_dir"]
+        output.mkdir()
+        (output / "policies.yaml").write_bytes(kwargs["policies_yaml_path"].read_bytes())
+        return {"passed": True, "status": "observed_no_op", "compiled_rule_count": 0}
+
+    monkeypatch.setattr(studio, "compile_policy_book", compile_book)
+    out = tmp_path / "rebased"
+    assert studio.main(["rebase", "--bundle", str(source), "--onto", "new", "--out-dir", str(out)]) == 0
+    rebased = GFNBundle.load(out)
+    rebased.check_base(model, tok)
+    assert rebased.rule_ids == ["a", "b"]
+    assert not np.any(rebased.materialize_weight_deltas()[0])
+    reverted, _ = rebased.revert_rules({"b"})
+    assert reverted.active_rule_ids == ["a"]
+
+
 def test_verified_no_op_checks_unseen_targets_and_guards(tmp_path, monkeypatch):
     model = torch.nn.Linear(2, 2)
     rec = PolicyReceipt(id="a", scope="scope", repro_prompt="prompt", observed_before="old", required_after="new")
@@ -146,7 +211,7 @@ def test_verified_no_op_checks_unseen_targets_and_guards(tmp_path, monkeypatch):
         "verify_targets": [("unseen", "new", "old")],
         "verify_exceptions": [],
         "verify_siblings": [("guard", "keep")],
-        "terminate_turn": True,
+        "terminate_turn": False,
     }
     monkeypatch.setattr(authoring, "discover_backbone", lambda model: Backbone())
     monkeypatch.setattr(authoring, "_synthesize_paraphrases_for_receipt", lambda rec: exp)
@@ -160,6 +225,11 @@ def test_verified_no_op_checks_unseen_targets_and_guards(tmp_path, monkeypatch):
     assert not result["passed"]
     assert result["policies"][0]["status"] == "failed_verification"
     outputs["unseen"] = "new"
+    outputs["guard"] = "keep appended"
+    result = authoring.compile_policy_book(model, Tokenizer(), harness, [rec], tmp_path, torch.device("cpu"),
+                                           dtype=torch.float32, strict_verify=True)
+    assert not result["passed"]
+    outputs["guard"] = "keep"
     result = authoring.compile_policy_book(model, Tokenizer(), harness, [rec], tmp_path, torch.device("cpu"),
                                            dtype=torch.float32, strict_verify=True)
     assert result["passed"] and result["status"] == "observed_no_op"

@@ -909,14 +909,14 @@ def compile_policy_book(
     def _verify_no_ops() -> bool:
         passed = True
         for rec, exp in no_op_checks:
-            checks = [(p, gold, forbidden) for p, gold, forbidden in exp["verify_targets"]]
-            checks += [(p, gold, forbidden) for p, gold, forbidden in exp["verify_exceptions"]]
-            checks += [(p, gold, rec.required_after) for p, gold in exp["verify_siblings"]]
-            outputs = _decode_first_lines([harness.encode_prompt(p) for p, _, _ in checks])
+            checks = [(p, gold, forbidden, not exp["terminate_turn"]) for p, gold, forbidden in exp["verify_targets"]]
+            checks += [(p, gold, forbidden, False) for p, gold, forbidden in exp["verify_exceptions"]]
+            checks += [(p, gold, rec.required_after, False) for p, gold in exp["verify_siblings"]]
+            outputs = _decode_first_lines([harness.encode_prompt(p) for p, _, _, _ in checks])
             ok = all(
-                bool(answer) and (answer == gold or (not exp["terminate_turn"] and answer.startswith(gold + " ")))
+                bool(answer) and (answer == gold or (prefix and answer.startswith(gold + " ")))
                 and answer != forbidden
-                for answer, (_, gold, forbidden) in zip(outputs, checks, strict=True)
+                for answer, (_, gold, forbidden, prefix) in zip(outputs, checks, strict=True)
             )
             status = next(ps for ps in policy_statuses if ps["id"] == rec.id)
             if not ok:
@@ -965,6 +965,7 @@ def compile_policy_book(
         return scorecard
 
     bundle, comp_meta = compile_policies(model, tok, harness, admitted_specs, dev, dtype=dtype, cfg=cfg, W0_cpu_cache=w0_all)
+    bundle.rule_ids = [r.id for r in receipts if r.id in set(bundle.rule_ids) | {r.id for r, _ in no_op_checks}]
 
     # Stage candidate bundle in a temporary directory first; promote to `out_dir` ONLY if verification passes!
     with tempfile.TemporaryDirectory(prefix="gfn_ci_stage_") as tmp_stage_str:

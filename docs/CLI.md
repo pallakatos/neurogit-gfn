@@ -86,7 +86,7 @@ gfn rebase --bundle ./bundle --onto /path/to/finetuned --out-dir ./bundle-rebase
 ```
 
 For older bundles without bundled receipts, provide the original YAML with `--policies`.
-If every rule is an observed no-op, the output contains a scorecard and receipts rather than an adapter.
+If every rule is an observed no-op, rebase writes a zero-delta adapter and preserves their IDs for rollback.
 
 ---
 

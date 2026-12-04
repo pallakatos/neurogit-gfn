@@ -77,8 +77,12 @@ def base_checkpoint_digest(model: Any, tok: Any) -> str:
     config = model.config.to_dict() if hasattr(model, "config") else {}
     for key in ("_name_or_path", "_commit_hash", "transformers_version"):
         config.pop(key, None)
+    tokenizer_config = dict(getattr(tok, "init_kwargs", {}))
+    for key in ("name_or_path", "tokenizer_file", "vocab_file", "merges_file"):
+        tokenizer_config.pop(key, None)
     metadata = {
         "config": config,
+        "tokenizer_config": tokenizer_config,
         "vocab": tok.get_vocab(),
         "backend": backend.to_str() if backend is not None else None,
         "special_tokens": tok.special_tokens_map,

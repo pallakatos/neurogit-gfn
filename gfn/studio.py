@@ -9,6 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from gfn.authoring import (
@@ -19,7 +20,13 @@ from gfn.authoring import (
     propose_pinch,
     save_policies_yaml,
 )
-from gfn.bundle import GFNBundle, export_merged_model_dir, sha256_file
+from gfn.bundle import (
+    GFNBundle,
+    StageRecord,
+    base_checkpoint_digest,
+    export_merged_model_dir,
+    sha256_file,
+)
 from gfn.compiler import CompilerConfig, PolicySpec, compile_policies
 from gfn.harness import (
     DirectChatHarness,
@@ -60,6 +67,19 @@ def _cmd_compile(args: argparse.Namespace) -> int:
     return 0
 
 
+def _refresh_lock(out_dir: Path, bundle: GFNBundle, lock: dict) -> None:
+    lock.update(
+        safetensors_sha256=sha256_file(out_dir / "adapter_model.safetensors"),
+        ledger_sha256=sha256_file(out_dir / "gfn_ledger.npz"),
+        active_rule_ids=bundle.active_rule_ids,
+        ci_verification_passed=False,
+    )
+    source = out_dir / "policies.yaml"
+    if source.exists():
+        lock["policies_yaml_sha256"] = sha256_file(source)
+    (out_dir / "bundle.lock.json").write_text(json.dumps(lock, indent=2), encoding="utf-8")
+
+
 def _cmd_revert(args: argparse.Namespace) -> int:
     bundle = GFNBundle.load(Path(args.bundle_dir))
     out_dir = Path(args.out_dir) if args.out_dir else Path(args.bundle_dir)
@@ -68,23 +88,16 @@ def _cmd_revert(args: argparse.Namespace) -> int:
     lock_path = Path(args.bundle_dir) / "bundle.lock.json"
     lock_bytes = lock_path.read_bytes() if lock_path.exists() else None
     remove_set = set(args.rules)
-    _, rep = bundle.revert_rules(remove_set, persist_dir=out_dir)
+    reverted, rep = bundle.revert_rules(remove_set, persist_dir=out_dir)
     if source_bytes is not None and out_dir != Path(args.bundle_dir):
         (out_dir / "policies.yaml").write_bytes(source_bytes)
-    if lock_bytes is not None:
-        lock = json.loads(lock_bytes)
-        lock.update(
-            safetensors_sha256=sha256_file(out_dir / "adapter_model.safetensors"),
-            ledger_sha256=sha256_file(out_dir / "gfn_ledger.npz"),
-            active_rule_ids=[rid for rid in bundle.active_rule_ids if rid not in remove_set],
-            ci_verification_passed=False,
-        )
-        (out_dir / "bundle.lock.json").write_text(json.dumps(lock, indent=2), encoding="utf-8")
     if args.policies:
         p_yaml = Path(args.policies)
         if p_yaml.exists():
             kept = [r for r in load_policies_yaml(p_yaml) if r.id not in remove_set]
             save_policies_yaml(p_yaml, kept)
+    if lock_bytes is not None:
+        _refresh_lock(out_dir, reverted, json.loads(lock_bytes))
     print(json.dumps({"status": "reverted", "out_dir": str(out_dir), "report": rep}, indent=2))
     return 0
 
@@ -130,6 +143,28 @@ def _cmd_rebase(args: argparse.Namespace) -> int:
         print(json.dumps(scorecard, indent=2))
         if not scorecard.get("passed", False):
             return 2
+        if scorecard.get("status") == "observed_no_op":
+            backbone = discover_backbone(model)
+            layers = backbone.get_layers(model)
+            weight = backbone.get_ffn_proj(layers[0]).weight
+            d_out, d_in = weight.shape
+            stage = StageRecord("no_op", 0, np.zeros((d_out, 1)), np.zeros((d_in, 1)), np.zeros(1),
+                                [receipts[0].id], {}, {}, None)
+            no_op_bundle = GFNBundle(
+                model_id=args.onto, num_layers=len(layers), vocab_size=len(tok),
+                rule_ids=[r.id for r in receipts], stages=[stage], module_prefix=backbone.layers_attr_path,
+                ffn_rel_path=backbone.ffn_rel_path, base_weights_digest=base_checkpoint_digest(model, tok),
+            )
+            no_op_bundle.save(staged)
+            lock = {
+                "schema": "neurogit_gfn_policy_lock", "version": 1, "model_id": args.onto,
+                "base_weights_digest": no_op_bundle.base_weights_digest, "num_layers": len(layers),
+                "vocab_size": len(tok), "policies_yaml_sha256": sha256_file(source_path),
+                "safetensors_sha256": sha256_file(staged / "adapter_model.safetensors"),
+                "ledger_sha256": sha256_file(staged / "gfn_ledger.npz"),
+                "active_rule_ids": no_op_bundle.active_rule_ids, "ci_verification_passed": True,
+            }
+            (staged / "bundle.lock.json").write_text(json.dumps(lock, indent=2), encoding="utf-8")
         out.mkdir(parents=True, exist_ok=True)
         for item in staged.iterdir():
             shutil.copyfile(item, out / item.name)
@@ -489,6 +524,10 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 continue
             rid = line.split(maxsplit=1)[1].strip()
             bundle, rep = bundle.revert_rules({rid}, persist_dir=bundle_dir_work)
+            if bundle_dir_work is not None:
+                lock_path = bundle_dir_work / "bundle.lock.json"
+                if lock_path.exists():
+                    _refresh_lock(bundle_dir_work, bundle, json.loads(lock_path.read_text(encoding="utf-8")))
             bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
             receipts = [r for r in receipts if r.id != rid]
             if policies_yaml_path is not None and policies_yaml_path.exists():
