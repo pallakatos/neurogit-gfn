@@ -21,7 +21,9 @@ Compile targeted updates into standard `.safetensors` weights without retraining
   <a href="docs/BENCHMARKS.md">Benchmarks</a> ·
   <a href="https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls">Substack Story</a> ·
   <a href="BLOG_STORY.md">Markdown Essay</a> ·
-  <a href="https://huggingface.co/p4lcsi/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo">HF Adapter</a> ·
+  <a href="https://huggingface.co/spaces/pallakatos/neurogit-gfn">HF Space</a> ·
+  <a href="https://huggingface.co/pallakatos/Qwen2.5-1.5B-Instruct-neurogit-gfn-demo">HF Adapter</a> ·
+  <a href="https://huggingface.co/pallakatos/Qwen2.5-Coder-7B-Instruct-neurogit-gfn-pqc">PQC HF Adapter</a> ·
   <a href="PAPER.pdf">Paper</a> ·
   <a href="https://doi.org/10.5281/zenodo.24727941">Preprint DOI</a>
 </p>
