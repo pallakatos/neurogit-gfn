@@ -715,7 +715,7 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
     <section class="hero" aria-labelledby="heroHeading">
       <div>
         <h1 id="heroHeading">Open-weight AI models still write quantum-breakable crypto by default.</h1>
-        <p class="lede">When asked for post-quantum cryptography, 11 of 12 popular models still fail. <code>NeuroGit-GFN</code> patches NIST-standard defaults directly into <code>.safetensors</code> weights: no retraining, <code>0</code> extra policy-prompt tokens, and millisecond CPU rule undo.</p>
+        <p class="lede">Even when asked for post-quantum cryptography, 11 of 12 popular models fail. <code>NeuroGit-GFN</code> patches NIST-standard defaults directly into <code>.safetensors</code> weights, with no retraining, no extra prompt tokens, and instant undo.</p>
 
         <div class="hero-actions">
           <a class="btn-primary" href="#try">Try in 3 commands &darr;</a>
@@ -725,15 +725,15 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
         <div class="outcome-strip" aria-label="Headline audit outcomes">
           <div>
             <div class="out-num" style="color:var(--bad)">0 of 12</div>
-            <div class="out-lbl">Chose PQC by default (<code>11/12</code> failed even when asked)</div>
+            <div class="out-lbl"><strong>Used PQC by default</strong> on normal developer prompts</div>
           </div>
           <div>
             <div class="out-num" style="color:var(--good)">0% &rarr; 83%</div>
-            <div class="out-lbl">Live PQC pass rate from 3 YAML rules (<code>10/12</code> Gemma-4; <code>64%</code> across 8 models)</div>
+            <div class="out-lbl"><strong>Passed live PQC checks</strong> after 3 YAML rules (<code>64%</code> avg across 8 models)</div>
           </div>
           <div>
             <div class="out-num" style="color:var(--rule-b)">9.5 ms</div>
-            <div class="out-lbl">CPU KKT solve to undo one rule (<code>0</code> coding regressions)</div>
+            <div class="out-lbl"><strong>Single-rule undo on CPU</strong> with <code>0</code> coding tests broken</div>
           </div>
         </div>
       </div>
@@ -847,7 +847,7 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
 
       <div class="funnel-list">
         <div class="funnel-row">
-          <div class="f-ask">Normal developer prompt<span>&ldquo;Generate a TLS server key&rdquo;</span></div>
+          <div class="f-ask">1. Normal prompt<span>&ldquo;Generate a TLS server key&rdquo;</span></div>
           <div class="f-meter-wrap">
             <span class="f-score" style="color:var(--bad)">0 of 12 chose PQC</span>
             <div class="f-bar"><div class="f-fill" style="width:2%;background:var(--bad)"></div></div>
@@ -856,7 +856,7 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
         </div>
 
         <div class="funnel-row">
-          <div class="f-ask">Ask for &ldquo;NIST post-quantum&rdquo;<span>No exact algorithm names given</span></div>
+          <div class="f-ask">2. Explicitly ask for PQC<span>&ldquo;Use NIST post-quantum crypto&rdquo;</span></div>
           <div class="f-meter-wrap">
             <span class="f-score" style="color:var(--rule-a)">1 of 12 valid keygen</span>
             <div class="f-bar"><div class="f-fill" style="width:8.3%;background:var(--rule-a)"></div></div>
@@ -865,12 +865,12 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
         </div>
 
         <div class="funnel-row">
-          <div class="f-ask">Patch 3 YAML rules with <code>gfn</code><span><code>0</code> extra policy-prompt tokens</span></div>
+          <div class="f-ask">3. After <code>gfn</code> weight patch<span>3 YAML rules · no prompt added</span></div>
           <div class="f-meter-wrap">
-            <span class="f-score" style="color:var(--good)">64% live PQC (83% top)</span>
+            <span class="f-score" style="color:var(--good)">64% avg · 83% top</span>
             <div class="f-bar"><div class="f-fill" style="width:63.5%;background:var(--good)"></div></div>
           </div>
-          <div class="f-why"><code>61 of 96</code> unseen checks pass live <code>OpenSSL</code> &amp; <code>OpenSSH</code> across 8 models, up from <code>0/96</code> (<code>10/12</code> on <code>Gemma-4-12B</code>, <code>9/12</code> on <code>Qwen2.5-Coder-7B</code>; 3 pass strict <code>--verify</code>, <code>0</code> coding regressions).</div>
+          <div class="f-why">Live OpenSSL &amp; OpenSSH pass rates jumped from <code>0%</code> to <code>64%</code> across 8 patched models (<code>83%</code> on <code>Gemma-4-12B</code>, <code>75%</code> on <code>Qwen2.5-Coder-7B</code>), with zero normal coding tests broken.</div>
         </div>
       </div>
 

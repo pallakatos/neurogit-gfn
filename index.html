@@ -693,8 +693,8 @@ lifecycle:       temporary</div>
 
       <div class="callout-card" style="margin-top:1.6rem" aria-label="NIST Post-Quantum Cryptography case study">
         <div>
-          <h3>0 of 12 open-weight models defaulted to PQC — 3 YAML rules lifted live pass rates to 64% (83% top)</h3>
-          <p>Following the Dec 2, 2026 CISA &amp; 9-lab PQC statements, we audited 12 checkpoints against <code>OpenSSL 3.6.2</code>, <code>OpenSSH 10.5p1</code>, and <code>Go 1.25</code>—lifting unseen PQC checks from <code>0/96</code> to <code>61/96</code> (<code>10/12</code> on <code>Gemma-4-12B</code>) with <code>0</code> coding regressions.</p>
+          <h3>0 of 12 open-weight models used PQC by default. Patching 3 YAML rules reached up to 83%.</h3>
+          <p>Following the Dec 2, 2026 CISA &amp; 9-lab PQC statements, we audited 12 models against real <code>OpenSSL 3.6.2</code>, <code>OpenSSH 10.5p1</code>, and <code>Go 1.25</code>. Weight patching lifted unseen PQC pass rates from <code>0%</code> to <code>64%</code> on average across 8 models (<code>83%</code> on <code>Gemma-4</code>) without breaking normal coding tests.</p>
         </div>
         <a class="callout-btn" href="demo/pqc.html"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Read PQC Case Study &rarr;</span></a>
       </div>
