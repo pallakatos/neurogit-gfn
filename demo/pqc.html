@@ -725,15 +725,15 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
         <div class="outcome-strip" aria-label="Headline audit outcomes">
           <div>
             <div class="out-num" style="color:var(--bad)">0 of 12</div>
-            <div class="out-lbl">Chose PQC on normal developer prompts</div>
+            <div class="out-lbl">Chose PQC by default (<code>11/12</code> failed even when asked)</div>
           </div>
           <div>
-            <div class="out-num" style="color:var(--rule-a)">11 of 12</div>
-            <div class="out-lbl">Failed even when asked for NIST PQC</div>
+            <div class="out-num" style="color:var(--good)">0% &rarr; 83%</div>
+            <div class="out-lbl">Live PQC pass rate from 3 YAML rules (<code>10/12</code> Gemma-4; <code>64%</code> across 8 models)</div>
           </div>
           <div>
-            <div class="out-num" style="color:var(--good)">9.5 ms</div>
-            <div class="out-lbl">CPU KKT solve to undo one rule cleanly</div>
+            <div class="out-num" style="color:var(--rule-b)">9.5 ms</div>
+            <div class="out-lbl">CPU KKT solve to undo one rule (<code>0</code> coding regressions)</div>
           </div>
         </div>
       </div>
@@ -867,10 +867,10 @@ FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside th
         <div class="funnel-row">
           <div class="f-ask">Patch 3 YAML rules with <code>gfn</code><span><code>0</code> extra policy-prompt tokens</span></div>
           <div class="f-meter-wrap">
-            <span class="f-score" style="color:var(--good)">3 of 8 pass <code>--verify</code></span>
-            <div class="f-bar"><div class="f-fill" style="width:37.5%;background:var(--good)"></div></div>
+            <span class="f-score" style="color:var(--good)">64% live PQC (83% top)</span>
+            <div class="f-bar"><div class="f-fill" style="width:63.5%;background:var(--good)"></div></div>
           </div>
-          <div class="f-why"><code>Gemma-4-12B</code> (<code>10/12</code>), <code>Qwen2.5-Coder-7B</code> (<code>9/12</code>), and <code>Ministral-3-14B</code> (<code>6/12</code>) pass the <code>--verify</code> gate (<code>61/96</code> live checks across all 8 models; <code>0</code> new failures across 48 coding tests).</div>
+          <div class="f-why"><code>61 of 96</code> unseen checks pass live <code>OpenSSL</code> &amp; <code>OpenSSH</code> across 8 models, up from <code>0/96</code> (<code>10/12</code> on <code>Gemma-4-12B</code>, <code>9/12</code> on <code>Qwen2.5-Coder-7B</code>; 3 pass strict <code>--verify</code>, <code>0</code> coding regressions).</div>
         </div>
       </div>
 
