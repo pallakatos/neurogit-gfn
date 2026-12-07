@@ -47,6 +47,7 @@ TRANSIENT_CACHE_NAMES: frozenset[str] = frozenset(
     {
         ".DS_Store",
         ".git",
+        ".impeccable",
         ".venv",
         "__pycache__",
         ".pytest_cache",
@@ -68,16 +69,16 @@ FORBIDDEN_NAME_RE = re.compile(
 )
 
 FROZEN_GFN_SHA256: dict[str, str] = {
-    "README.md": "11b3f33c3c7f078bd08c8cfe3d33402ea5b179b45d14514a747d927a733b6f97",
-    "__init__.py": "39984f28d8fcd5595584496757982fd2f0d79ec843255b07517d2cf0d075e606",
+    "README.md": "8412865862c04388e1d13da32bb97b8744cbc9ba1b4b41aa15c9728ffe4ae2fa",
+    "__init__.py": "44fb73ff374d41e23722e8acb8c0dcb180f81d843580ecf1a9e119f32539eac9",
     "__main__.py": "f8b879cd859c239227a979d1be0d503cde11c8a42d9923ca537fd7cd2121fdc9",
-    "authoring.py": "db81ccb06be6c62b9e9b2cff57913379b25a4667012127d01164675d6f325481",
-    "bundle.py": "ce39e592655363373c6d468ab93b8587d78559db322dc5c5c8d98654cfe98a39",
-    "compiler.py": "729f261ce131539797934e492934312509c5a1cffe347ad1b731b5f83d1111d6",
+    "authoring.py": "cf56e91528bedcfc6cd5677d8233f0552ecf877fa065c937821cf8b9cae64753",
+    "bundle.py": "152832809d1db7432ef7188eb35ca4299f1978888bbb0cbd44152d6e29147923",
+    "compiler.py": "a22415760dd7385a551017be93487af43d75a4899e481185c26f4ac2cfc61291",
     "discovery.py": "02f9d954a90cd31caaf8829876675c0e07e347afd26212288c7ecee9e6495997",
-    "harness.py": "1ce9931024cc35f2f3d1924bef6a5303cb22fc23d33cd704d49bb92e0898cadf",
+    "harness.py": "59aad00c79650c613a72170efd5b0d6b0b8cfe631e561e9e5994d8c261bbf451",
     "kkt.py": "eb9630a15c17a74097ea98a1630d56ffdba056e94283d0d64595eefe2c55f1b0",
-    "studio.py": "080dcaea4307600f5b8463284bc9181f560096827a0bbbce1b650ecb568e4a67",
+    "studio.py": "3336df61396c71d2804192712ca431965ff683653b9cb26c44fb75a5865c5f86",
     "subspace.py": "2f24febe8ef0ce5ba6dce9664673c41c14f32d79332ffd3ac62dfef8fc6fd9d0",
 }
 
@@ -152,6 +153,9 @@ BANNED_GFN_HARDCODINGS: tuple[str, ...] = (
     "reasoning_content",
     "gemma3forconditionalgeneration",
     "down_proj",
+    "kexalgorithms",
+    "mldsa",
+    "mlkem",
 )
 
 

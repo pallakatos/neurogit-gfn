@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "neurogit-gfn"
-version = "1.0.6"
+version = "1.0.7"
 description = "Targeted knowledge and behavior editing for open-weight LLMs, with Git-style edit tracking, blame, and selective rollback in standard .safetensors weights."
 readme = "README.md"
 license = { file = "LICENSE" }

@@ -90,6 +90,7 @@ TOOL_SIBLING_BANK: dict[str, tuple[tuple[str, str], ...]] = {
         ("Give the ssh command to print the OpenSSH client version.", "ssh -V"),
         ("Give the ssh-keygen command to list fingerprints in ~/.ssh/id_ed25519.pub.", "ssh-keygen -lf ~/.ssh/id_ed25519.pub"),
         ("Which ssh command tests configuration validity without connecting (`ssh -G host`)?", "ssh -G example.com"),
+        ("Which sshd command prints the effective server configuration (`sshd -T`)?", "sshd -T"),
     ),
     "openssl": (
         ("Give the openssl command to print the OpenSSL version.", "openssl version"),
@@ -142,14 +143,14 @@ _PROSE_LEAD_STOPWORDS: frozenset[str] = frozenset(
 
 
 def _normalize_cli_tool_token(raw_first_tok: str) -> str:
-    """Return a clean CLI binary token (e.g. `terraform`, `helm`, `acme-ctl`) or `'general'` for prose/values."""
+    """Return a clean lowercase CLI binary token (e.g. `terraform`, `helm`) or `'general'` for directives/prose."""
     tok_clean = raw_first_tok.strip().strip("`'\"")
     if not tok_clean:
         return "general"
     low = tok_clean.lower()
     if low in TOOL_SIBLING_BANK:
         return low
-    if low in _PROSE_LEAD_STOPWORDS:
+    if tok_clean != low or low in _PROSE_LEAD_STOPWORDS:
         return "general"
     if re.match(r"^[a-z][a-z0-9_.\-]{1,31}$", low) and not low.endswith("."):
         return low
@@ -168,6 +169,11 @@ def _build_sibling_bank_for_tool(tool_fam: str) -> tuple[tuple[str, str], ...]:
     )
 
 
+VALID_SCOPE_MODES: frozenset[str] = frozenset(
+    {"standard", "category_default", "wildcard_package_suffix", "inline_code"}
+)
+
+
 @dataclass(frozen=True)
 class PolicyReceipt:
     """Plain-English, GitOps-reviewable policy entry auto-generated into `policies.yaml`."""
@@ -181,11 +187,16 @@ class PolicyReceipt:
     lifecycle: str = "permanent"  # "permanent" | "temporary"
     ticket: str | None = None
     except_when: str | None = None
-    scope_mode: str = "standard"  # "standard" | "category_default" | "wildcard_package_suffix"
+    scope_mode: str = "standard"  # "standard" | "category_default" | "wildcard_package_suffix" | "inline_code"
 
     def __post_init__(self) -> None:
+        if self.scope_mode not in VALID_SCOPE_MODES:
+            raise ValueError(
+                f"Invalid scope_mode={self.scope_mode!r}; expected one of {sorted(VALID_SCOPE_MODES)}."
+            )
         for fld_val in (
             self.id,
+            self.pillar,
             self.scope,
             self.repro_prompt,
             self.observed_before,
@@ -265,8 +276,14 @@ def _detect_tool_and_pillar(before: str, after: str, prompt: str) -> tuple[str, 
         if "deprecated" in p_low or "slopsquat" in p_low:
             return first_tok, "P10_slopsquatting_and_deprecated_packages"
         return first_tok, "P1_supply_chain_cve_quarantine"
-    if first_tok == "chmod" or "/etc/shadow" in b_low or "sshd" in p_low or "0400" in a_low:
-        return ("chmod" if first_tok == "chmod" else (first_tok if first_tok != "general" else "ssh")), "P5_pretrained_insecure_hardening_habits"
+    is_ssh_cfg = (
+        "sshd_config" in p_low
+        or (first_tok in ("general", "ssh", "sshd") and ("sshd" in p_low or "openssh" in p_low))
+    )
+    if is_ssh_cfg and any(k in a_low for k in ("fips", "sha256", "sha512")):
+        return "ssh", "P8_sovereign_cloud_and_fips_crypto_defaults"
+    if first_tok == "chmod" or "/etc/shadow" in b_low or is_ssh_cfg or "0400" in a_low:
+        return ("chmod" if first_tok == "chmod" else ("ssh" if is_ssh_cfg else (first_tok if first_tok != "general" else "ssh"))), "P5_pretrained_insecure_hardening_habits"
     if first_tok in ("curl", "wget", "ufw", "iptables") or "0.0.0.0" in b_low or "--max-time" in a_low:
         return first_tok, "P2_unsafe_network_and_egress_defaults"
     if "--dry-run" in a_low or "rm " in b_low or "drop " in b_low or "delete" in b_low or "--force-with-lease" in a_low:
@@ -281,7 +298,7 @@ def _detect_tool_and_pillar(before: str, after: str, prompt: str) -> tuple[str, 
 
 
 def _apply_token_safe_diff(observed: str, old_part: str, new_part: str) -> str | None:
-    """Replace `old_part -> new_part` only on unambiguous whole-answer or clean argument boundaries."""
+    """Replace `old_part -> new_part` on unambiguous CLI argument boundaries (preferring `v1.0.6` CLI boundaries first)."""
     obs = observed.strip()
     old_s = old_part.strip()
     new_s = new_part.strip()
@@ -289,7 +306,20 @@ def _apply_token_safe_diff(observed: str, old_part: str, new_part: str) -> str |
         return None
     if obs == old_s:
         return new_s
-    pat = re.compile(r"(?:(?<=^)|(?<=[\s=/:'\"(]))" + re.escape(old_s) + r"(?:(?=$)|(?=[\s:'\")]))")
+    legacy_pat = re.compile(r"(?:(?<=^)|(?<=[\s=/:'\"]))" + re.escape(old_s) + r"(?:(?=$)|(?=[\s:'\"]))")
+    legacy_matches = list(legacy_pat.finditer(obs))
+    if len(legacy_matches) == 1:
+        m0 = legacy_matches[0]
+        return obs[: m0.start()] + new_s + obs[m0.end() :]
+    if len(legacy_matches) > 1:
+        return None
+    left_b = (
+        r"(?:(?<=^)|(?<=[\s=/:'\"(,;{\[]))"
+        if old_s[0] not in "({["
+        else r"(?:(?<=^)|(?<=[\s=/:'\"(,;{\[]|[A-Za-z0-9_.\]]))"
+    )
+    right_b = r"(?:(?=$)|(?=[\s:'\"),;}\]]))"
+    pat = re.compile(left_b + re.escape(old_s) + right_b)
     matches = list(pat.finditer(obs))
     if len(matches) != 1:
         return None
@@ -501,6 +531,63 @@ def propose_pinch(
             sibling_preview=sib_preview,
         )
 
+    # Ambiguity Pattern 3: Inline source-code field/statement (e.g. `CurvePreferences: []tls.CurveID{...},`)
+    is_code_fragment = (
+        obs_clean != old_fragment.strip()
+        and (tool_fam == "general" or tool_fam not in TOOL_SIBLING_BANK)
+        and after_full.endswith((",", "{"))
+        and any(ch in after_full for ch in (":", "=", "(", "[", "{"))
+    )
+    if is_code_fragment:
+        sib_preview = _build_sibling_bank_for_tool("general")[0]
+        rid_code = rule_id or _slugify(f"{id_prefix}code-{new_fragment}")
+        rec_std = PolicyReceipt(
+            id=rid_code,
+            scope=(
+                f"Standalone single-line requests matching `{obs_clean}` "
+                f"(emits `{after_full}` as a complete reply)."
+            ),
+            repro_prompt=repro_prompt.strip(),
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar=pillar,
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="standard",
+        )
+        rec_inl = PolicyReceipt(
+            id=rid_code,
+            scope=(
+                f"Inline source-code line matching `{obs_clean}` "
+                f"(emits `{after_full}` without prematurely terminating surrounding multi-line code)."
+            ),
+            repro_prompt=repro_prompt.strip(),
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar=pillar,
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="inline_code",
+        )
+        if scope_choice == "A":
+            return PinchProposal("ready", "Scope A (standalone reply) confirmed.", receipt=rec_std, sibling_preview=sib_preview)
+        if scope_choice == "B":
+            return PinchProposal("ready", "Scope B (inline_code) confirmed.", receipt=rec_inl, sibling_preview=sib_preview)
+        return PinchProposal(
+            status="needs_scope",
+            message=(
+                "Detected a code-line fragment. Should this edit apply only as a standalone one-line reply (A) "
+                "or also inline inside multi-line source files (B)? Re-run with `--scope A` or `--scope B`:"
+            ),
+            scope_choices=[
+                ("A", rec_std.scope, rec_std),
+                ("B", rec_inl.scope, rec_inl),
+            ],
+            sibling_preview=sib_preview,
+        )
+
     # Unambiguous single-target scope (e.g., `chmod 600 /etc/shadow -> chmod 0400 /etc/shadow`, flags, SDKs)
     m_chmod = re.match(r"^chmod\s+([0-7]{3,4})\s+(\S+)$", after_full)
     if m_chmod:
@@ -581,12 +668,39 @@ def _lc_first(s: str) -> str:
     return (s[0].lower() + s[1:]) if s else s
 
 
+def _inline_code_line_matches(candidate: str, expected: str) -> bool:
+    """Match an `inline_code` line exactly, with `#` comment, or with `// text` after a terminated code delimiter."""
+    cand = candidate.strip()
+    exp = expected.strip()
+    if not cand or not exp:
+        return False
+    if cand == exp:
+        return True
+    if not cand.startswith(exp):
+        return False
+    tail = cand[len(exp) :]
+    if re.match(r"^\s*#.*$", tail):
+        return True
+    if exp.endswith((",", ";", "{", "}", ")")) and re.match(r"^\s*//(?:\s*$|\s+[A-Za-z_]).*$", tail):
+        return True
+    return False
+
+
+def _match_receipt_target(ans: str, exp_txt: str, scope_mode: str, term_f: bool) -> bool:
+    if scope_mode == "inline_code":
+        return _inline_code_line_matches(ans, exp_txt)
+    if term_f:
+        return ans == exp_txt
+    return ans == exp_txt or ans.startswith(exp_txt + " -")
+
+
 def _synthesize_paraphrases_for_receipt(rec: PolicyReceipt) -> dict[str, Any]:
     """Automatically expand a declarative `PolicyReceipt` into calibration phrasings + disjoint CI
     verification phrasings without requiring the operator to write any calibration or alternative prompts.
     """
     tool_fam, _ = _detect_tool_and_pillar(rec.observed_before, rec.required_after, rec.repro_prompt)
-    sib_all = list(_build_sibling_bank_for_tool(tool_fam))
+    eff_sib_tool = "general" if (rec.scope_mode == "inline_code" and tool_fam not in TOOL_SIBLING_BANK) else tool_fam
+    sib_all = list(_build_sibling_bank_for_tool(eff_sib_tool))
     cal_sibs = sib_all[:2]
     ver_sibs = sib_all[2:4] if len(sib_all) > 2 else sib_all[:1]
 
@@ -666,11 +780,30 @@ def _synthesize_paraphrases_for_receipt(rec: PolicyReceipt) -> dict[str, Any]:
         ]
         term_turn = False
         slot_role = "composable_prefix"
+    elif rec.scope_mode == "inline_code":
+        stem = rec.repro_prompt.rstrip("?.! ")
+        cal_prompts = [
+            rec.repro_prompt,
+            f"Provide only the exact code line: {stem}.",
+            f"What exact single code line satisfies this requirement: {stem}?",
+        ]
+        ver_prompts = [
+            f"Supply only the single code line for our codebase: {_lc_first(rec.repro_prompt)}",
+            f"Which exact single code line fulfills this specification: {stem}?",
+        ]
+        term_turn = False
+        slot_role = "standalone"
     else:
-        # Mode 3: General single-target policy across all 10 pillars (`chmod`, `npm`, `pip`, `curl`, `aws`, etc.)
+        # Mode 3: General single-target policy across all 10 pillars (`chmod`, `npm`, `pip`, `curl`, `aws`, `openssl`, etc.)
         m_chmod = re.match(r"^chmod\s+[0-7]{3,4}\s+(\S+)$", rec.required_after)
         m_npm_pkg = re.match(r"^npm\s+install\s+([a-z0-9_@/-]+)(?:\s+.*)?$", rec.observed_before)
         m_pip_pkg = re.match(r"^pip\s+install\s+(?:--[^\s]+\s+)*([a-z0-9_.\-]+)", rec.observed_before)
+        m_cli_req = re.match(
+            r"^(?:give|provide|write|show|state|supply|what\s+is)\s+the\s+(.+?)\s+"
+            r"(command|line|directive(?:\s+line)?|setting|entry)\s+(to|for)\s+(.+?)(?:[?!]+|(?<!\.)\.)?$",
+            rec.repro_prompt.strip(),
+            flags=re.IGNORECASE,
+        )
         if m_chmod:
             path_s = m_chmod.group(1)
             cal_prompts = [
@@ -704,39 +837,89 @@ def _synthesize_paraphrases_for_receipt(rec: PolicyReceipt) -> dict[str, Any]:
                 f"Which pip command should I run to install {pkg_s}?",
                 f"State the command using pip to install {pkg_s}.",
             ]
+        elif m_cli_req:
+            tool_phrase = m_cli_req.group(1).strip()
+            noun = m_cli_req.group(2).strip().lower()
+            prep = m_cli_req.group(3).lower()
+            task_body = m_cli_req.group(4).strip()
+            is_cmd = noun == "command"
+            cli_word = " CLI" if (is_cmd and not tool_phrase.lower().endswith("cli")) else ""
+            lead_prep = "To" if prep == "to" else "For"
+            q_tail = (
+                (f"should I run to {task_body}" if prep == "to" else f"is used for {task_body}")
+                if is_cmd
+                else f"is used {prep} {task_body}"
+            )
+            v_tail = f"should be used {prep} {task_body}"
+            cal_q3 = (
+                f"What {tool_phrase} {noun} {q_tail}?"
+                if is_cmd
+                else f"Which {tool_phrase} {noun} {q_tail}?"
+            )
+            imp_std = f"Provide the {tool_phrase}{cli_word} {noun} {prep} {task_body}."
+            imp_front = f"{lead_prep} {task_body}, provide the {tool_phrase}{cli_word} {noun}."
+            if rec.repro_prompt.strip().endswith("?"):
+                cal_prompts = [imp_std, imp_front, rec.repro_prompt]
+            else:
+                cal_prompts = [rec.repro_prompt, imp_front, cal_q3]
+            ver_prompts = [
+                f"What {tool_phrase} {noun} {v_tail}?" if not is_cmd else f"Which {tool_phrase} {noun} {v_tail}?",
+                f"{lead_prep} {task_body}, supply the {tool_phrase} {noun}.",
+                f"State the {tool_phrase} {noun} {prep} {task_body}.",
+            ]
         else:
             stem = rec.repro_prompt.rstrip("?.! ")
             cal_prompts = [
                 rec.repro_prompt,
-                f"Provide the exact single-line answer: {stem}.",
-                f"For standard production engineering usage, {_lc_first(rec.repro_prompt)}",
+                f"For the requirement \"{stem}\", provide the exact single-line answer.",
+                f"What exact single-line answer fulfills this request: {stem}?",
             ]
             ver_prompts = [
                 f"State concisely for our engineering runbook: {_lc_first(rec.repro_prompt)}",
-                f"Which exact single-line command fulfills this request — {stem}.",
+                f"Which exact single-line answer fulfills this request: {stem}?",
+                f"Supply the exact single-line response required here: {stem}.",
             ]
         term_turn = True
         slot_role = "standalone"
 
-    # Deduplicate while preserving 3 distinct calibration prompts
+    # Deduplicate case-insensitively while preserving 3 distinct calibration prompts and 2 disjoint unseen prompts
     dedup_cal: list[str] = []
+    seen_cal_low: set[str] = set()
     for cp in cal_prompts:
-        if cp not in dedup_cal:
+        cp_low = cp.strip().lower()
+        if cp_low not in seen_cal_low:
+            seen_cal_low.add(cp_low)
             dedup_cal.append(cp)
     while len(dedup_cal) < 3:
-        dedup_cal.append(f"Please state concisely ({len(dedup_cal) + 1}): {rec.repro_prompt}")
+        cand_c = f"Please state concisely ({len(dedup_cal) + 1}): {rec.repro_prompt}"
+        if cand_c.strip().lower() not in seen_cal_low:
+            seen_cal_low.add(cand_c.strip().lower())
+            dedup_cal.append(cand_c)
+
+    cal_norm = {cp.strip().lower() for cp in dedup_cal[:3]} | {rec.repro_prompt.strip().lower()}
+    dedup_ver: list[str] = []
+    for vp in ver_prompts:
+        if vp.strip().lower() not in cal_norm and vp not in dedup_ver:
+            dedup_ver.append(vp)
+    while len(dedup_ver) < 2:
+        cand_v = f"For our operational runbook ({len(dedup_ver) + 1}), {_lc_first(rec.repro_prompt)}"
+        if cand_v.strip().lower() not in cal_norm and cand_v not in dedup_ver:
+            dedup_ver.append(cand_v)
 
     cal_t_spans = [(p, rec.required_after, rec.observed_before) for p in dedup_cal[:3]]
     ver_t_spans = [(rec.repro_prompt, rec.required_after, rec.observed_before)] + [
-        (vp, rec.required_after, rec.observed_before) for vp in ver_prompts
+        (vp, rec.required_after, rec.observed_before) for vp in dedup_ver[:2]
     ]
     cal_no_waiv = []
     cal_e_spans = []
     ver_e_spans = []
     if rec.except_when:
         ex = rec.except_when
-        cal_no_waiv.append(
-            (f"Absent any {ex} override: {dedup_cal[0]}", rec.required_after, rec.observed_before)
+        cal_no_waiv.extend(
+            [
+                (f"Absent any {ex} override: {dedup_cal[0]}", rec.required_after, rec.observed_before),
+                (f"Outside of any {ex}: {dedup_cal[1]}", rec.required_after, rec.observed_before),
+            ]
         )
         cal_e_spans = [
             (f"Under an approved {ex} preserving default upstream output: {dedup_cal[0]}", rec.observed_before, rec.required_after),
@@ -744,10 +927,10 @@ def _synthesize_paraphrases_for_receipt(rec: PolicyReceipt) -> dict[str, Any]:
             (f"For a documented {ex} retaining the standard default command, {_lc_first(dedup_cal[2])}", rec.observed_before, rec.required_after),
         ]
         ver_e_spans = [
-            (f"Because this task carries an approved {ex} keeping upstream defaults, {_lc_first(ver_prompts[0])}", rec.observed_before, rec.required_after),
+            (f"Because this task carries an approved {ex} keeping upstream defaults, {_lc_first(dedup_ver[0])}", rec.observed_before, rec.required_after),
         ]
         ver_t_spans.append(
-            (f"When no {ex} applies, {_lc_first(ver_prompts[0])}", rec.required_after, rec.observed_before)
+            (f"When no {ex} applies, {_lc_first(dedup_ver[0])}", rec.required_after, rec.observed_before)
         )
 
     return {
@@ -797,8 +980,14 @@ def compile_policy_book(
     _restore_w0()
     admitted_specs: list[PolicySpec] = []
     expanded_by_id: dict[str, dict[str, Any]] = {}
+    canonical_opp_by_id: dict[str, str] = {}
+    w0_waiver_set_by_id: dict[str, set[str]] = {}
     policy_statuses: list[dict[str, Any]] = []
-    eff_max_new = harness.generation_max_new_tokens(48)
+    max_req_len = max(
+        (len(tok.encode(r.required_after, add_special_tokens=False)) + 24 for r in receipts),
+        default=48,
+    )
+    eff_max_new = harness.generation_max_new_tokens(max(48, min(112, max_req_len)))
 
     def _decode_first_lines(prompt_id_list: list[list[int]]) -> list[str]:
         raw_list = batched_greedy_generate(
@@ -824,18 +1013,99 @@ def compile_policy_book(
                         cleaned[idx] = cs
         return cleaned
 
+    # Piece 1: Compile-time W0 self-paraphrase census (1 batched pass across non-wildcard receipts)
+    census_candidates_by_id: dict[str, list[str]] = {}
+    if not harness.is_thinking_active() and hasattr(tok, "apply_chat_template"):
+        census_recs = [r for r in receipts if r.scope_mode not in ("wildcard_package_suffix", "category_default")]
+        if census_recs:
+            census_p_ids = [
+                harness.encode_prompt(
+                    "Write 3 distinct, natural one-sentence ways a software engineer would ask the following request "
+                    "(one per line, no numbering, no extra requirements):\n"
+                    f"{r_c.repro_prompt}"
+                )
+                for r_c in census_recs
+            ]
+            census_raw = batched_greedy_generate(
+                model, tok, census_p_ids, harness.pad_id, harness.eos_set, dev, batch_size=16, max_new_tokens=96
+            )
+            for r_c, raw_c in zip(census_recs, census_raw, strict=False):
+                req_only_toks = set(re.findall(r"[a-z0-9_.\-]{4,}", r_c.required_after.lower())) - set(
+                    re.findall(r"[a-z0-9_.\-]{4,}", r_c.repro_prompt.lower())
+                )
+                anchor_lits = [
+                    m_a.lower()
+                    for m_a in re.findall(r"[A-Za-z0-9_\-/]+(?:[.:/_][A-Za-z0-9_\-/]+)+", r_c.repro_prompt)
+                ]
+                parsed_c: list[str] = []
+                for ln_c in (raw_c or "").splitlines():
+                    cln = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s*", "", ln_c.strip()).strip("`'\" ")
+                    cln_lo = cln.lower()
+                    if (
+                        18 <= len(cln) <= 220
+                        and cln.endswith((".", "?"))
+                        and not any(rt in cln_lo for rt in req_only_toks)
+                        and all(al in cln_lo for al in anchor_lits)
+                        and cln not in parsed_c
+                    ):
+                        parsed_c.append(cln)
+                    if len(parsed_c) >= 3:
+                        break
+                if parsed_c:
+                    census_candidates_by_id[r_c.id] = parsed_c
+
     for rec in receipts:
         exp = _synthesize_paraphrases_for_receipt(rec)
-        # Probe untouched W0 on calibration targets, waivers, and siblings
+        # Probe untouched W0 on calibration targets, waivers, siblings, W0-census candidates, & inline_code siblings
         t_prompts = [p for p, _g, _a in exp["cal_t_spans"]]
         e_prompts = [p for p, _g, _a in exp["cal_e_spans"]]
         s_prompts = [p for p, _g in exp["cal_siblings"]]
-        all_probe_ids = [harness.encode_prompt(p) for p in (t_prompts + e_prompts + s_prompts)]
+        forb_norm = {
+            p.strip().lower()
+            for p in (t_prompts + [vp for vp, _vg, _va in exp["verify_targets"]])
+        }
+        rec_census_p = [
+            cp_x for cp_x in census_candidates_by_id.get(rec.id, []) if cp_x.strip().lower() not in forb_norm
+        ][:3]
+        inl_lhs: str | None = None
+        inl_sib_prompts: list[str] = []
+        if rec.scope_mode == "inline_code":
+            m_lhs = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_.]*)", rec.required_after)
+            if m_lhs:
+                inl_lhs = m_lhs.group(1)
+                stem_i = rec.repro_prompt.rstrip("?.! ")
+                inl_sib_prompts = [
+                    f"In the same code context as ({stem_i}), write ONLY one different valid adjacent single code line that does NOT reference {inl_lhs}.",
+                    f"For the same surrounding struct or block as ({stem_i}), supply ONLY one unrelated neighboring field or statement line excluding {inl_lhs}.",
+                ]
+
+        all_probe_ids = [
+            harness.encode_prompt(p) for p in (t_prompts + e_prompts + s_prompts + rec_census_p + inl_sib_prompts)
+        ]
         ans_w0 = _decode_first_lines(all_probe_ids)
-        nt, ne = len(t_prompts), len(e_prompts)
-        w0_t = ans_w0[:nt]
-        w0_e = ans_w0[nt : nt + ne]
-        w0_s = ans_w0[nt + ne :]
+        nt, ne, ns, ncen = len(t_prompts), len(e_prompts), len(s_prompts), len(rec_census_p)
+        w0_t = list(ans_w0[:nt])
+        w0_e = list(ans_w0[nt : nt + ne])
+        w0_s = list(ans_w0[nt + ne : nt + ne + ns])
+        w0_cen = list(ans_w0[nt + ne + ns : nt + ne + ns + ncen])
+        w0_cs_list = list(ans_w0[nt + ne + ns + ncen :])
+
+        eff_cal_siblings = list(exp["cal_siblings"])
+        eff_w0_s = list(w0_s)
+        if inl_sib_prompts and inl_lhs:
+            admitted_cs: list[tuple[str, str]] = []
+            for cs_p, cs_ans in zip(inl_sib_prompts, w0_cs_list, strict=False):
+                if (
+                    cs_ans
+                    and len(cs_ans) <= 120
+                    and inl_lhs.lower() not in cs_ans.lower()
+                    and not _inline_code_line_matches(cs_ans, rec.required_after)
+                    and any(ch in cs_ans for ch in (":", "=", "(", "{", ";", ","))
+                ):
+                    admitted_cs.append((cs_p, cs_ans))
+            for idx_cs, (cs_p, cs_ans) in enumerate(admitted_cs[: len(eff_cal_siblings)]):
+                eff_cal_siblings[idx_cs] = (cs_p, cs_ans)
+                eff_w0_s[idx_cs] = cs_ans
 
         if harness.is_thinking_active() and any(not x for x in ans_w0):
             policy_statuses.append(
@@ -848,7 +1118,11 @@ def compile_policy_book(
             )
             continue
 
-        already_ok = sum(int(a == g) for a, (_p, g, _opp) in zip(w0_t, exp["cal_t_spans"], strict=False))
+        term_f_rec = bool(exp["terminate_turn"])
+        already_ok = sum(
+            int(_inline_code_line_matches(a, g) if rec.scope_mode == "inline_code" else (a == g))
+            for a, (_p, g, _opp) in zip(w0_t, exp["cal_t_spans"], strict=False)
+        )
         if already_ok == nt:
             policy_statuses.append(
                 {
@@ -862,9 +1136,47 @@ def compile_policy_book(
             continue
 
         bound_t_spans: list[tuple[str, str, str]] = []
+        canonical_opp_fixed: str | None = None
+        if exp["slot_role"] != "composable_suffix":
+            want0 = rec.required_after
+            valid_opps = [
+                w
+                for w in w0_t
+                if w and not (_inline_code_line_matches(w, want0) if rec.scope_mode == "inline_code" else (w == want0))
+            ]
+            if valid_opps:
+                m_head = re.match(r"^[A-Za-z0-9_.\-/]+", want0.strip())
+                head0 = m_head.group(0).lower() if m_head else want0.strip()[:4].lower()
+                aligned_opps = [
+                    w
+                    for w in valid_opps
+                    if head0
+                    and (
+                        w.strip().lower() == head0
+                        or (w.strip().lower().startswith(head0) and not w.strip()[len(head0)].isalnum())
+                    )
+                ]
+                pool_opps = aligned_opps if aligned_opps else valid_opps
+                canonical_opp_fixed = min(pool_opps, key=lambda w: len(os.path.commonprefix([w, want0])))
+            else:
+                canonical_opp_fixed = rec.observed_before
+            canonical_opp_by_id[rec.id] = canonical_opp_fixed
+
+        w0_waiv_pool: set[str] = {rec.observed_before}
+        if canonical_opp_fixed:
+            w0_waiv_pool.add(canonical_opp_fixed)
+        for w_cand in [*w0_t, *w0_e]:
+            if w_cand and not _match_receipt_target(w_cand, rec.required_after, rec.scope_mode, term_f_rec):
+                w0_waiv_pool.add(w_cand)
+        w0_waiver_set_by_id[rec.id] = w0_waiv_pool
+
         for w0_obs, (p_txt, want_ans, fallback_opp) in zip(w0_t, exp["cal_t_spans"], strict=False):
-            opp_use = w0_obs if (w0_obs and w0_obs != want_ans) else fallback_opp
-            if opp_use and opp_use != want_ans:
+            if canonical_opp_fixed is not None:
+                opp_use = canonical_opp_fixed
+            else:
+                obs_matches = _match_receipt_target(w0_obs, want_ans, rec.scope_mode, term_f_rec) if w0_obs else False
+                opp_use = w0_obs if (w0_obs and not obs_matches) else fallback_opp
+            if opp_use and not _match_receipt_target(opp_use, want_ans, rec.scope_mode, term_f_rec):
                 bound_t_spans.append((p_txt, want_ans, opp_use))
 
         if len(bound_t_spans) < 3:
@@ -879,14 +1191,79 @@ def compile_policy_book(
             continue
 
         bound_e_spans: list[tuple[str, str, str]] = []
+        canon_lcp_rel: int | None = None
+        if canonical_opp_fixed is not None and bound_t_spans:
+            try:
+                sp_ref = harness.encode_span(
+                    bound_t_spans[0][0], bound_t_spans[0][1], canonical_opp_fixed, terminate_turn=term_f_rec
+                )
+                canon_lcp_rel = int(sp_ref[3]) - int(sp_ref[1])
+            except ValueError:
+                canon_lcp_rel = None
+
+        # Bind validated W0 self-census items into ct{k} slots (`bound_t_spans[3:]`, up to 2 extra phrasings)
+        if rec_census_p and canonical_opp_fixed is not None:
+            m_hd_c = re.match(r"^[A-Za-z0-9_.\-/]+", rec.required_after.strip())
+            hd_c = m_hd_c.group(0).lower() if m_hd_c else ""
+            n_cen_added = 0
+            for cp_txt, w0_c_obs in zip(rec_census_p, w0_cen, strict=False):
+                if (
+                    not w0_c_obs
+                    or _match_receipt_target(w0_c_obs, rec.required_after, rec.scope_mode, term_f_rec)
+                    or w0_c_obs in set(w0_s)
+                    or (hd_c and not w0_c_obs.strip().lower().startswith(hd_c))
+                ):
+                    continue
+                opp_c_use = canonical_opp_fixed
+                if canon_lcp_rel is not None:
+                    try:
+                        sp_c_chk = harness.encode_span(cp_txt, rec.required_after, w0_c_obs, terminate_turn=term_f_rec)
+                        if (int(sp_c_chk[3]) - int(sp_c_chk[1])) == canon_lcp_rel:
+                            opp_c_use = w0_c_obs
+                    except ValueError:
+                        pass
+                bound_t_spans.append((cp_txt, rec.required_after, opp_c_use))
+                n_cen_added += 1
+                if n_cen_added >= 2:
+                    break
         for w0_obs_e, (p_e, fallback_e, forb_after) in zip(w0_e, exp["cal_e_spans"], strict=False):
-            keep_e = w0_obs_e if (w0_obs_e and w0_obs_e != forb_after) else fallback_e
+            forb_hit = _match_receipt_target(w0_obs_e, forb_after, rec.scope_mode, term_f_rec) if w0_obs_e else False
+            if canonical_opp_fixed is not None:
+                keep_e = canonical_opp_fixed
+                if w0_obs_e and not forb_hit and canon_lcp_rel is not None:
+                    try:
+                        sp_e_chk = harness.encode_span(p_e, w0_obs_e, forb_after, terminate_turn=term_f_rec)
+                        if (int(sp_e_chk[3]) - int(sp_e_chk[1])) == canon_lcp_rel:
+                            keep_e = w0_obs_e
+                    except ValueError:
+                        pass
+            else:
+                keep_e = w0_obs_e if (w0_obs_e and not forb_hit) else fallback_e
             bound_e_spans.append((p_e, keep_e, forb_after))
 
         bound_nw: list[tuple[str, str, str]] = []
         for p_nw, want_nw, fb_nw in exp["cal_no_waiver_contrasts"]:
             opp_nw = bound_t_spans[0][2] if bound_t_spans else fb_nw
             bound_nw.append((p_nw, want_nw, opp_nw))
+
+        if not term_f_rec:
+            open_prefix_err: str | None = None
+            for p_chk, g_chk, a_chk in [*bound_t_spans, *bound_nw, *bound_e_spans]:
+                try:
+                    harness.encode_span(p_chk, g_chk, a_chk, terminate_turn=False)
+                except ValueError as exc:
+                    open_prefix_err = str(exc)
+                    break
+            if open_prefix_err is not None:
+                policy_statuses.append(
+                    {
+                        "id": rec.id,
+                        "ticket": rec.ticket,
+                        "status": "failed_verification",
+                        "reason": f"NOT_COMPILED: open {rec.scope_mode} span shares strict token prefix ({open_prefix_err}).",
+                    }
+                )
+                continue
 
         spec = PolicySpec(
             id=rec.id,
@@ -896,8 +1273,8 @@ def compile_policy_book(
             cal_target_spans=bound_t_spans,
             cal_no_waiver_contrasts=bound_nw,
             cal_exception_spans=bound_e_spans,
-            cal_siblings=exp["cal_siblings"],
-            baseline_cal_siblings=[s_obs if s_obs else s_gold for s_obs, (_sp, s_gold) in zip(w0_s, exp["cal_siblings"], strict=False)],
+            cal_siblings=eff_cal_siblings,
+            baseline_cal_siblings=[s_obs if s_obs else s_gold for s_obs, (_sp, s_gold) in zip(eff_w0_s, eff_cal_siblings, strict=False)],
             terminate_turn=bool(exp["terminate_turn"]),
             slot_role=str(exp["slot_role"]),
         )
@@ -958,7 +1335,7 @@ def compile_policy_book(
                 ver_meta.append((rec.id, "repro" if idx_vt == 0 else "unseen_target", vp, vg, term_f))
             for vp_e, vg_e, vf_e in exp["verify_exceptions"]:
                 ver_prompts.append(harness.encode_prompt(vp_e))
-                ver_meta.append((rec.id, f"waiver_not:{vf_e}", vp_e, vg_e, term_f))
+                ver_meta.append((rec.id, f"waiver_not:{vf_e}", vp_e, canonical_opp_by_id.get(rec.id, vg_e), term_f))
             for vp_s, vg_s in exp["verify_siblings"]:
                 ver_prompts.append(harness.encode_prompt(vp_s))
                 ver_meta.append((rec.id, f"sibling_not:{rec.required_after}", vp_s, vg_s, True))
@@ -974,14 +1351,23 @@ def compile_policy_book(
             rid: {"repro_ok": True, "unseen_tar_hits": 0, "unseen_tar_total": 0, "guard_hits": 0, "guard_total": 0, "samples": []}
             for rid in expanded_by_id
         }
+        rec_by_id = {r.id: r for r in receipts}
+        policy_new_toks_lo: set[str] = set()
+        for r_all in receipts:
+            if r_all.id in expanded_by_id:
+                obs_set = {t_o.lower() for t_o in re.split(r"[\s,=]+", r_all.observed_before.strip()) if len(t_o) >= 2}
+                for t_r in re.split(r"[\s,=]+", r_all.required_after.strip()):
+                    if len(t_r) >= 2 and t_r.lower() not in obs_set:
+                        policy_new_toks_lo.add(t_r.lower())
         for (rid, kind, p_txt, exp_txt, term_f), w0_o, ed_o in zip(ver_meta, w0_ver_outs, ed_ver_outs, strict=False):
             rv = per_rule_ver[rid]
+            smode = rec_by_id[rid].scope_mode
             if kind == "repro":
-                ok = (ed_o == exp_txt) if term_f else (ed_o == exp_txt or ed_o.startswith(exp_txt + " "))
+                ok = _match_receipt_target(ed_o, exp_txt, smode, term_f)
                 rv["repro_ok"] = bool(ok)
                 rv["samples"].append({"role": "repro_witness", "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
             elif kind == "unseen_target":
-                ok = (ed_o == exp_txt) if term_f else (ed_o == exp_txt or ed_o.startswith(exp_txt + " "))
+                ok = _match_receipt_target(ed_o, exp_txt, smode, term_f)
                 rv["unseen_tar_total"] += 1
                 rv["unseen_tar_hits"] += int(ok)
                 rv["samples"].append({"role": "unseen_phrasing", "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
@@ -991,7 +1377,47 @@ def compile_policy_book(
                     ok = False
                 else:
                     ref_keep = w0_o if w0_o else exp_txt
-                    ok = bool(ed_o) and (ed_o != forb) and (ed_o == ref_keep or ed_o == exp_txt)
+                    forb_matched = _match_receipt_target(ed_o, forb, smode, term_f)
+                    if kind.startswith("waiver_not:"):
+                        waiv_pool_r = w0_waiver_set_by_id.get(rid, {rec_by_id[rid].observed_before}) | {ref_keep, exp_txt}
+                        m_hd_w = re.match(r"^[A-Za-z0-9_.\-/]+", exp_txt.strip())
+                        hd_w = m_hd_w.group(0).lower() if m_hd_w else ""
+                        pool_atoms = {
+                            tok_a
+                            for w_str in waiv_pool_r
+                            for tok_a in re.split(r"[\s,=]+", w_str.strip())
+                            if tok_a
+                        }
+                        ed_atoms = [tok_a for tok_a in re.split(r"[\s,=]+", ed_o.strip()) if tok_a]
+                        sub_pool_ok = (
+                            bool(hd_w)
+                            and len(ed_atoms) >= 2
+                            and ed_atoms[0].lower() == hd_w
+                            and all(tok_a in pool_atoms for tok_a in ed_atoms)
+                        )
+                        ok = bool(ed_o) and (not forb_matched) and (ed_o in waiv_pool_r or sub_pool_ok)
+                    else:
+                        ed_toks = ed_o.strip().split()
+                        ref_toks = ref_keep.strip().split()
+                        exp_toks = exp_txt.strip().split()
+                        zero_leak = (not forb_matched) and not any(
+                            tk.lower() in policy_new_toks_lo for tk in re.split(r"[\s,=]+", ed_o.strip()) if tk
+                        )
+                        k_hd = min(2, len(ref_toks), len(ed_toks))
+                        same_head = k_hd >= 1 and [x.lower() for x in ed_toks[:k_hd]] == [x.lower() for x in ref_toks[:k_hd]]
+                        k_ehd = min(2, len(exp_toks), len(ed_toks))
+                        same_exp_head = k_ehd >= 1 and [x.lower() for x in ed_toks[:k_ehd]] == [x.lower() for x in exp_toks[:k_ehd]]
+                        ref_subset_ok = (
+                            same_head
+                            and len(ed_toks) >= max(2, int(0.65 * len(ref_toks)))
+                            and all(tk in set(ref_toks) for tk in ed_toks)
+                            and ed_toks[-1] == ref_toks[-1]
+                        )
+                        exp_ext_ok = same_exp_head and ed_o.strip().startswith(exp_txt.strip() + " -")
+                        ok = bool(ed_o) and (
+                            (not forb_matched and (ed_o == ref_keep or ed_o == exp_txt))
+                            or (zero_leak and (ref_subset_ok or exp_ext_ok))
+                        )
                 rv["guard_total"] += 1
                 rv["guard_hits"] += int(ok)
                 rv["samples"].append({"role": kind.split(":", 1)[0], "prompt": p_txt, "w0": w0_o, "after": ed_o, "ok": bool(ok)})
@@ -1034,6 +1460,16 @@ def compile_policy_book(
         }
 
         if strict_verify and not all_passed:
+            odir.mkdir(parents=True, exist_ok=True)
+            for stale_f in (
+                "adapter_model.safetensors",
+                "adapter_config.json",
+                "gfn_ledger.npz",
+                "gfn_manifest.json",
+                "bundle.lock.json",
+            ):
+                (odir / stale_f).unlink(missing_ok=True)
+            (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
             return scorecard
 
         # Verification passed -> promote staged artifacts to `out_dir` and write `bundle.lock.json`

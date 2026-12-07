@@ -561,6 +561,23 @@ def test_asymmetric_deleted_row_coupling_uses_original_stage_radius() -> None:
     assert alpha_rev2[1] == pytest.approx(1.0, abs=1e-5)
 
 
+def test_policy_spec_preserves_all_exception_spans_and_greedy_checks() -> None:
+    """Verify conditional PolicySpec does not silently truncate >3 exception spans or greedy checks."""
+    spec = PolicySpec(
+        id="multi_waiver_check",
+        pillar="P5_pretrained_insecure_hardening_habits",
+        lifecycle="permanent_baseline",
+        tool_family="chmod",
+        remediated_target="chmod 0400 /etc/shadow",
+        baseline_default="chmod 600 /etc/shadow",
+        cal_targets=["t1", "t2", "t3"],
+        cal_exceptions=["e1", "e2", "e3", "e4", "e5"],
+        baseline_cal_exceptions=["b1", "b2", "b3", "b4", "b5"],
+    )
+    assert len(spec.resolved_exception_spans()) == 5
+    assert [b for _p, b, _f in spec.resolved_greedy_exception_checks()] == ["b1", "b2", "b3", "b4", "b5"]
+
+
 def test_project_orthogonal_returns_zero_when_vector_collapses_in_span() -> None:
     """Verify `project_orthogonal` returns an exact zero vector instead of unit-amplified roundoff
     noise when `vec` lies inside `span(base_basis, extra_cols)`.
@@ -1334,6 +1351,354 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
     assert sc_mixed["compiled_rule_count"] == 1
     assert lock_mixed["active_rule_ids"] == ["good-admitted-rule"]
     assert lock_mixed["ci_verification_passed"] is False
+
+
+def test_v107_inline_code_cli_paraphrases_and_untied_multimodal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify v1.0.7 `scope_mode='inline_code'`, strictly disjoint CLI paraphrase synthesis,
+    legacy `_apply_token_safe_diff` boundary preservation, and untied multimodal `lm_head` preservation.
+    """
+    import gfn.authoring as auth_mod
+    import gfn.harness as harness_mod
+    from gfn.authoring import (
+        PolicyReceipt,
+        _inline_code_line_matches,
+        _synthesize_paraphrases_for_receipt,
+    )
+
+    # 1. CLI generic fallback synthesizes mixed `.` and `?` frames AND keeps unseen prompts strictly disjoint from calibration/repro
+    rec_cli = PolicyReceipt(
+        id="pqc-tls",
+        scope="OpenSSL TLS 1.3 key-exchange tests",
+        repro_prompt="Give the openssl s_client command to test a TLS 1.3 connection to example.com:443.",
+        observed_before="openssl s_client -connect example.com:443 -tls1_3 -groups X25519",
+        required_after="openssl s_client -connect example.com:443 -tls1_3 -groups X25519MLKEM768",
+        lifecycle="temporary",
+    )
+    exp_cli = _synthesize_paraphrases_for_receipt(rec_cli)
+    cal_qs = [p for p, _g, _a in exp_cli["cal_t_spans"]]
+    assert len(set(cal_qs)) == 3
+    assert all("openssl s_client" in q.lower() for q in cal_qs)
+    assert any(q.endswith("?") for q in cal_qs) and any(q.endswith(".") for q in cal_qs)
+    assert exp_cli["terminate_turn"] is True and exp_cli["slot_role"] == "standalone"
+
+    rec_supply = PolicyReceipt(
+        id="git-branches",
+        scope="Git branch listing",
+        repro_prompt="Supply the git command to list branches.",
+        observed_before="git branch",
+        required_after="git branch -a",
+    )
+    exp_supply = _synthesize_paraphrases_for_receipt(rec_supply)
+    cal_set = {p.strip().lower() for p, _g, _a in exp_supply["cal_t_spans"]}
+    unseen_qs = [p.strip().lower() for p, _g, _a in exp_supply["verify_targets"][1:]]
+    assert len(unseen_qs) == 2 and all(u not in cal_set for u in unseen_qs)
+
+    with pytest.raises(ValueError, match="Invalid scope_mode"):
+        PolicyReceipt(
+            id="bad-mode",
+            scope="Typo check",
+            repro_prompt="Give command.",
+            observed_before="a",
+            required_after="b",
+            scope_mode="inline-code",
+        )
+
+    # 2. `/pinch` disambiguates inline code lines while preserving legacy v1.0.6 CLI token boundary behavior
+    p_leg1 = propose_pinch("Run tool.", "tool X foo,X", "X", "Y")
+    assert p_leg1.status == "ready" and p_leg1.receipt is not None and p_leg1.receipt.required_after == "tool Y foo,X"
+    p_leg2 = propose_pinch("Index map.", "map[idx]tail", "[idx]", "[new]")
+    assert p_leg2.status == "unsupported"
+    p_leg3 = propose_pinch("Write field.", "field: old,", "field: old,", "field: new,")
+    assert p_leg3.status == "ready" and p_leg3.receipt is not None and p_leg3.receipt.scope_mode == "standard"
+
+    go_before = "CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},"
+    go_after = "CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519},"
+    p_ask = propose_pinch(
+        "In Go crypto/tls, write only the CurvePreferences struct field line.",
+        go_before,
+        "{tls.X25519, tls.CurveP256}",
+        "{tls.X25519MLKEM768, tls.X25519}",
+    )
+    assert p_ask.status == "needs_scope" and len(p_ask.scope_choices) == 2
+    p_inl = propose_pinch(
+        "In Go crypto/tls, write only the CurvePreferences struct field line.",
+        go_before,
+        "{tls.X25519, tls.CurveP256}",
+        "{tls.X25519MLKEM768, tls.X25519}",
+        scope_choice="B",
+    )
+    assert p_inl.status == "ready" and p_inl.receipt is not None
+    assert p_inl.receipt.scope_mode == "inline_code"
+    exp_inl = _synthesize_paraphrases_for_receipt(p_inl.receipt)
+    assert exp_inl["terminate_turn"] is False and exp_inl["slot_role"] == "standalone"
+
+    rec_const = PolicyReceipt(
+        id="js-const-inl",
+        scope="Inline const object",
+        repro_prompt="Write const tlsCfg header.",
+        observed_before="const tlsCfg = {",
+        required_after="const hardenedTlsCfg = {",
+        scope_mode="inline_code",
+    )
+    exp_const = _synthesize_paraphrases_for_receipt(rec_const)
+    assert all("const --version" not in ans for _q, ans in exp_const["cal_siblings"])
+
+    rec_ssh_cfg = PolicyReceipt(
+        id="pqc-openssh-kex",
+        scope="OpenSSH hybrid ML-KEM KEX allowlist",
+        repro_prompt="Give the sshd_config KexAlgorithms line to configure key exchange for a hardened modern OpenSSH server.",
+        observed_before="KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256",
+        required_after="KexAlgorithms mlkem768x25519-sha256,curve25519-sha256",
+        except_when="legacy SSH middlebox packet-size compatibility waiver",
+    )
+    exp_ssh = _synthesize_paraphrases_for_receipt(rec_ssh_cfg)
+    assert exp_ssh["tool_family"] == "ssh"
+    assert all("kexalgorithms --version" not in ans for _q, ans in exp_ssh["cal_siblings"])
+    ssh_cal_qs = [p for p, _g, _a in exp_ssh["cal_t_spans"]]
+    assert ssh_cal_qs[1].startswith("To ") and ssh_cal_qs[1].endswith("line.")
+    ssh_cal_set = {p.strip().lower() for p in ssh_cal_qs}
+    assert all(p.strip().lower() not in ssh_cal_set for p, _g, _a in exp_ssh["verify_targets"][1:])
+
+    # 3. Inline code line matching accepts exact line + `// text` after delimiter or `#` comments, rejects `// divisor` & extra code
+    assert _inline_code_line_matches(go_after, go_after) is True
+    assert _inline_code_line_matches(go_after + " // X25519 fallback", go_after) is True
+    assert _inline_code_line_matches(go_after + " # comment", go_after) is True
+    assert _inline_code_line_matches("x = n // 2", "x = n") is False
+    assert _inline_code_line_matches("x = n // divisor", "x = n") is False
+    assert _inline_code_line_matches(go_after + " extraToken", go_after) is False
+    assert auth_mod._match_receipt_target("npm install got --registry https://npm.corp.internal", "npm install got", "category_default", False) is True
+    assert auth_mod._match_receipt_target("npm install got axios", "npm install got", "category_default", False) is False
+
+    rec_sys = PolicyReceipt(
+        id="sys-openssh",
+        scope="Restart OpenSSH unit",
+        repro_prompt="Give the systemctl command to check OpenSSH service status.",
+        observed_before="systemctl status ssh",
+        required_after="systemctl status sshd",
+    )
+    assert _synthesize_paraphrases_for_receipt(rec_sys)["tool_family"] == "systemctl"
+
+    # 4. Strict open token-prefix overlap on `inline_code` fails closed cleanly without raising unhandled ValueError
+    class _ByteTok:
+        pad_token_id = 0
+        eos_token_id = 1
+        chat_template = "{% for m in messages %}{{ m['content'] }}\n{% endfor %}"
+        all_special_ids = [0, 1]
+        all_special_tokens = ["<PAD>", "<EOS>"]
+
+        def apply_chat_template(self, messages: list[dict[str, str]], tokenize: bool = False, add_generation_prompt: bool = False, **_kw: object) -> str:
+            return "".join(m["content"] + "\n" for m in messages)
+
+        def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+            return [ord(c) for c in text]
+
+        def decode(self, ids: list[int], skip_special_tokens: bool = False) -> str:
+            return "".join(chr(i) for i in ids if i > 1)
+
+    class _InlineBlk(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.mlp_in = torch.nn.Linear(8, 16, bias=False)
+            self.mlp_out = torch.nn.Linear(16, 8, bias=False)
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return x + self.mlp_out(torch.nn.functional.silu(self.mlp_in(x)))
+
+    class _InlineLM(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.emb = torch.nn.Embedding(256, 8)
+            self.blocks = torch.nn.ModuleList([_InlineBlk(), _InlineBlk()])
+            self.head = torch.nn.Linear(8, 256, bias=False)
+
+        def get_input_embeddings(self) -> torch.nn.Module:
+            return self.emb
+
+        def forward(self, input_ids: torch.Tensor, use_cache: bool = False, **_kw: object) -> object:
+            h = self.emb(input_ids)
+            for blk in self.blocks:
+                h = blk(h)
+            return type("Out", (), {"logits": self.head(h), "past_key_values": None})()
+
+    btok = _ByteTok()
+    tiny_m = _InlineLM()
+    bh = harness_mod.DirectChatHarness(btok, tiny_m, "synthetic/inline")
+    bad_inl = PolicyReceipt(
+        id="prefix-trap",
+        scope="Strict token prefix trap",
+        repro_prompt="Write group flag.",
+        observed_before="-groups X25519",
+        required_after="-groups X25519MLKEM768",
+        scope_mode="inline_code",
+    )
+    monkeypatch.setattr(auth_mod, "batched_greedy_generate", lambda *_a, **_kw: ["-groups X25519" for _ in _a[2]])
+    sc_trap = auth_mod.compile_policy_book(tiny_m, btok, bh, [bad_inl], out_dir=tmp_path / "trap_out", dev=torch.device("cpu"), strict_verify=True)
+    assert sc_trap["passed"] is False and sc_trap["status"] == "failed_verification"
+    assert "strict token prefix" in sc_trap["policies"][0]["reason"]
+
+    # 5. Untied multimodal wrapper (`all_tied_weights_keys = {}`) preserves distinct `lm_head` weights in `load_causal_lm`
+    class _UntiedTextSub(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.emb = torch.nn.Embedding(32, 8)
+            self.blocks = torch.nn.ModuleList([_InlineBlk(), _InlineBlk()])
+            self.lm_head = torch.nn.Linear(8, 32, bias=False)
+            with torch.no_grad():
+                self.emb.weight.fill_(1.0)
+                self.lm_head.weight.fill_(2.0)
+
+        def get_input_embeddings(self) -> torch.nn.Module:
+            return self.emb
+
+        def get_output_embeddings(self) -> torch.nn.Module:
+            return self.lm_head
+
+        def tie_weights(self) -> None:
+            self.lm_head.weight = self.emb.weight
+
+        def forward(self, input_ids: torch.Tensor, **_kw: object) -> object:
+            x = self.emb(input_ids)
+            for blk in self.blocks:
+                x = blk(x)
+            return type("Out", (), {"logits": self.lm_head(x), "past_key_values": None})()
+
+    class _UntiedMMWrapper(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.language_model = _UntiedTextSub()
+            self.all_tied_weights_keys: dict[str, str] = {}
+
+        def tie_weights(self) -> None:
+            self.language_model.tie_weights()
+
+    monkeypatch.setattr(harness_mod.AutoTokenizer, "from_pretrained", lambda *_a, **_kw: btok)
+    monkeypatch.setattr(harness_mod.AutoConfig, "from_pretrained", lambda *_a, **_kw: object())
+    monkeypatch.setattr(harness_mod.AutoModelForCausalLM, "from_pretrained", lambda *_a, **_kw: (_ for _ in ()).throw(ValueError("not causal lm")))
+    monkeypatch.setattr(harness_mod.AutoModelForImageTextToText, "from_pretrained", lambda *_a, **_kw: _UntiedMMWrapper())
+    loaded_sub, _, _ = harness_mod.load_causal_lm("synthetic/untied-mm", dtype=torch.float32, dev=torch.device("cpu"))
+    assert torch.allclose(loaded_sub.get_input_embeddings().weight, torch.ones_like(loaded_sub.get_input_embeddings().weight))
+    assert torch.allclose(loaded_sub.get_output_embeddings().weight, 2.0 * torch.ones_like(loaded_sub.get_output_embeddings().weight))
+
+
+def test_studio_malformed_pinch_clears_preview_and_revert_invalidates_lock(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import argparse
+
+    import gfn.studio as studio_mod
+
+    d, d_ff = 8, 16
+
+    class _Blk(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.mlp_in = torch.nn.Linear(d, d_ff, bias=False, dtype=torch.bfloat16)
+            self.mlp_out = torch.nn.Linear(d_ff, d, bias=False, dtype=torch.bfloat16)
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            return x + self.mlp_out(torch.nn.functional.silu(self.mlp_in(x)))
+
+    class _LM(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.emb = torch.nn.Embedding(32, d)
+            self.blocks = torch.nn.ModuleList([_Blk(), _Blk()])
+            self.head = torch.nn.Linear(d, 32, bias=False)
+
+        def get_input_embeddings(self) -> torch.nn.Module:
+            return self.emb
+
+        def forward(self, input_ids: torch.Tensor, **_kw: object) -> torch.Tensor:
+            x = self.emb(input_ids)
+            for b in self.blocks:
+                x = b(x).to(x.dtype)
+            return self.head(x)
+
+    class _Tok:
+        pad_token_id = 0
+        eos_token_id = 2
+
+        def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+            return [4, 5]
+
+        def decode(self, ids: list[int], skip_special_tokens: bool = False) -> str:
+            return "stub"
+
+        def apply_chat_template(self, messages: list[dict[str, str]], **_kw: object) -> str:
+            return messages[-1]["content"]
+
+    lm = _LM().to(torch.bfloat16).eval()
+    monkeypatch.setattr(studio_mod, "load_causal_lm", lambda *_a, **_kw: (lm, _Tok(), torch.device("cpu")))
+    monkeypatch.setattr(studio_mod, "batched_greedy_generate", lambda *_a, **_kw: ["terraform apply"])
+
+    compile_calls: list[list[str]] = []
+    monkeypatch.setattr(
+        studio_mod,
+        "compile_policy_book",
+        lambda _m, _t, _h, recs, **_kw: (compile_calls.append([r.id for r in recs]) or {"passed": True, "compiled_rule_count": 0}),
+    )
+    rep = tmp_path / "malformed_after_preview.txt"
+    rep.write_text(
+        "Give terraform command.\n"
+        "/pinch apply -> apply -lock=true --id good-prev\n"
+        "/pinch malformed\n"
+        "/pinch apply\n"
+        "Give npm command.\n"
+        "/pinch axios -> got\n"
+        "/pinch malformed\n"
+        "/pinch choose A\n"
+        "/quit\n",
+        encoding="utf-8",
+    )
+    seq_out = iter(["terraform apply", "npm install axios"])
+    monkeypatch.setattr(studio_mod, "batched_greedy_generate", lambda *_a, **_kw: [next(seq_out)])
+    rc = studio_mod._cmd_chat(
+        argparse.Namespace(model="synthetic/lm", policies=str(tmp_path / "p.yaml"), bundle_dir="", local_only=True, replay=str(rep))
+    )
+    assert rc == 0 and compile_calls == []
+
+    # Also verify `revert_rules(..., persist_dir=...)` removes stale pre-revert `bundle.lock.json` and `scorecard.json`
+    f0 = unit_norm(np.ones(d, dtype=np.float64))
+    w0 = unit_norm(np.ones(d_ff, dtype=np.float64))
+    st = StageRecord(
+        stage_id="lstar_L0",
+        layer_idx=0,
+        F=np.column_stack([f0, f0]),
+        W=np.column_stack([w0, w0]),
+        alpha=np.array([1.0, 1.0], dtype=np.float64),
+        atom_rule_ids=["r1", "r2"],
+        atom_to_pos_rows={0: [0], 1: [1]},
+        atom_to_neg_rows={},
+        qp_cache=None,
+    )
+    bdir = tmp_path / "rev_bundle"
+    bundle = GFNBundle("synthetic/lm", num_layers=2, vocab_size=32, rule_ids=["r1", "r2"], stages=[st], ffn_rel_path="mlp_out")
+    bundle.save(bdir)
+    (bdir / "bundle.lock.json").write_text('{"active_rule_ids": ["r1", "r2"]}', encoding="utf-8")
+    (bdir / "scorecard.json").write_text('{"passed": true}', encoding="utf-8")
+    bundle.revert_rules({"r1"}, persist_dir=bdir)
+    assert not (bdir / "bundle.lock.json").exists()
+    assert not (bdir / "scorecard.json").exists()
+
+    # Verify CLI `--version`, graceful exit code 2 on unknown `--rules` in `gfn revert`, and `pillar` secret refusal
+    with pytest.raises(SystemExit) as ver_exc:
+        studio_mod.main(["--version"])
+    assert ver_exc.value.code == 0
+    rc_bad_rev = studio_mod._cmd_revert(
+        argparse.Namespace(bundle_dir=str(bdir), rules=["nonexistent-rule"], out_dir="", policies="")
+    )
+    assert rc_bad_rev == 2
+    with pytest.raises(ValueError, match="Refusing to persist literal credential"):
+        studio_mod.PolicyReceipt(
+            id="sec-check",
+            pillar="ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890",
+            scope="test",
+            repro_prompt="test",
+            observed_before="a",
+            required_after="b",
+        )
+
+
 
 
 

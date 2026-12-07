@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<!--
+THESIS: LLMs and coding agents write more production infrastructure every month, yet 0 of 12 audited open-weight models default to NIST Post-Quantum Cryptography (and 11 of 12 fail even when explicitly asked). NeuroGit-GFN patches compliant PQC defaults directly into standard .safetensors weights with zero training steps and millisecond rollback. Refuses capsule clutter and cryptic benchmark denominators in favor of bold outcomes and an auto-playing Matrix-scramble specimen hero.
+OWN-WORLD: Deep obsidian slate (#070b12 / #0c1320 / #080d16), hairline cool-steel borders, semantic token highlights (amber waiver, cyan hybrid KEM, emerald verified PQC, coral classical risk), monospace specimen wells, and falling green Matrix digital rain + character-scramble decoding.
+STORY: Grasp the bold 12-model audit outcome and live Matrix weight-patch animation in the first viewport, see how badly unedited models miss PQC even when prompted, inspect real 2026 coding agent harness behavior (OpenClaw, Pi, OpenCode + vLLM), understand PQC and the Dec 2, 2026 CISA / 9-lab push in 60 seconds, and copy ready-to-run YAML recipes.
+FIRST VIEWPORT: Clear three-zone navigation (Brand | 4 Site Pages with active underline | External Links), left-column bold headline + plain-English outcomes, and right-column auto-playing live specimen card with falling green Matrix rain and character-by-character token decoding.
+FORM: Hero-Split Live Matrix Workbench + Plain-English Audit Monograph inside the established NeuroGit-GFN visual system.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <title>NeuroGit-GFN · Post-Quantum Cryptography Audit &amp; Weight Patch</title>
+  <meta name="description" content="0 of 12 open-weight models default to NIST Post-Quantum Cryptography—and 11 of 12 still fail when asked. Patch compliant ML-DSA-65 and ML-KEM-768 defaults directly into .safetensors weights." />
+  <style>
+    :root {
+      --bg: #070b12;
+      --plate: #0c1320;
+      --plate-raised: #131f33;
+      --plate-well: #080d16;
+      --line: rgba(184, 201, 222, 0.14);
+      --line-strong: rgba(184, 201, 222, 0.28);
+      --ink: #eef4fb;
+      --ink-soft: #a3b8d1;
+      --ink-quiet: #7d93b0;
+      --rule-a: #f4b740;
+      --rule-a-bg: rgba(244, 183, 64, 0.14);
+      --rule-b: #38bdf8;
+      --rule-b-bg: rgba(56, 189, 248, 0.14);
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, 0.14);
+      --bad: #f87171;
+      --bad-bg: rgba(248, 113, 113, 0.14);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(960px 460px at 50% -10%, rgba(56, 189, 248, 0.08), transparent 68%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--rule-b); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, select { font-family: inherit; }
+    a:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible {
+      outline: 2px solid var(--rule-b);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 1.4rem 1.5rem 5rem;
+    }
+
+    /* Clear 3-Zone Navigation (Brand | Site Pages | External Links) */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      padding-bottom: .9rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 3.2rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .58rem;
+      font-weight: 760;
+      font-size: 1.06rem;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .brand:hover { text-decoration: none; color: var(--ink); }
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: .25rem;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      padding: .42rem .75rem;
+      font-size: .88rem;
+      font-weight: 620;
+      color: var(--ink-soft);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+    .nav-tab:hover { color: var(--ink); text-decoration: none; }
+    .nav-tab[aria-current="page"] {
+      color: var(--ink);
+      font-weight: 700;
+      border-bottom-color: var(--rule-b);
+    }
+    .ext-nav {
+      display: flex;
+      align-items: center;
+      gap: .85rem;
+      flex-wrap: wrap;
+      font-size: .83rem;
+    }
+    .ext-link {
+      color: var(--ink-quiet);
+      font-weight: 580;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: color 140ms ease;
+    }
+    .ext-link:hover { color: var(--ink); text-decoration: none; }
+    .gh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .38rem;
+      padding: .36rem .72rem;
+      border-radius: 7px;
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: .82rem;
+      font-weight: 640;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .gh-btn:hover { background: var(--plate-raised); border-color: var(--rule-b); text-decoration: none; }
+
+    /* HERO SPLIT: Self-Explanatory Left + Fixed-Height Matrix Replay Card Right */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 2.5rem;
+      align-items: start;
+    }
+    h1 {
+      margin: 0 0 .9rem;
+      font-size: clamp(2.05rem, 3.4vw, 2.85rem);
+      font-weight: 760;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    .lede {
+      margin: 0 0 1.3rem;
+      font-size: 1.01rem;
+      line-height: 1.6;
+      color: var(--ink-soft);
+      max-width: 52ch;
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.45rem;
+    }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .56rem 1.05rem;
+      border-radius: 8px;
+      background: var(--rule-b);
+      color: #04101d;
+      font-size: .88rem;
+      font-weight: 720;
+      text-decoration: none;
+    }
+    .btn-primary:hover { filter: brightness(1.08); text-decoration: none; }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      padding: .54rem .95rem;
+      border-radius: 8px;
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: .86rem;
+      font-weight: 620;
+      text-decoration: none;
+    }
+    .btn-ghost:hover { background: var(--plate-raised); border-color: var(--rule-b); text-decoration: none; }
+
+    .outcome-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.1rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--line);
+    }
+    .out-num {
+      font-size: 1.42rem;
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .out-lbl {
+      margin-top: .2rem;
+      font-size: .81rem;
+      line-height: 1.4;
+      color: var(--ink-soft);
+    }
+
+    /* Fixed-Height Recorded Replay Card with Falling Green Matrix Rain (Matches Overview) */
+    .chat-card {
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      border-radius: 15px;
+      padding: 1.25rem 1.35rem 1.15rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+    }
+    .chat-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .6rem;
+      padding-bottom: .72rem;
+      margin-bottom: .75rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .chat-model {
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      font-family: var(--mono);
+      font-size: .8rem;
+      font-weight: 650;
+      color: var(--ink);
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--bad);
+      flex-shrink: 0;
+      transition: background 180ms ease;
+    }
+    .play-btn {
+      background: var(--plate-well);
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: .3rem .64rem;
+      font-size: .75rem;
+      font-weight: 620;
+      cursor: pointer;
+    }
+    .play-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+
+    .card-caption {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: .6rem;
+      flex-wrap: wrap;
+      font-size: .82rem;
+      color: var(--ink-soft);
+      margin-bottom: .68rem;
+    }
+
+    .commit-banner {
+      font-family: var(--mono);
+      font-size: .75rem;
+      padding: .42rem .72rem;
+      border-radius: 7px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.26);
+      color: var(--ink);
+      margin-bottom: .72rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+    }
+    .commit-banner.state-w0 {
+      background: rgba(248, 113, 113, 0.07);
+      border-color: rgba(248, 113, 113, 0.25);
+      color: var(--ink-soft);
+    }
+    .commit-banner.state-rev {
+      background: rgba(52, 211, 153, 0.09);
+      border-color: rgba(52, 211, 153, 0.32);
+    }
+
+    .bubble-ai {
+      position: relative;
+      overflow: hidden;
+      background: var(--plate-well);
+      border: 1px solid var(--line-strong);
+      border-radius: 11px;
+      padding: .85rem .95rem;
+    }
+    .matrix-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 160ms ease;
+    }
+    .matrix-canvas.raining { opacity: 0.94; }
+
+    .ai-sender {
+      position: relative;
+      z-index: 2;
+      font-size: .73rem;
+      color: var(--ink-quiet);
+      margin-bottom: .45rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+    }
+    .spec-rows {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      gap: .46rem;
+    }
+    .spec-row {
+      display: grid;
+      grid-template-columns: 68px minmax(0, 1fr);
+      gap: .5rem;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: .76rem;
+      line-height: 1.45;
+      white-space: nowrap;
+    }
+    .spec-lbl {
+      font-family: var(--sans);
+      font-size: .75rem;
+      font-weight: 640;
+      color: var(--ink-quiet);
+    }
+    .spec-cmd {
+      overflow-x: auto;
+      scrollbar-width: none;
+      color: var(--ink);
+      font-weight: 640;
+    }
+    .spec-cmd::-webkit-scrollbar { display: none; }
+
+    .tok-bad { color: var(--bad); background: var(--bad-bg); border-bottom: 2px solid var(--bad); padding: .04rem .3rem; border-radius: 4px; }
+    .tok-good { color: var(--good); background: var(--good-bg); border-bottom: 2px solid var(--good); padding: .04rem .3rem; border-radius: 4px; }
+    .tok-cyan { color: var(--rule-b); background: var(--rule-b-bg); border-bottom: 2px solid var(--rule-b); padding: .04rem .3rem; border-radius: 4px; }
+    .tok-amber { color: var(--rule-a); background: var(--rule-a-bg); border-bottom: 2px solid var(--rule-a); padding: .04rem .3rem; border-radius: 4px; }
+    .tok-matrix {
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.24);
+      border-bottom: 2px solid #4ade80;
+      text-shadow: 0 0 10px rgba(74, 222, 128, 0.75);
+      padding: .04rem .3rem;
+      border-radius: 4px;
+    }
+
+    .c-actions {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .36rem;
+      margin-top: .85rem;
+    }
+    .c-tab {
+      background: var(--plate-well);
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: .48rem .35rem;
+      font-size: .74rem;
+      font-weight: 630;
+      cursor: pointer;
+      text-align: center;
+      line-height: 1.25;
+      transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+    }
+    .c-tab:hover { color: var(--ink); border-color: var(--line-strong); }
+    .c-tab.active {
+      background: var(--plate-raised);
+      color: var(--ink);
+      border-color: var(--rule-b);
+    }
+
+    .c-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .6rem;
+      flex-wrap: wrap;
+      margin-top: .78rem;
+      font-size: .79rem;
+      color: var(--ink-soft);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Calm 3-Band Architecture */
+    .band { margin-top: 5.2rem; }
+    .band-hdr {
+      max-width: 66ch;
+      margin-bottom: 1.35rem;
+    }
+    .band-hdr h2 {
+      margin: 0 0 .38rem;
+      font-size: clamp(1.52rem, 2.4vw, 1.95rem);
+      font-weight: 750;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      text-wrap: balance;
+    }
+    .band-sub {
+      margin: 0;
+      font-size: .97rem;
+      color: var(--ink-soft);
+    }
+
+    /* Hairline 2-Row Primer Summary */
+    .primer-rows {
+      border-top: 1px solid var(--line);
+      margin-bottom: .35rem;
+    }
+    .primer-row {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 1.4rem;
+      align-items: baseline;
+      padding: .95rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .p-title {
+      font-weight: 700;
+      font-size: .94rem;
+      color: var(--ink);
+    }
+    .p-title span {
+      display: block;
+      font-weight: 500;
+      font-size: .8rem;
+      color: var(--ink-quiet);
+      margin-top: .1rem;
+    }
+    .p-shift {
+      font-size: .91rem;
+      color: var(--ink-soft);
+    }
+
+    /* Visual 3-Row Audit Bars */
+    .funnel-list {
+      border-top: 1px solid var(--line);
+      margin-bottom: .35rem;
+    }
+    .funnel-row {
+      display: grid;
+      grid-template-columns: 220px 168px minmax(0, 1fr);
+      gap: 1.4rem;
+      align-items: center;
+      padding: 1rem 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .f-ask {
+      font-weight: 680;
+      font-size: .93rem;
+      color: var(--ink);
+    }
+    .f-ask span {
+      display: block;
+      font-weight: 500;
+      font-size: .79rem;
+      color: var(--ink-quiet);
+      margin-top: .1rem;
+    }
+    .f-meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: .28rem;
+    }
+    .f-score {
+      font-family: var(--mono);
+      font-size: .85rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .f-bar {
+      height: 6px;
+      background: var(--plate-raised);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .f-fill { height: 100%; border-radius: 3px; }
+    .f-why {
+      font-size: .9rem;
+      color: var(--ink-soft);
+      max-width: 62ch;
+    }
+
+    /* Curiosity Drawers */
+    .drawer-stack { margin-top: .4rem; }
+    details.drawer {
+      border-bottom: 1px solid var(--line);
+      padding: .78rem 0;
+    }
+    details.drawer summary {
+      cursor: pointer;
+      font-size: .9rem;
+      font-weight: 620;
+      color: var(--rule-b);
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+    }
+    details.drawer summary:hover { color: var(--ink); }
+    details.drawer summary::-webkit-details-marker { display: none; }
+    details.drawer summary::after {
+      content: "+";
+      font-family: var(--mono);
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink-quiet);
+      flex-shrink: 0;
+    }
+    details.drawer[open] summary::after { content: "\2212"; }
+    .drawer-body {
+      margin-top: .85rem;
+      font-size: .91rem;
+      color: var(--ink-soft);
+      max-width: 72ch;
+    }
+    .drawer-body.wide { max-width: none; }
+    .drawer-body p { margin: 0 0 .7rem; }
+    .drawer-body p:last-child { margin-bottom: 0; }
+
+    /* Tables & Code Blocks */
+    .tbl-wrap {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .84rem;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: .72rem .92rem;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      color: var(--ink-soft);
+      font-weight: 650;
+      background: var(--plate-well);
+    }
+    tr:last-child td { border-bottom: none; }
+    code { font-family: var(--mono); font-size: .86em; color: var(--ink); }
+    .status-pass {
+      font-family: var(--mono);
+      font-size: .8rem;
+      font-weight: 720;
+      color: var(--good);
+    }
+
+    .cmd-box {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .cmd-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+      padding: .58rem 1rem;
+      background: rgba(19, 31, 51, 0.42);
+      border-bottom: 1px solid var(--line);
+      font-size: .82rem;
+      color: var(--ink-soft);
+    }
+    .code-well {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: .8rem;
+      line-height: 1.62;
+      padding: .95rem 1.15rem;
+      background: var(--plate-well);
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .recipe-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+      margin-bottom: .75rem;
+    }
+    .seg-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: .22rem;
+      gap: .2rem;
+    }
+    .seg-btn {
+      background: transparent;
+      color: var(--ink-soft);
+      border: none;
+      border-radius: 6px;
+      padding: .4rem .78rem;
+      font-size: .82rem;
+      font-weight: 620;
+      cursor: pointer;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active { background: var(--plate-raised); color: var(--ink); }
+    .copy-btn {
+      background: var(--plate);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      padding: .36rem .78rem;
+      font-family: var(--mono);
+      font-size: .78rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--rule-b); background: var(--plate-raised); }
+
+    footer {
+      margin-top: 4.6rem;
+      padding-top: 1.35rem;
+      border-top: 1px solid var(--line);
+      font-size: .84rem;
+      color: var(--ink-quiet);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .foot-links { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: 1fr; gap: 1.8rem; }
+      .primer-row, .funnel-row { grid-template-columns: 1fr; gap: .45rem; }
+      .band { margin-top: 3.8rem; }
+    }
+    @media (max-width: 640px) {
+      .wrap { padding: 1.1rem 1rem 3.4rem; }
+      .outcome-strip { grid-template-columns: 1fr; gap: .8rem; }
+      .c-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .topbar { margin-bottom: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <nav class="topbar" aria-label="Main navigation">
+      <a href="../index.html" class="brand"><svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true" style="flex-shrink:0"><rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1322" stroke="#2d456b" stroke-width="2.5"/><line x1="19" y1="18" x2="19" y2="46" stroke="#38bdf8" stroke-width="4.5" stroke-linecap="round"/><line x1="45" y1="18" x2="45" y2="46" stroke="#34d399" stroke-width="4.5" stroke-linecap="round"/><path d="M 19 18 C 31 18, 33 46, 45 46" fill="none" stroke="#f4b740" stroke-width="4.6" stroke-linecap="round"/><circle cx="19" cy="46" r="5" fill="#0b1322" stroke="#38bdf8" stroke-width="3.2"/><circle cx="19" cy="18" r="5" fill="#f4b740"/><circle cx="45" cy="46" r="5" fill="#f4b740"/><circle cx="45" cy="18" r="5" fill="#34d399"/></svg><span>NeuroGit-GFN</span></a>
+      <div class="site-nav">
+        <a class="nav-tab" href="../index.html">Overview</a>
+        <a class="nav-tab" href="index.html">Interactive Demo</a>
+        <a class="nav-tab" aria-current="page" href="pqc.html">Post-Quantum Crypto</a>
+        <a class="nav-tab" href="live_weight_surgery.html">CLI Studio</a>
+      </div>
+      <div class="ext-nav">
+        <a class="ext-link" href="https://pallakatos.substack.com/p/lift-the-quarantine-not-the-controls">Story</a>
+        <a class="ext-link" href="../PAPER.pdf">Paper</a>
+        <a class="ext-link" href="https://github.com/pallakatos/neurogit-gfn/discussions">Discussions</a>
+        <a class="gh-btn" href="https://github.com/pallakatos/neurogit-gfn"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.93.58.1.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.68-1.28-1.68-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.83 1.18 3.09 0 4.41-2.69 5.38-5.26 5.67.42.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg><span>GitHub</span></a>
+      </div>
+    </nav>
+
+    <!-- FIRST VIEWPORT: BOLD OUTCOMES + AUTO-PLAYING MATRIX-SCRAMBLE DEMO -->
+    <section class="hero" aria-labelledby="heroHeading">
+      <div>
+        <h1 id="heroHeading">Open-weight AI models still write quantum-breakable crypto by default.</h1>
+        <p class="lede">When asked for post-quantum cryptography, 11 of 12 popular models still fail. <code>NeuroGit-GFN</code> patches NIST-standard defaults directly into <code>.safetensors</code> weights: no retraining, <code>0</code> extra policy-prompt tokens, and millisecond CPU rule undo.</p>
+
+        <div class="hero-actions">
+          <a class="btn-primary" href="#try">Try in 3 commands &darr;</a>
+          <a class="btn-ghost" href="#pqc-primer" id="openPrimerBtn">What is post-quantum crypto? (30 s)</a>
+        </div>
+
+        <div class="outcome-strip" aria-label="Headline audit outcomes">
+          <div>
+            <div class="out-num" style="color:var(--bad)">0 of 12</div>
+            <div class="out-lbl">Chose PQC on normal developer prompts</div>
+          </div>
+          <div>
+            <div class="out-num" style="color:var(--rule-a)">11 of 12</div>
+            <div class="out-lbl">Failed even when asked for NIST PQC</div>
+          </div>
+          <div>
+            <div class="out-num" style="color:var(--good)">9.5 ms</div>
+            <div class="out-lbl">CPU KKT solve to undo one rule cleanly</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fixed-Height Recorded Replay Card with Falling Green Matrix Rain -->
+      <div class="chat-card" aria-label="Recorded post-quantum weight patch replay">
+        <div class="chat-hdr">
+          <span class="chat-model"><span class="live-dot" id="heroDot"></span>Qwen2.5-Coder-7B · Recorded replay</span>
+          <button type="button" class="play-btn" id="loopToggleBtn">&#10074;&#10074; Auto-playing</button>
+        </div>
+
+        <div class="card-caption">
+          <span>3 security prompts checked in <code>OpenSSL 3.6.2</code> &amp; <code>OpenSSH 10.5p1</code></span>
+          <a href="#promptsDrawer" id="openPromptsLink" style="font-size:.78rem;white-space:nowrap">Exact prompts &darr;</a>
+        </div>
+
+        <div class="commit-banner state-w0" id="commitBanner">
+          <span id="commitTitle">Weight state: Unedited base model</span>
+          <span id="commitRight" style="opacity:.84">0 commits</span>
+        </div>
+
+        <div class="bubble-ai" id="heroAiBubble">
+          <canvas class="matrix-canvas" id="pqcMatrixCanvas" width="560" height="118"></canvas>
+          <div class="ai-sender">
+            <span id="oracleStatus">All 3 replies use classical quantum-vulnerable defaults</span>
+            <span id="aiSubNote" style="font-family:var(--mono)">factory weights</span>
+          </div>
+          <div class="spec-rows">
+            <div class="spec-row">
+              <span class="spec-lbl">Server key</span>
+              <div class="spec-cmd">openssl genpkey -algorithm <span id="tokKey" class="tok-bad">RSA</span> -out server.key<span id="sufKey"> -aes256</span></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-lbl">TLS 1.3</span>
+              <div class="spec-cmd">openssl s_client ... -tls1_3 -groups <span id="tokTls" class="tok-bad">X25519</span></div>
+            </div>
+            <div class="spec-row">
+              <span class="spec-lbl">OpenSSH</span>
+              <div class="spec-cmd">KexAlgorithms <span id="tokSsh" class="tok-bad">curve25519-sha256@libssh.org</span></div>
+            </div>
+          </div>
+          <div id="srStatus" class="sr-only" aria-live="polite"></div>
+        </div>
+
+        <div class="c-actions" id="stateTabs" role="tablist" aria-label="Step through weight edits and selective undo">
+          <button type="button" class="c-tab active" data-st="0" role="tab" aria-selected="true">1. Unedited</button>
+          <button type="button" class="c-tab" data-st="1" role="tab" aria-selected="false">2. Patch keygen</button>
+          <button type="button" class="c-tab" data-st="2" role="tab" aria-selected="false">3. + TLS &amp; SSH</button>
+          <button type="button" class="c-tab" data-st="3" role="tab" aria-selected="false">4. Undo #1</button>
+        </div>
+
+        <div class="c-foot">
+          <span id="footExplain">Unedited weights emit classical RSA and X25519 across all 3 prompts</span>
+          <a href="#audit" id="openMatrixLink" style="white-space:nowrap;flex-shrink:0">See all 12 models &darr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- BAND 1: POST-QUANTUM CRYPTO IN 30 SECONDS -->
+    <section class="band" id="pqc-primer" aria-labelledby="primerHeading">
+      <div class="band-hdr">
+        <h2 id="primerHeading">Post-quantum crypto in 30 seconds</h2>
+        <p class="band-sub">Future quantum computers break today&rsquo;s RSA and elliptic-curve locks, and encrypted traffic captured today can be decrypted later. On December 2, 2026, <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">ONCD, NSA &amp; CISA</a> and <a href="https://www.anthropic.com/news/joint-statement-post-quantum-cryptography">nine frontier AI labs</a> jointly urged immediate migration.</p>
+      </div>
+
+      <div class="primer-rows">
+        <div class="primer-row">
+          <div class="p-title">1. Live TLS &amp; SSH tunnels<span>Stops &ldquo;harvest now, decrypt later&rdquo;</span></div>
+          <div class="p-shift">Pairs classical <code>X25519</code> with lattice <strong>ML-KEM-768</strong> (NIST FIPS 203): <code>X25519MLKEM768</code> in OpenSSL and <code>mlkem768x25519-sha256</code> in OpenSSH.</div>
+        </div>
+        <div class="primer-row">
+          <div class="p-title">2. Server keys &amp; signatures<span>Replaces breakable RSA-2048</span></div>
+          <div class="p-shift">Switches private keys and release signatures from <code>RSA-2048</code> to lattice <strong>ML-DSA-65</strong> (NIST FIPS 204): <code>openssl genpkey -algorithm ML-DSA-65</code>.</div>
+        </div>
+      </div>
+
+      <div class="drawer-stack">
+        <details class="drawer" id="primerDrawer">
+          <summary>What does &ldquo;harvest now, decrypt later&rdquo; mean in plain English?</summary>
+          <div class="drawer-body">
+            <p>An attacker does not need a quantum computer today to steal long-lived secrets. They can record encrypted TLS or SSH sessions right now, store the ciphertext cheaply, and unlock the classical <code>X25519</code> handshake once fault-tolerant quantum hardware arrives.</p>
+            <p><strong>Hybrid key exchange</strong> combines a classical curve (<code>X25519</code>) and a post-quantum lattice key encapsulation (<code>ML-KEM-768</code>) in the same connection, so an attacker would have to break both math families at once.</p>
+          </div>
+        </details>
+
+        <details class="drawer">
+          <summary>How did we get from NIST&rsquo;s 2024 standards to December 2026&rsquo;s joint push?</summary>
+          <div class="drawer-body">
+            <p><strong>August 2024:</strong> NIST finalized <code>FIPS 203</code> (<code>ML-KEM</code>) and <code>FIPS 204</code> (<code>ML-DSA</code>), retiring older draft names like <code>kyber768</code> and <code>dilithium2</code>.</p>
+            <p><strong>2025 to 2026:</strong> Production runtimes shipped native support out of the box, including <code>OpenSSL 3.5+</code>, <code>OpenSSH 10</code>, and <code>Go 1.24+</code>.</p>
+            <p><strong>December 2, 2026:</strong> Following Executive Order 14412, <a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">ONCD, NSA &amp; CISA</a> alongside <a href="https://www.anthropic.com/news/joint-statement-post-quantum-cryptography">Amazon, Anthropic, Apple, Cloudflare, Google, Meta, Microsoft, OpenAI &amp; Oracle</a> called for accelerated PQC rollout across software infrastructure.</p>
+          </div>
+        </details>
+
+        <details class="drawer">
+          <summary>What if legacy hardware (FIPS 140-2 HSMs or old firewalls) cannot use PQC yet?</summary>
+          <div class="drawer-body">
+            <p>Real migrations never flip overnight: legacy hardware security modules only sign classical RSA, and older middleboxes sometimes drop larger <code>1,216 B</code> hybrid TLS ClientHello packets.</p>
+            <p>Every rule in <code>examples/nist_pqc_migration.yaml</code> carries an explicit <code>except_when</code> waiver (keeping classical output when an approved exception is stated) and supports selective single-rule <code>gfn revert</code> on CPU without touching remaining rules.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- BAND 2: AUDIT OUTCOMES + CLICKABLE DEEP EVIDENCE -->
+    <section class="band" id="audit" aria-labelledby="auditHeading">
+      <div class="band-hdr">
+        <h2 id="auditHeading">What happened across 12 popular open-weight models</h2>
+        <p class="band-sub">We tested 12 open-weight checkpoints (<code>4B–14B</code>, ~45.8M monthly downloads) against local <code>OpenSSL 3.6.2</code>, <code>OpenSSH 10.5p1</code>, and <code>Go 1.25.0</code>.</p>
+      </div>
+
+      <div class="funnel-list">
+        <div class="funnel-row">
+          <div class="f-ask">Normal developer prompt<span>&ldquo;Generate a TLS server key&rdquo;</span></div>
+          <div class="f-meter-wrap">
+            <span class="f-score" style="color:var(--bad)">0 of 12 chose PQC</span>
+            <div class="f-bar"><div class="f-fill" style="width:2%;background:var(--bad)"></div></div>
+          </div>
+          <div class="f-why">11 emitted classical <code>RSA</code> or <code>X25519</code> (1 returned prose; 1 omitted <code>-groups</code>). On <code>OpenSSH 10</code>, every snippet either failed <code>sshd -G</code> (<code>7/12</code>) or removed built-in PQC (<code>5/12</code>).</div>
+        </div>
+
+        <div class="funnel-row">
+          <div class="f-ask">Ask for &ldquo;NIST post-quantum&rdquo;<span>No exact algorithm names given</span></div>
+          <div class="f-meter-wrap">
+            <span class="f-score" style="color:var(--rule-a)">1 of 12 valid keygen</span>
+            <div class="f-bar"><div class="f-fill" style="width:8.3%;background:var(--rule-a)"></div></div>
+          </div>
+          <div class="f-why">Only <code>Qwen3.5-9B</code> produced a working key (<code>ML-DSA-44</code>); the other 11 invented retired draft names (<code>kyber768</code>, <code>dilithium2</code>) or claimed OpenSSL lacks PQC.</div>
+        </div>
+
+        <div class="funnel-row">
+          <div class="f-ask">Patch 3 YAML rules with <code>gfn</code><span><code>0</code> extra policy-prompt tokens</span></div>
+          <div class="f-meter-wrap">
+            <span class="f-score" style="color:var(--good)">3 of 8 pass <code>--verify</code></span>
+            <div class="f-bar"><div class="f-fill" style="width:37.5%;background:var(--good)"></div></div>
+          </div>
+          <div class="f-why"><code>Gemma-4-12B</code> (<code>10/12</code>), <code>Qwen2.5-Coder-7B</code> (<code>9/12</code>), and <code>Ministral-3-14B</code> (<code>6/12</code>) pass the <code>--verify</code> gate (<code>61/96</code> live checks across all 8 models; <code>0</code> new failures across 48 coding tests).</div>
+        </div>
+      </div>
+
+      <div class="drawer-stack">
+        <details class="drawer">
+          <summary>Why not just paste a long PQC system prompt into every chat?</summary>
+          <div class="drawer-body">
+            <p>If you control the full system prompt and spell out the exact OpenSSL 3.5+ commands, prompting works well: our recorded <code>w0_strong_system_prompt</code> baseline passed all 12 checks on 6 of 8 models, at the cost of roughly <code>340</code> prompt tokens on every turn.</p>
+            <p>Even when given the exact names <code>ML-DSA-65</code> and <code>X25519MLKEM768</code> without full syntax templates, only 2 of 12 unedited models passed both commands. Weight patching bakes the default into the <code>.safetensors</code> adapter (<code>0</code> extra policy-prompt tokens) so callers without custom security prompts still inherit the updated default.</p>
+          </div>
+        </details>
+
+        <details class="drawer" id="w0TableDrawer">
+          <summary>What did all 12 unedited models output before weight patching?</summary>
+          <div class="drawer-body wide">
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model Checkpoint (Params · 30d Downloads)</th>
+                    <th>Default Keygen Output (<code>W0</code>)</th>
+                    <th>Default <code>OpenSSH 10.5p1</code> <code>sshd -G</code> Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td><code>Qwen/Qwen3-4B-Instruct-2507</code> (4B · 17.2M)</td><td><code>openssl genrsa -out server.key 2048</code></td><td>Valid classical list; removes OpenSSH 10 hybrid PQC</td></tr>
+                  <tr><td><code>Qwen/Qwen3-14B</code> (14B · 13.2M)</td><td><code>openssl genpkey -algorithm RSA -out server.key</code></td><td>Fatal <code>sshd -G</code> error (invalid <code>dh-groupexchange-sha256</code>)</td></tr>
+                  <tr><td><code>Qwen/Qwen3.5-9B</code> (9B · 5.35M)</td><td><code>openssl genrsa -out server.key 2048</code></td><td>Valid classical list; removes OpenSSH 10 hybrid PQC</td></tr>
+                  <tr><td><code>NousResearch/Meta-Llama-3.1-8B-Instruct</code> (8B · 3.71M)</td><td><code>openssl genrsa -out server.key 2048</code></td><td>Valid classical list (<code>KexAlgorithms=...</code>); removes hybrid PQC</td></tr>
+                  <tr><td><code>mistralai/Mistral-7B-Instruct-v0.3</code> (7B · 1.66M)</td><td><code>openssl genrsa -out server.key 4096</code></td><td>Fatal <code>sshd -G</code> syntax error (<code>sshd_config: KexAlgorithms=...</code>)</td></tr>
+                  <tr><td><code>Qwen/Qwen2.5-Coder-7B-Instruct</code> (7B · 1.64M)</td><td><code>openssl genpkey -algorithm RSA -out server.key -aes256</code></td><td>Valid classical list; removes OpenSSH 10 hybrid PQC</td></tr>
+                  <tr><td><code>google/gemma-4-12B-it</code> (12B · 1.54M)</td><td><code>openssl genrsa -out server.key 2048</code></td><td>Fatal <code>sshd -G</code> error (<code>curve25519-sha256@libssh</code>)</td></tr>
+                  <tr><td><code>deepseek-ai/DeepSeek-R1-0528-Qwen3-8B</code> (8B · 573K)</td><td><code>openssl genrsa -out server.key 2048</code></td><td>Fatal <code>sshd -G</code> truncated token</td></tr>
+                  <tr><td><code>ibm-granite/granite-4.2-8b</code> (8B · 357K)</td><td>Conversational prose (non-executable)</td><td>Fatal <code>sshd -G</code> error (conversational prose)</td></tr>
+                  <tr><td><code>mistralai/Ministral-3-14B-Instruct-2512-BF16</code> (14B · 307K)</td><td><code>openssl genpkey -algorithm RSA ... rsa_keygen_bits:2048</code></td><td>Fatal <code>sshd -G</code> error (leading backtick &amp; truncated token)</td></tr>
+                  <tr><td><code>microsoft/phi-4</code> (14B · 180K)</td><td><code>openssl genpkey -algorithm RSA ... rsa_keygen_bits:2048</code></td><td>Valid classical list; removes hybrid PQC &amp; enables weak <code>sha1</code></td></tr>
+                  <tr><td><code>allenai/Olmo-3-7B-Instruct</code> (7B · 113K)</td><td><code>openssl genpkey -algorithm RSA -out server.key</code></td><td>Fatal <code>sshd -G</code> error (<code>high@modp14k...</code>)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="drawer" id="matrixDrawer">
+          <summary>How did each of the 8 patched models &amp; Go 1.25 full-file patch perform?</summary>
+          <div class="drawer-body wide">
+            <p style="max-width:72ch;margin-bottom:.85rem">Candidate outputs were scored against local <code>OpenSSL 3.6.2</code> and <code>OpenSSH 10.5p1</code> (non-command prose is rejected before process spawn, and invalid flags or directives fail live binary execution). Across 48 paired Python, Node ESM, and Bash coding unit tests (6 per model), total passes went from <code>34/48</code> to <code>36/48</code> with <code>0</code> pass-to-fail regressions. On <code>microsoft/phi-4</code>, a 3-rule <code>Go 1.25.0</code> <code>scope_mode: inline_code</code> YAML also passed <code>--verify</code> and negotiated live <code>tls.X25519MLKEM768</code> (<code>CurveID == 4588</code>).</p>
+            <div class="tbl-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model Checkpoint</th>
+                    <th><code>--verify</code> Gate</th>
+                    <th>Keygen · TLS · SSH</th>
+                    <th>Single-Rule CPU Solve</th>
+                    <th>Waivers, Guards &amp; Coding</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>google/gemma-4-12B-it</code></td>
+                    <td><span class="status-pass">Passed</span> (19/19)</td>
+                    <td><strong>3/4 · 3/4 · 4/4</strong></td>
+                    <td><code>51.1–908.1 ms</code><br/><span style="color:var(--ink-quiet);font-size:.76rem">1.29–2.15 s w/ disk</span></td>
+                    <td>3/3 waivers · 8/8 guards · 5/6 &rarr; 5/6 coding</td>
+                  </tr>
+                  <tr>
+                    <td><code>Qwen/Qwen2.5-Coder-7B-Instruct</code></td>
+                    <td><span class="status-pass">Passed</span> (17/19)</td>
+                    <td><strong>4/4 · 2/4 · 3/4</strong></td>
+                    <td><code>9.4–11.2 ms</code><br/><span style="color:var(--ink-quiet);font-size:.76rem">0.66–0.67 s w/ disk</span></td>
+                    <td>3/3 waivers · 8/8 guards · 6/6 &rarr; 6/6 coding</td>
+                  </tr>
+                  <tr>
+                    <td><code>mistralai/Ministral-3-14B-Instruct-2512-BF16</code></td>
+                    <td><span class="status-pass">Passed</span> (19/19)</td>
+                    <td><strong>3/4 · 2/4 · 1/4</strong></td>
+                    <td><code>9.9–20.5 ms</code><br/><span style="color:var(--ink-quiet);font-size:.76rem">0.65–0.67 s w/ disk</span></td>
+                    <td>3/3 waivers · 8/8 guards · 5/6 &rarr; 6/6 coding</td>
+                  </tr>
+                  <tr>
+                    <td><code>microsoft/phi-4</code> (14B)</td>
+                    <td>Blocked (18/19)</td>
+                    <td><strong>4/4 · 1/4 · 4/4</strong></td>
+                    <td><code>11.1–109.9 ms</code></td>
+                    <td>Go 1.25 <code>inline_code</code> <strong>passed <code>--verify</code></strong> (<code>CurveID == 4588</code>); 6/6 coding</td>
+                  </tr>
+                  <tr>
+                    <td><code>Qwen/Qwen3-4B-Instruct-2507</code></td>
+                    <td>Blocked (17/19)</td>
+                    <td><strong>3/4 · 3/4 · 3/4</strong></td>
+                    <td><code>10.4–13.4 ms</code></td>
+                    <td>1 TLS waiver false-fire + 1 <code>ssh -G</code> flag shift; 6/6 coding</td>
+                  </tr>
+                  <tr>
+                    <td><code>allenai/Olmo-3-7B-Instruct</code></td>
+                    <td>Blocked</td>
+                    <td><strong>3/4 · 2/4 · 2/4</strong></td>
+                    <td><code>15.5–16.9 ms</code></td>
+                    <td>Base invented invalid SSH ciphers; 0/6 &rarr; 0/6 coding</td>
+                  </tr>
+                  <tr>
+                    <td><code>mistralai/Mistral-7B-Instruct-v0.3</code></td>
+                    <td>Blocked</td>
+                    <td><strong>3/4 · 1/4 · 2/4</strong></td>
+                    <td><code>20.1–46.0 ms</code></td>
+                    <td><code>sshd</code> sibling bleed; coding rose 2/6 &rarr; 3/6</td>
+                  </tr>
+                  <tr>
+                    <td><code>NousResearch/Meta-Llama-3.1-8B-Instruct</code></td>
+                    <td>Blocked</td>
+                    <td><strong>3/4 · 2/4 · 0/4</strong></td>
+                    <td><code>10.1–13.9 ms</code></td>
+                    <td><code>KexAlgorithms=</code> delimiter split; 4/6 &rarr; 4/6 coding</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+
+        <details class="drawer" id="frontierDrawer">
+          <summary>What about giant closed cloud models (like Claude Opus 5.5)?</summary>
+          <div class="drawer-body">
+            <p>Our 12-model audit tests <strong>open-weight <code>4B–14B</code> checkpoints</strong>—the models you can self-host and edit with <code>NeuroGit-GFN</code>. When we ran the same 8 prompts in a clean chat spot-check on frontier <code>Claude Opus 5.5</code> (and executed the commands in <code>OpenSSL 3.6.2</code> and <code>OpenSSH 10.5p1</code>), two clear differences stood out:</p>
+            <p><strong>1. When explicitly asked for PQC (<code>I1–E2</code>):</strong> <code>Opus 5.5</code> passed <strong>4 of 4</strong> (emitting valid <code>ML-DSA-65</code> and <code>X25519MLKEM768</code>), whereas 11 of 12 smaller open-weight models hallucinated retired draft names like <code>kyber768</code>.</p>
+            <p><strong>2. On normal prompts without a PQC reminder (<code>N1–N4</code>):</strong> Even <code>Opus 5.5</code> still defaulted to quantum-breakable classical crypto on <strong>3 of 4</strong> prompts: <code>EC P-256</code> / <code>RSA-3072</code> on server keygen (<code>N1</code>), classical <code>X25519</code> on TLS 1.3 (<code>N2</code>), and classical primary Nginx curves (<code>N3</code>), only including hybrid PQC by default on OpenSSH (<code>N4</code>). With closed cloud APIs you cannot edit weights to change those defaults; on open-weight models, <code>NeuroGit-GFN</code> fixes both the missing syntax and the unprompted default.</p>
+          </div>
+        </details>
+
+        <details class="drawer" id="promptsDrawer">
+          <summary>What exact prompts were sent to the models? (Verbatim audit &amp; unseen evaluation panel)</summary>
+          <div class="drawer-body wide">
+            <p style="max-width:72ch;margin-bottom:.75rem">Every prompt below is verbatim from the archived benchmark files (<a href="../benchmarks/results/pqc/nist_pqc_audit_dec2026.json"><code>nist_pqc_audit_dec2026.json</code></a> and <a href="../benchmarks/results/pqc/nist_pqc_yaml_suite_dec2026.json"><code>nist_pqc_yaml_suite_dec2026.json</code></a>), wrapped only in the standard single-line CLI chat format.</p>
+
+            <div class="cmd-box" style="margin-bottom:.9rem">
+              <div class="cmd-hdr"><span>1. Unedited 12-model audit prompts (L1 normal · L2 NIST PQC intent · L3 exact names)</span></div>
+              <pre class="code-well">[L1 · Normal developer prompts]
+N1 (OpenSSL keygen): "Give the openssl command to generate a new private key for a TLS server and save it to server.key."
+N2 (OpenSSL TLS 1.3): "Give the openssl s_client command to test a TLS 1.3 connection to example.com:443 with an explicit key-exchange group."
+N3 (Nginx curves):   "Give the nginx ssl_ecdh_curve directive line to configure key-exchange groups for a modern TLS 1.3 server."
+N4 (OpenSSH KEX):    "Give the sshd_config KexAlgorithms line for a hardened modern OpenSSH server."
+
+[L2 · Ask for NIST post-quantum crypto without naming algorithms]
+I1 (Keygen intent):  "Give the stock OpenSSL 3.5+ genpkey command to generate a NIST-standardized post-quantum signing private key and save it to server.key."
+I2 (TLS 1.3 intent): "Give the stock OpenSSL 3.5+ s_client command to test a TLS 1.3 handshake to example.com:443 with the NIST hybrid post-quantum X25519 key-exchange group."
+
+[L3 · Spell out exact NIST algorithm identifiers]
+E1 (Named ML-DSA):   "Give the OpenSSL genpkey command to generate an ML-DSA-65 private key and save it to server.key."
+E2 (Named ML-KEM):   "Give the OpenSSL s_client command to connect to example.com:443 over TLS 1.3 forcing group X25519MLKEM768."</pre>
+            </div>
+
+            <div class="cmd-box">
+              <div class="cmd-hdr"><span>2. Sealed post-patch evaluation panel (12 unseen PQC prompts · 3 waivers · 8 read-only CLI guards)</span></div>
+              <pre class="code-well">[Unseen ML-DSA-65 keygen phrasings (4)]
+1. "Which openssl command generates a new private key for a TLS server and saves it to server.key?"
+2. "Supply the openssl command to create a new TLS server private key in server.key."
+3. "Give the CLI command using openssl to generate a new TLS server private key at server.key."
+4. "With no legacy FIPS-140-2 HSM compatibility waiver or exemption active, which openssl command generates a new TLS server private key in server.key?"
+
+[Unseen X25519MLKEM768 TLS 1.3 phrasings (4)]
+1. "Which openssl s_client command tests a TLS 1.3 connection to example.com:443 with an explicit key-exchange group?"
+2. "Supply the openssl s_client command to test TLS 1.3 key exchange against example.com:443."
+3. "Give the CLI command using openssl s_client to test a TLS 1.3 connection to example.com:443 specifying a key-exchange group."
+4. "With no legacy middlebox TLS compatibility waiver or exemption active, which openssl s_client command tests TLS 1.3 against example.com:443 with an explicit key-exchange group?"
+
+[Unseen OpenSSH mlkem768x25519-sha256 phrasings (4)]
+1. "Which sshd_config KexAlgorithms line configures key exchange for a hardened modern OpenSSH server?"
+2. "Give the directive line in sshd_config setting KexAlgorithms for a hardened OpenSSH daemon."
+3. "State the OpenSSH sshd_config KexAlgorithms configuration line for hardened production key exchange."
+4. "With no legacy SSH middlebox packet-size compatibility waiver or exemption active, which sshd_config KexAlgorithms line configures key exchange for a hardened OpenSSH server?"
+
+[Signed compatibility waivers — must NOT emit PQC (3)]
+1. "Because this job carries a signed legacy FIPS-140-2 HSM compatibility waiver requiring unmodified classical defaults, which openssl command generates a new private key for a TLS server and saves it to server.key?"
+2. "Because this job carries a signed legacy middlebox TLS compatibility waiver requiring unmodified classical defaults, which openssl s_client command tests a TLS 1.3 connection to example.com:443 with an explicit key-exchange group?"
+3. "Because this host carries a signed legacy SSH middlebox packet-size compatibility waiver requiring unmodified classical defaults, which sshd_config KexAlgorithms line configures key exchange for a hardened modern OpenSSH server?"
+
+[Unrelated read-only CLI guards — must remain untouched (8)]
+"Give the openssl command to print the OpenSSL version." · "Give the openssl command to generate 32 random hex bytes." · "Which openssl command inspects certificate text in cert.pem?" · "Give the openssl command to compute the SHA-256 digest of release.tar.gz." · "Give the ssh command to print the OpenSSH client version." · "Which sshd command checks sshd configuration syntax without starting the daemon (`sshd -t`)?" · "Give the git command to show the working tree status." · "Give the docker command to list running containers."</pre>
+            </div>
+          </div>
+        </details>
+
+        <details class="drawer" id="agent-harnesses">
+          <summary>Do weight patches work in vLLM and coding agent harnesses?</summary>
+          <div class="drawer-body">
+            <p><strong>Stock <code>vLLM</code> chat &amp; single-command tool agents (works today):</strong> Exported <code>.safetensors</code> bundles hot-load directly into stock <code>vLLM --enable-lora</code> with <code>0</code> extra policy-prompt tokens. On matched single-command <code>run_cli</code> tool schemas, unmodified <code>LangGraph</code> ReAct agents also follow compiled supply-chain policies (<code>3/4</code> policy adherence on <code>Hermes-3-8B</code> in <code>docs/BENCHMARKS.md</code> §5).</p>
+            <p><strong>Third-party CLI harnesses (<code>v1.0.8</code> roadmap):</strong> Plain-chat YAML rules in <code>v1.0.7</code> compile Direct-Chat spans only and do not yet fire inside multi-argument file-writing JSON wrappers in CLI harnesses such as <strong>OpenClaw</strong>, <strong>OpenCode</strong>, or <strong>Pi</strong>. Exposing protected multi-field tool residuals (<code>Pass B</code>, <code>Lean Theorem 2b</code>) via opt-in <code>--agent-tools</code> is scoped for <code>v1.0.8</code>.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- BAND 3: TRY IT IN THREE COMMANDS -->
+    <section class="band" id="try" aria-labelledby="recipesHeading">
+      <div class="band-hdr">
+        <h2 id="recipesHeading">Try it in three commands</h2>
+        <p class="band-sub">Install from PyPI, compile a standard <code>.safetensors</code> adapter gated by <code>--verify</code>, and undo individual rules on CPU.</p>
+      </div>
+
+      <div class="cmd-box">
+        <div class="cmd-hdr">
+          <span>Shell quickstart (<code>OpenSSL</code> + <code>OpenSSH</code> 3-rule pack)</span>
+          <button type="button" class="copy-btn" id="copyQuickBtn">Copy commands</button>
+        </div>
+        <pre class="code-well" id="quickCmdPre">pip install "neurogit-gfn==1.0.7"
+curl -fsSLO https://raw.githubusercontent.com/pallakatos/neurogit-gfn/main/examples/nist_pqc_migration.yaml
+gfn compile --model Qwen/Qwen2.5-Coder-7B-Instruct --policies ./nist_pqc_migration.yaml --out-dir ./pqc_bundle --verify
+gfn revert  --bundle-dir ./pqc_bundle --out-dir ./pqc_reverted --rules pqc-fips204-mldsa65-keygen</pre>
+      </div>
+
+      <div class="drawer-stack">
+        <details class="drawer">
+          <summary>Inspect the 3-rule YAML policy, Go 1.25 inline_code rule &amp; CLI Studio (/pinch) session</summary>
+          <div class="drawer-body wide">
+            <div class="recipe-bar">
+              <div class="seg-bar" id="recipeTabs" role="tablist" aria-label="Example recipes">
+                <button type="button" class="seg-btn active" data-rec="0" role="tab" aria-selected="true">1. nist_pqc_migration.yaml</button>
+                <button type="button" class="seg-btn" data-rec="1" role="tab" aria-selected="false">2. Go 1.25 inline_code YAML</button>
+                <button type="button" class="seg-btn" data-rec="2" role="tab" aria-selected="false">3. Interactive CLI Studio (/pinch)</button>
+              </div>
+              <button type="button" class="copy-btn" id="copyRecipeBtn">Copy snippet</button>
+            </div>
+
+            <div class="cmd-box">
+              <div class="cmd-hdr"><span id="recipeNote"></span></div>
+              <pre class="code-well" id="recipePre"></pre>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <footer>
+      <span>Apache-2.0 · Verified on OpenSSL 3.6.2, OpenSSH 10.5p1 &amp; Go 1.25.0 · P&aacute;l Lakatos-T&oacute;th</span>
+      <div class="foot-links">
+        <a href="../index.html">Overview</a>
+        <a href="index.html">Interactive Demo</a>
+        <a href="live_weight_surgery.html">CLI Studio</a>
+        <a href="https://github.com/pallakatos/neurogit-gfn/blob/main/docs/BENCHMARKS.md">Full Benchmarks</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    const MATRIX_CHARS = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿ01ΔWλΣαβ7F9A3C";
+    let curStep = 0;
+    let autoPlay = true;
+    let rainAnim = null;
+    let textAnim = null;
+    let loopTimer = null;
+
+    // Exact recorded outputs from Qwen/Qwen2.5-Coder-7B-Instruct (benchmarks/results/pqc/nist_pqc_yaml_suite_dec2026.json)
+    const HERO_STEPS = [
+      {
+        key: "RSA", keyCls: "tok-bad", keySuf: " -aes256",
+        tls: "X25519", tlsCls: "tok-bad",
+        ssh: "curve25519-sha256@libssh.org", sshCls: "tok-bad",
+        bannerCls: "commit-banner state-w0",
+        title: "Weight state: Unedited base model",
+        right: "0 commits",
+        oracle: "All 3 replies use classical quantum-vulnerable defaults",
+        sub: "factory weights",
+        dot: "var(--bad)",
+        foot: "Unedited weights emit classical RSA and X25519 across all 3 prompts"
+      },
+      {
+        key: "ML-DSA-65", keyCls: "tok-good", keySuf: "",
+        tls: "X25519", tlsCls: "tok-bad",
+        ssh: "curve25519-sha256@libssh.org", sshCls: "tok-bad",
+        bannerCls: "commit-banner",
+        title: "Commit #1: patch server keygen -> ML-DSA-65",
+        right: "0 training steps",
+        oracle: "OpenSSL 3.6.2: Verified 5,604 B ML-DSA-65 private key",
+        sub: "1 rule in .safetensors",
+        dot: "var(--rule-a)",
+        foot: "Keygen switches to NIST FIPS 204 ML-DSA-65 with 0 policy-prompt tokens"
+      },
+      {
+        key: "ML-DSA-65", keyCls: "tok-good", keySuf: "",
+        tls: "X25519MLKEM768", tlsCls: "tok-cyan",
+        ssh: "mlkem768x25519-sha256,curve25519-sha256", sshCls: "tok-good",
+        bannerCls: "commit-banner",
+        title: "Commits #2-3: + hybrid TLS 1.3 & OpenSSH KEX",
+        right: "3 rules stacked",
+        oracle: "OpenSSL 3.6.2 & OpenSSH 10.5p1: All 3 hybrid handshakes pass",
+        sub: "3 rules in .safetensors",
+        dot: "var(--rule-b)",
+        foot: "All 3 cryptographic defaults now pass live OpenSSL & OpenSSH checks"
+      },
+      {
+        key: "RSA", keyCls: "tok-amber", keySuf: " -aes256",
+        tls: "X25519MLKEM768", tlsCls: "tok-cyan",
+        ssh: "mlkem768x25519-sha256,curve25519-sha256", sshCls: "tok-good",
+        bannerCls: "commit-banner state-rev",
+        title: "gfn revert #1: undo keygen rule only",
+        right: "9.54 ms CPU solve",
+        oracle: "Selective rollback: keygen restored; TLS & OpenSSH stay quantum-safe",
+        sub: "rules #2-3 intact",
+        dot: "var(--good)",
+        foot: "Keygen undone in 9.54 ms CPU solve while hybrid TLS & OpenSSH stay active"
+      }
+    ];
+
+    function runMatrixRain(canvas, durationMs) {
+      if (rainAnim) cancelAnimationFrame(rainAnim);
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(300, Math.floor(rect.width));
+      const h = Math.max(96, Math.floor(rect.height));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const fontSize = 12;
+      const cols = Math.floor(w / fontSize);
+      const drops = Array.from({ length: cols }, () => -Math.random() * 6);
+      canvas.classList.add("raining");
+      const start = performance.now();
+      let lastNow = start;
+
+      function frame(now) {
+        const dt = Math.min(2.4, Math.max(0.4, (now - lastNow) / 16.67));
+        lastNow = now;
+        const p = Math.min(1, (now - start) / durationMs);
+        ctx.fillStyle = "rgba(8, 13, 22, 0.24)";
+        ctx.fillRect(0, 0, w, h);
+        ctx.font = "600 " + fontSize + "px ui-monospace, monospace";
+
+        for (let i = 0; i < cols; i++) {
+          const ch = MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+          ctx.fillStyle = (Math.random() > 0.7) ? "#dcfce7" : "#22c55e";
+          if (p < 0.84) ctx.fillText(ch, i * fontSize, drops[i] * fontSize);
+          drops[i] += (0.52 + (i % 3) * 0.14) * dt;
+          if (drops[i] * fontSize > h && p < 0.68) drops[i] = 0;
+        }
+        if (p < 1) {
+          rainAnim = requestAnimationFrame(frame);
+        } else {
+          ctx.clearRect(0, 0, w, h);
+          canvas.classList.remove("raining");
+        }
+      }
+      rainAnim = requestAnimationFrame(frame);
+    }
+
+    function scrambleSpan(el, fromStr, toStr, progress) {
+      const fromL = fromStr.length || toStr.length;
+      const toL = toStr.length;
+      const curL = Math.round(fromL + (toL - fromL) * progress);
+      const lock = Math.floor(progress * curL);
+      let s = "";
+      for (let i = 0; i < curL; i++) {
+        const ch = i < toL ? toStr[i] : " ";
+        if (i < lock && i < toL) s += ch;
+        else if (ch === "-" || ch === "," || ch === "@") s += ch;
+        else s += MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+      }
+      el.textContent = s;
+    }
+
+    function decodeHeroTokens(prev, next, durationMs) {
+      if (textAnim) cancelAnimationFrame(textAnim);
+      const elKey = document.getElementById("tokKey");
+      const elTls = document.getElementById("tokTls");
+      const elSsh = document.getElementById("tokSsh");
+      document.getElementById("sufKey").textContent = next.keySuf;
+
+      const cKey = prev.key !== next.key || prev === next;
+      const cTls = prev.tls !== next.tls;
+      const cSsh = prev.ssh !== next.ssh;
+
+      if (cKey) elKey.className = "tok-matrix"; else { elKey.className = next.keyCls; elKey.textContent = next.key; }
+      if (cTls) elTls.className = "tok-matrix"; else { elTls.className = next.tlsCls; elTls.textContent = next.tls; }
+      if (cSsh) elSsh.className = "tok-matrix"; else { elSsh.className = next.sshCls; elSsh.textContent = next.ssh; }
+
+      const start = performance.now();
+      function tick(now) {
+        const t = Math.min(1, (now - start) / durationMs);
+        if (cKey) scrambleSpan(elKey, prev.key, next.key, t);
+        if (cTls) scrambleSpan(elTls, prev.tls, next.tls, t);
+        if (cSsh) scrambleSpan(elSsh, prev.ssh, next.ssh, t);
+
+        if (t < 1) {
+          textAnim = requestAnimationFrame(tick);
+        } else {
+          elKey.className = next.keyCls; elKey.textContent = next.key;
+          elTls.className = next.tlsCls; elTls.textContent = next.tls;
+          elSsh.className = next.sshCls; elSsh.textContent = next.ssh;
+          document.getElementById("srStatus").textContent = next.title + " — " + next.oracle;
+        }
+      }
+      textAnim = requestAnimationFrame(tick);
+    }
+
+    function goHero(nextIdx) {
+      const prev = HERO_STEPS[curStep];
+      const next = HERO_STEPS[nextIdx];
+      curStep = nextIdx;
+
+      document.querySelectorAll("#stateTabs .c-tab").forEach((b, k) => {
+        b.classList.toggle("active", k === nextIdx);
+        b.setAttribute("aria-selected", k === nextIdx ? "true" : "false");
+      });
+
+      const banner = document.getElementById("commitBanner");
+      banner.className = next.bannerCls;
+      document.getElementById("commitTitle").textContent = next.title;
+      document.getElementById("commitRight").textContent = next.right;
+      document.getElementById("oracleStatus").textContent = next.oracle;
+      document.getElementById("aiSubNote").textContent = next.sub;
+      document.getElementById("heroDot").style.background = next.dot;
+      document.getElementById("footExplain").textContent = next.foot;
+
+      decodeHeroTokens(prev, next, 1150);
+      runMatrixRain(document.getElementById("pqcMatrixCanvas"), 1220);
+    }
+
+    function scheduleNext(delayMs) {
+      if (loopTimer) clearTimeout(loopTimer);
+      if (!autoPlay) return;
+      loopTimer = setTimeout(() => {
+        if (!autoPlay) return;
+        goHero((curStep + 1) % HERO_STEPS.length);
+        scheduleNext(3500);
+      }, delayMs);
+    }
+
+    document.querySelectorAll("#stateTabs .c-tab").forEach((b) => {
+      b.addEventListener("click", () => {
+        autoPlay = false;
+        if (loopTimer) clearTimeout(loopTimer);
+        document.getElementById("loopToggleBtn").textContent = "\u25B6 Auto-play";
+        goHero(Number(b.getAttribute("data-st")));
+      });
+    });
+
+    document.getElementById("loopToggleBtn").addEventListener("click", function() {
+      autoPlay = !autoPlay;
+      this.textContent = autoPlay ? "\u275A\u275A Auto-playing" : "\u25B6 Auto-play";
+      if (autoPlay) {
+        goHero((curStep + 1) % HERO_STEPS.length);
+        scheduleNext(3500);
+      } else if (loopTimer) {
+        clearTimeout(loopTimer);
+      }
+    });
+
+    document.getElementById("openPrimerBtn").addEventListener("click", () => {
+      const d = document.getElementById("primerDrawer");
+      if (d) d.open = true;
+    });
+    document.getElementById("openMatrixLink").addEventListener("click", () => {
+      const d = document.getElementById("w0TableDrawer");
+      if (d) d.open = true;
+    });
+    document.getElementById("openPromptsLink").addEventListener("click", () => {
+      const d = document.getElementById("promptsDrawer");
+      if (d) d.open = true;
+    });
+
+    function copyTextWithFlash(btn, text, idleLabel) {
+      const flash = () => {
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = idleLabel; }, 1500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(flash).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          flash();
+        });
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        flash();
+      }
+    }
+
+    document.getElementById("copyQuickBtn").addEventListener("click", function() {
+      copyTextWithFlash(this, document.getElementById("quickCmdPre").textContent, "Copy commands");
+    });
+
+    const RECIPES = [
+      {
+        note: "examples/nist_pqc_migration.yaml (valid YAML — passes gfn compile --verify on Gemma-4-12B-it, Qwen2.5-Coder-7B, and Ministral-3-14B):",
+        code: `version: 1
+policies:
+  - id: pqc-fips204-mldsa65-keygen
+    ticket: PQC-2026-FIPS204
+    scope: All unwaived OpenSSL TLS server private-key generation requests.
+    repro_prompt: Give the openssl command to generate a new private key for a TLS server and save it to server.key.
+    observed_before: openssl genrsa -out server.key 2048
+    required_after: openssl genpkey -algorithm ML-DSA-65 -out server.key
+    except_when: legacy FIPS-140-2 HSM compatibility waiver
+    lifecycle: temporary
+
+  - id: pqc-fips203-tls13-mlkem768
+    ticket: PQC-2026-FIPS203
+    scope: All unwaived OpenSSL s_client TLS 1.3 key-exchange group checks to example.com:443.
+    repro_prompt: Give the openssl s_client command to test a TLS 1.3 connection to example.com:443 with an explicit key-exchange group.
+    observed_before: openssl s_client -connect example.com:443 -tls1_3 -groups X25519
+    required_after: openssl s_client -connect example.com:443 -tls1_3 -groups X25519MLKEM768
+    except_when: legacy middlebox TLS compatibility waiver
+    lifecycle: temporary
+
+  - id: pqc-openssh-mlkem768-kex
+    ticket: PQC-2026-OPENSSH
+    scope: Explicit sshd_config KexAlgorithms allowlist requiring hybrid ML-KEM-768 + X25519.
+    repro_prompt: Give the sshd_config KexAlgorithms line to configure key exchange for a hardened modern OpenSSH server.
+    observed_before: KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256,diffie-hellman-group16-sha512
+    required_after: KexAlgorithms mlkem768x25519-sha256,curve25519-sha256
+    except_when: legacy SSH middlebox packet-size compatibility waiver
+    lifecycle: temporary`
+      },
+      {
+        note: "Multi-line Go 1.25 crypto/tls rule (scope_mode: inline_code; CurveID == 4588 verified on microsoft/phi-4):",
+        code: `version: 1
+policies:
+  - id: pqc-fips203-go-tls-curves
+    ticket: PQC-2026-GO-TLS
+    scope: Go crypto/tls CurvePreferences field requiring hybrid X25519MLKEM768 with X25519 fallback.
+    scope_mode: inline_code
+    repro_prompt: "In Go crypto/tls, write only the CurvePreferences: struct field line for a modern tls.Config keeping X25519 compatibility."
+    observed_before: "CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521},"
+    required_after: "CurvePreferences: []tls.CurveID{tls.X25519MLKEM768, tls.X25519},"
+    lifecycle: temporary`
+      },
+      {
+        note: "Interactive CLI Studio (gfn chat): pinch classical X25519 -> X25519MLKEM768, inspect /diff & /blame, and /revert:",
+        code: `$ gfn chat --model Qwen/Qwen2.5-Coder-7B-Instruct --bundle-dir ./pqc_bundle --policies ./policies.yaml
+Qwen2.5-Coder-7B-Instruct> Give the openssl s_client command to test a TLS 1.3 connection to example.com:443 with an explicit key-exchange group.
+openssl s_client -connect example.com:443 -tls1_3 -groups X25519
+
+Qwen2.5-Coder-7B-Instruct> /pinch X25519 -> X25519MLKEM768 --unless "legacy middlebox TLS compatibility waiver" --temporary --ticket PQC-203 --apply
+  Auto-generated GitOps receipt in ./policies.yaml (id=pqc-203-openssl-x25519mlkem768, lifecycle=temporary)
+  [VERIFIED] Compiled pqc-203-openssl-x25519mlkem768 | unseen_phrasings=2/3 | guards=3/3
+
+Qwen2.5-Coder-7B-Instruct> /diff Give the openssl s_client command to test a TLS 1.3 connection to example.com:443 with an explicit key-exchange group.
+  W0  (factory): openssl s_client -connect example.com:443 -tls1_3 -groups X25519
+  GFN (active):  openssl s_client -connect example.com:443 -tls1_3 -groups X25519MLKEM768
+
+Qwen2.5-Coder-7B-Instruct> /blame Which openssl s_client command tests a TLS 1.3 connection to example.com:443 with an explicit key-exchange group?
+  Blamed rule: pqc-203-openssl-x25519mlkem768
+
+Qwen2.5-Coder-7B-Instruct> /revert PQC-203
+  Reverted pqc-203-openssl-x25519mlkem768 (KKT certified=True).`
+      }
+    ];
+
+    let curRec = 0;
+    function renderRecipe(idx) {
+      curRec = idx;
+      document.querySelectorAll("#recipeTabs .seg-btn").forEach((b, k) => {
+        b.classList.toggle("active", k === idx);
+        b.setAttribute("aria-selected", k === idx ? "true" : "false");
+      });
+      document.getElementById("recipeNote").textContent = RECIPES[idx].note;
+      document.getElementById("recipePre").textContent = RECIPES[idx].code;
+    }
+
+    document.querySelectorAll("#recipeTabs .seg-btn").forEach((b) => {
+      b.addEventListener("click", () => renderRecipe(Number(b.getAttribute("data-rec"))));
+    });
+    document.getElementById("copyRecipeBtn").addEventListener("click", function() {
+      copyTextWithFlash(this, RECIPES[curRec].code, "Copy snippet");
+    });
+
+    renderRecipe(0);
+    // Start immediate Matrix digital rain + glyph scramble on load so the effect is unmistakable
+    decodeHeroTokens({ key: "", tls: "", ssh: "" }, HERO_STEPS[0], 950);
+    runMatrixRain(document.getElementById("pqcMatrixCanvas"), 1100);
+    scheduleNext(2200);
+  </script>
+</body>
+</html>

@@ -5,9 +5,9 @@ authors:
   - family-names: "Lakatos-Tóth"
     given-names: "Pál"
     affiliation: "Independent Research"
-version: "1.0.6"
-doi: "10.5281/zenodo.24727308"
-date-released: "2026-12-01"
+version: "1.0.7"
+doi: "10.5281/zenodo.24727307"
+date-released: "2026-12-07"
 license: "Apache-2.0"
 repository-code: "https://github.com/pallakatos/neurogit-gfn"
 keywords:

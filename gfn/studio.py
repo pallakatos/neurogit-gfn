@@ -10,6 +10,7 @@ from pathlib import Path
 
 import torch
 
+from gfn import __version__
 from gfn.authoring import (
     PolicyReceipt,
     compile_policy_book,
@@ -31,6 +32,19 @@ from gfn.harness import (
 
 def _cmd_compile(args: argparse.Namespace) -> int:
     pol_path = Path(args.policies)
+    if args.verify and pol_path.suffix.lower() not in (".yaml", ".yml"):
+        print(
+            json.dumps(
+                {
+                    "status": "unsupported_verify_format",
+                    "passed": False,
+                    "error": "--verify requires a declarative policies.yaml file.",
+                },
+                indent=2,
+            )
+        )
+        return 2
+
     model, tok, dev = load_causal_lm(args.model, dtype=torch.bfloat16, local_only=args.local_only)
     harness = DirectChatHarness(tok, model, args.model)
 
@@ -63,7 +77,11 @@ def _cmd_revert(args: argparse.Namespace) -> int:
     bundle = GFNBundle.load(Path(args.bundle_dir))
     out_dir = Path(args.out_dir) if args.out_dir else Path(args.bundle_dir)
     remove_set = set(args.rules)
-    _, rep = bundle.revert_rules(remove_set, persist_dir=out_dir)
+    try:
+        _, rep = bundle.revert_rules(remove_set, persist_dir=out_dir)
+    except ValueError as exc:
+        print(json.dumps({"status": "error", "error": str(exc)}, indent=2))
+        return 2
     if args.policies:
         p_yaml = Path(args.policies)
         if p_yaml.exists():
@@ -345,9 +363,10 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 for l_i, w_c in w0_all.items():
                     backbone.get_ffn_proj(layers[l_i]).weight.copy_(w_c.to(torch.bfloat16).to(dev))
             bundle = None
+            receipts.clear()
             pending_receipt = None
             pending_choices.clear()
-            print("  Restored model weights to factory W0 and cleared active bundle.")
+            print("  Restored in-memory model weights to factory W0 for this session (disk bundle/YAML unchanged).")
             continue
         if line == "/pinch apply":
             if pending_receipt is None:
@@ -371,6 +390,8 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             try:
                 parsed = parse_pinch_command(line)
             except ValueError as exc:
+                pending_receipt = None
+                pending_choices.clear()
                 print(f"  {exc}")
                 continue
             try:
@@ -386,12 +407,17 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                     scope_choice=parsed["scope_choice"],
                 )
             except ValueError as exc:
+                pending_receipt = None
+                pending_choices.clear()
                 print(f"  [UNSUPPORTED] {exc}")
                 continue
             if prop.status in ("unsupported", "observed_no_op"):
+                pending_receipt = None
+                pending_choices.clear()
                 print(f"  [{prop.status.upper()}] {prop.message}")
                 continue
             if prop.status == "needs_scope":
+                pending_receipt = None
                 pending_choices = {k: r for k, _desc, r in prop.scope_choices}
                 print(f"  [NEEDS SCOPE] {prop.message}")
                 for opt_k, opt_desc, _r in prop.scope_choices:
@@ -399,6 +425,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 print("  Confirm with `/pinch choose A` or `/pinch choose B`.")
                 continue
             assert prop.receipt is not None
+            pending_choices.clear()
             pending_receipt = prop.receipt
             print(f"  [PREVIEW] id={pending_receipt.id} | lifecycle={pending_receipt.lifecycle}")
             print(f"    scope: {pending_receipt.scope}")
@@ -414,11 +441,25 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             else:
                 print("  Run `/pinch apply` to write policies.yaml and run automated CI verification.")
             continue
-        if line.startswith("/revert "):
+        if line == "/revert" or line.startswith("/revert "):
             if bundle is None:
                 print("  No bundle loaded.")
                 continue
-            rid = line.split(maxsplit=1)[1].strip()
+            parts_rev = line.split(maxsplit=1)
+            active_ids = list(bundle.active_rule_ids)
+            if len(parts_rev) < 2 or not parts_rev[1].strip():
+                print(f"  Usage: /revert <rule_id> | active rules: {active_ids}")
+                continue
+            raw_rid = parts_rev[1].strip()
+            if raw_rid in active_ids:
+                rid = raw_rid
+            else:
+                pref_matches = [aid for aid in active_ids if aid.lower().startswith(raw_rid.lower())]
+                if len(pref_matches) == 1:
+                    rid = pref_matches[0]
+                else:
+                    print(f"  [ERROR] Unknown or ambiguous rule {raw_rid!r}; active rules: {active_ids}")
+                    continue
             bundle, rep = bundle.revert_rules({rid}, persist_dir=bundle_dir_work)
             bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
             receipts = [r for r in receipts if r.id != rid]
@@ -454,6 +495,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="gfn", description="NeuroGit-GFN Neural Policy Compiler & Version Control CLI")
+    parser.add_argument("-V", "--version", action="version", version=f"gfn {__version__}")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_comp = sub.add_parser("compile", help="Compile policies.yaml (or JSON specs) into a verified PEFT + KKT bundle")

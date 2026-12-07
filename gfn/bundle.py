@@ -212,6 +212,8 @@ class GFNBundle:
         if persist_dir is not None:
             t_d = time.perf_counter()
             reverted.save(persist_dir, serving_dtype=serving_dtype)
+            for stale_ver_f in ("bundle.lock.json", "scorecard.json"):
+                (Path(persist_dir) / stale_ver_f).unlink(missing_ok=True)
             disk_ms = round(1000.0 * (time.perf_counter() - t_d), 3)
 
         report = {

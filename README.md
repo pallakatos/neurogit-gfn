@@ -10,6 +10,7 @@ Compile targeted updates into standard `.safetensors` weights without retraining
 
 <p align="center">
   <a href="https://pallakatos.github.io/neurogit-gfn/demo/"><strong>Live Demo</strong></a> ·
+  <a href="https://pallakatos.github.io/neurogit-gfn/demo/pqc.html"><strong>NIST PQC Audit</strong></a> ·
   <a href="https://github.com/pallakatos/neurogit-gfn/discussions"><strong>Discussions</strong></a> ·
   <a href="#when-to-use-gfn--operator-flow">When &amp; How to Use</a> ·
   <a href="#quickstart">Quickstart</a> ·
@@ -29,7 +30,7 @@ Compile targeted updates into standard `.safetensors` weights without retraining
   <img src="demo/same_agent_different_tool_call.svg" alt="Same task. Same agent. A different tool call." width="100%" />
 </p>
 
-> **Watch in your browser (no model download):** Open the [interactive replay](https://pallakatos.github.io/neurogit-gfn/demo/), or after cloning open [`demo/index.html`](demo/index.html) and [`demo/live_weight_surgery.html`](demo/live_weight_surgery.html) (*How the operator authors and retires a policy: separate Qwen/M4 recording*).
+> **Watch in your browser (no model download):** Open the [interactive replay](https://pallakatos.github.io/neurogit-gfn/demo/) or [NIST PQC audit](https://pallakatos.github.io/neurogit-gfn/demo/pqc.html), or after cloning open [`demo/index.html`](demo/index.html), [`demo/pqc.html`](demo/pqc.html), and [`demo/live_weight_surgery.html`](demo/live_weight_surgery.html) (*How the operator authors and retires a policy: separate Qwen/M4 recording*).
 
 ---
 
@@ -71,10 +72,10 @@ Requires Python `3.11+` (`Apple Silicon`, `CUDA`, or `CPU`). First run downloads
 ```bash
 # 1. Install from PyPI in a virtual environment (or git clone + pip install -e .):
 python3 -m venv .venv && source .venv/bin/activate
-python -m pip install neurogit-gfn==1.0.6
+python -m pip install neurogit-gfn==1.0.7
 
-# 2. Fetch the starter policy (or cp examples/axios_quarantine.yaml ./policies.yaml from a clone) and compile:
-curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.6/examples/axios_quarantine.yaml -o ./policies.yaml
+# 2. Fetch a starter policy (or cp examples/axios_quarantine.yaml ./policies.yaml from a clone) and compile:
+curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.7/examples/axios_quarantine.yaml -o ./policies.yaml
 gfn compile \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies ./policies.yaml \
@@ -121,6 +122,21 @@ curl -X POST http://127.0.0.1:8000/v1/load_lora_adapter \
 
 ---
 
+## Authoring `policies.yaml` (`4` Scope Modes & Fine-Tuned Models)
+
+You can generate `policies.yaml` interactively in `gfn chat` via `/pinch <old> -> <new> [--temporary] [--unless '<waiver>']`, or write human-reviewable YAML receipts directly (starter packs in [`examples/axios_quarantine.yaml`](examples/axios_quarantine.yaml) and [`examples/nist_pqc_migration.yaml`](examples/nist_pqc_migration.yaml)):
+
+| `scope_mode` | Use Case | Behavior |
+| :--- | :--- | :--- |
+| `standard` *(default)* | Standalone CLI commands, flags, SDK calls, or scalar values (`openssl`, `kubectl`, `chmod`, `git`, `aws`) | Automatically expands `repro_prompt` into unseen imperative and interrogative phrasings (`--verify` fail-closed). |
+| `inline_code` | Struct fields, config properties, or statements that also appear **inside multi-line source files** (`CurvePreferences: ...`) | Does not force end-of-turn so surrounding code can continue generating; accepts trailing `//` or `#` comments (compile/test generated files in CI). |
+| `category_default` | Category-level `npm` package swap (`axios -> got` when prompt never names `axios`) | Composes cleanly alongside `wildcard_package_suffix` rules. |
+| `wildcard_package_suffix` | Appends a registry or security flag across unseen single-package `npm install <pkg>` commands | Preserves arbitrary package names while appending the required suffix. |
+
+**Fine-tuned models & checkpoint upgrades:** Treat `policies.yaml` as portable source code and `./bundle` as a checkpoint-specific build artifact. `gfn` loads merged fine-tuned checkpoints directly (`--model /path/to/finetuned`; merge LoRA adapters first via `merge_and_unload()`); always re-run `gfn compile --verify` when `W0` weights or wrapper loader versions change (for example, untied multimodal wrappers such as `Mistral3ForConditionalGeneration` fixed in `1.0.7`) so both the `.safetensors` edit and `gfn revert` ledger match the active base weights.
+
+---
+
 ## What Works Today vs. Known Boundaries
 
 - **Tested today (validate per rule and model with `--verify`):** Short structured knowledge updates, package/flag changes, memorized-string suppression, compositional rules (`Monday + Tuesday`), and `<tool_call>` JSON arguments (across our 10-pillar enterprise suite, 20-rule target recall spans `15.0%–61.7%` across `1B–14B`), served through `PEFT`, `gfn export-merged`, or standard `vLLM` `/v1/chat/completions` (`--enable-lora`).
@@ -128,10 +144,12 @@ curl -X POST http://127.0.0.1:8000/v1/load_lora_adapter \
 
 ## Roadmap
 
+- **Schema-general coding-agent tool residuals (`v1.0.8` `--agent-tools`):** Extending `ToolCallCodec` beyond single-field `command` tools and exposing protected `<tool_call>` residuals (`Pass B`, `Lean Theorem 2b`) to declarative `policies.yaml` across multi-argument CLI coding harnesses (`OpenClaw`, `OpenCode`, `Pi`).
 - **Scaling rule capacity (`50–100+` simultaneous edits):** Expanding multi-rule packing capacity (especially on `<think>` reasoning models) while keeping collateral drift near zero and rollback in milliseconds.
 - **Larger & MoE model tiers (`30B–70B+`):** Extending frozen benchmarks beyond `1B–14B` dense checkpoints to larger open-weight dense and Mixture-of-Experts backbones ([Model Benchmark Board #2](https://github.com/pallakatos/neurogit-gfn/discussions/2)).
 - **Broader knowledge & multi-flag benchmarks:** Extending evaluation to multi-flag CLI alignment (such as `gh attestation`), multi-line structured edits, and broader factual knowledge suites.
 - **General `/pinch` slot & negation inference:** Generalizing `[A]`/`[B]` wildcard slot disambiguation beyond `npm` and improving semantic handling of negated-waiver clauses.
+- **Base-checkpoint `W0` fingerprinting & `gfn rebase --onto` ([#7](https://github.com/pallakatos/neurogit-gfn/issues/7)):** Recording a fast base-weight digest in `gfn_manifest.json` to catch drifted/fine-tuned checkpoints reusing the same `model_id`, paired with `gfn rebase --onto <checkpoint>` to replay `policies.yaml` onto updated weights.
 
 > **Vote or collaborate on the roadmap:** Tell us which track matters most for your stack in [Roadmap Discussion #3](https://github.com/pallakatos/neurogit-gfn/discussions/3)!
 
@@ -139,8 +157,8 @@ curl -X POST http://127.0.0.1:8000/v1/load_lora_adapter \
 
 - **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md):** repository layout, module-by-module guide (`authoring`, `harness`, `compiler`, `kkt`, `bundle`), and contributor workflow
 - **[`docs/CLI.md`](docs/CLI.md):** `/pinch` authoring, `policies.yaml` schema, `PEFT` and merged exports
-- **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md):** method comparison, `1B–14B` results across 10 models, Lean 4 proofs, and boundaries
+- **[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md):** method comparison, `1B–14B` results across 10+ models, Dec 2026 NIST PQC `12`-model `OpenSSL 3.6.2` / `OpenSSH 10.5p1` / `Go 1.25` audit, Lean 4 proofs, and boundaries
 - **[`BLOG_STORY.md`](BLOG_STORY.md) & [`PAPER.pdf`](PAPER.pdf):** the March 2026 `axios` story and 6-page research preprint
-- **Cite (`Zenodo`):** Preprint [`10.5281/zenodo.24727941`](https://doi.org/10.5281/zenodo.24727941) · Software [`10.5281/zenodo.24727308`](https://doi.org/10.5281/zenodo.24727308) *(see [`CITATION.cff`](CITATION.cff))*
-- **[`LICENSE`](LICENSE) & [`NOTICE`](NOTICE):** Apache-2.0 (`gfn` `1.0.6`; Gemma evaluations under Gemma Terms of Use)
+- **Cite (`Zenodo`):** Preprint [`10.5281/zenodo.24727941`](https://doi.org/10.5281/zenodo.24727941) · Software (all versions) [`10.5281/zenodo.24727307`](https://doi.org/10.5281/zenodo.24727307) *(see [`CITATION.cff`](CITATION.cff))*
+- **[`LICENSE`](LICENSE) & [`NOTICE`](NOTICE):** Apache-2.0 (`gfn` `1.0.7`; Gemma evaluations under Gemma Terms of Use)
 

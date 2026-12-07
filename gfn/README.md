@@ -1,4 +1,4 @@
-# `gfn` — Core NeuroGit-GFN Python Package (`1.0.6`)
+# `gfn` — Core NeuroGit-GFN Python Package (`1.0.7`)
 
 `gfn` compiles conditional, unconditional, multi-token, and compositional behavioral policies directly into standard Hugging Face `PEFT` `.safetensors` adapters (`adapter_model.safetensors` + `adapter_config.json`) paired with a self-contained float64 KKT commit ledger (`gfn_ledger.npz` + `gfn_manifest.json`) for millisecond selective policy retirement (`git revert`) and multi-layer counterfactual attribution (`git blame`) — with **zero gradient-descent steps** and **zero inference-time routing overhead**.
 

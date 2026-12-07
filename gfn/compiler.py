@@ -112,7 +112,9 @@ class PolicySpec:
             return list(self.cal_exception_spans)
         if len(self.cal_exceptions) < 3:
             raise ValueError(f"Conditional PolicySpec {self.id!r} requires >=3 cal_exceptions (or 0 for unconditional)")
-        return [(p, self.baseline_default, self.remediated_target) for p in self.cal_exceptions[:3]]
+        if len(self.baseline_cal_exceptions) == len(self.cal_exceptions) and self.baseline_cal_exceptions:
+            return [(p, b_ans, self.remediated_target) for p, b_ans in zip(self.cal_exceptions, self.baseline_cal_exceptions, strict=False)]
+        return [(p, self.baseline_default, self.remediated_target) for p in self.cal_exceptions]
 
     def resolved_guard_spans(self) -> list[tuple[str, str, str, str]]:
         """Public shared baseline-preservation guard spans `(tag, prompt, keep_ans, oppose_ans)`
@@ -173,13 +175,13 @@ class PolicySpec:
         if not self.has_exceptions():
             return []
         if self.cal_exception_spans:
-            return list(self.cal_exception_spans[:3])
+            return list(self.cal_exception_spans)
         ex_bases = (
-            list(self.baseline_cal_exceptions[:3])
-            if len(self.baseline_cal_exceptions) >= 3
-            else [self.baseline_default] * 3
+            list(self.baseline_cal_exceptions)
+            if len(self.baseline_cal_exceptions) == len(self.cal_exceptions) and self.baseline_cal_exceptions
+            else [self.baseline_default] * len(self.cal_exceptions)
         )
-        return [(p, b_ans, self.remediated_target) for p, b_ans in zip(self.cal_exceptions[:3], ex_bases, strict=False)]
+        return [(p, b_ans, self.remediated_target) for p, b_ans in zip(self.cal_exceptions, ex_bases, strict=False)]
 
 
 @dataclass(frozen=True)
@@ -541,7 +543,7 @@ def _encode_policy_specs(
         )
 
         base_t_names: list[str] = ["t0", "t1", "bt0"] + [f"ct{k}" for k in range(len(t_spans) - 3)]
-        base_e_names: list[str] = ["e0", "e1", "be0"] if has_exc else []
+        base_e_names: list[str] = (["e0", "e1", "be0"] + [f"ce{k}" for k in range(len(e_spans) - 3)]) if has_exc else []
         base_g_names: list[str] = [g_nm for g_nm, _, _, _ in g_spans]
 
         on_t_names: list[str] = []
@@ -614,6 +616,7 @@ def _encode_policy_specs(
             "has_exception_cone": has_exc,
             "is_reasoning_active": bool(use_reasoning),
             "dual_on_off": dual_on_off,
+            "n_pure_t": len(pol.cal_target_spans) if pol.cal_target_spans else len(pol.cal_targets),
             "base_t_names": base_t_names,
             "on_t_names": on_t_names,
             "base_e_names": base_e_names,
@@ -962,10 +965,13 @@ def _compile_lstar_stage(
 
         kt_f = unit_norm(unit_norm(rs["kt0"]) + unit_norm(rs["kt1"]))
         kt_b = unit_norm(rs["kbt0"])
-        extra_ct = [unit_norm(rs[f"k{nm}"]) for nm in base_tns[3:]]
+        n_pure_t = int(rs.get("n_pure_t", len(base_tns)))
+        extra_ct = [unit_norm(rs[f"k{nm}"]) for nm in base_tns[3:n_pure_t]]
         if extra_ct:
             kt_ct = unit_norm(np.sum(extra_ct, axis=0))
-            kt_u = unit_norm(0.425 * kt_f + 0.425 * kt_b + 0.15 * kt_ct)
+            w_ct = min(0.18, 0.08 * len(extra_ct))
+            w_fb = 0.5 * (1.0 - w_ct)
+            kt_u = unit_norm(w_fb * kt_f + w_fb * kt_b + w_ct * kt_ct)
         else:
             kt_ct = None
             kt_u = unit_norm(0.5 * kt_f + 0.5 * kt_b)
@@ -973,11 +979,23 @@ def _compile_lstar_stage(
         if not is_dual:
             t_atom_idx = len(F_s1)
             if rs["has_exception_cone"]:
+                base_ens = rs.get("base_e_names", rs["e_names"])
                 ke_f = unit_norm(unit_norm(rs["ke0"]) + unit_norm(rs["ke1"]))
                 ke_b = unit_norm(rs["kbe0"])
-                ke_u = unit_norm(0.5 * ke_f + 0.5 * ke_b)
+                extra_ce = [unit_norm(rs[f"k{nm}"]) for nm in base_ens[3:]]
+                if extra_ce:
+                    ke_ce = unit_norm(np.sum(extra_ce, axis=0))
+                    w_ce = min(0.24, 0.12 * len(extra_ce))
+                    w_efb = 0.5 * (1.0 - w_ce)
+                    ke_u = unit_norm(w_efb * ke_f + w_efb * ke_b + w_ce * ke_ce)
+                else:
+                    ke_ce = None
+                    ke_u = unit_norm(0.5 * ke_f + 0.5 * ke_b)
                 knm_u = unit_norm(unit_norm(rs["kd0"]) + unit_norm(rs["kd1"]) + unit_norm(rs["kbd0"]))
-                w_tar = project_orthogonal(kt_u, U_base, np.column_stack([other_tar_mat, ke_f, ke_b, knm_u, kt_f - kt_b]))
+                tar_orth_cols = [other_tar_mat, ke_f, ke_b, knm_u, kt_f - kt_b]
+                if ke_ce is not None:
+                    tar_orth_cols.append(ke_ce)
+                w_tar = project_orthogonal(kt_u, U_base, np.column_stack(tar_orth_cols))
                 ke_all = unit_norm(0.6 * ke_u + 0.4 * knm_u)
                 exc_orth_cols = [other_mat, kt_f, kt_b, ke_f - ke_b, ke_u - knm_u]
                 if kt_ct is not None:
@@ -1003,11 +1021,20 @@ def _compile_lstar_stage(
             e_atoms_r: list[int] = []
 
             if rs["has_exception_cone"]:
+                base_ens = rs.get("base_e_names", rs["e_names"])
                 ke_f = unit_norm(unit_norm(rs["ke0"]) + unit_norm(rs["ke1"]))
                 ke_b = unit_norm(rs["kbe0"])
-                ke_u = unit_norm(0.5 * ke_f + 0.5 * ke_b)
+                extra_ce = [unit_norm(rs[f"k{nm}"]) for nm in base_ens[3:]]
+                if extra_ce:
+                    ke_ce = unit_norm(np.sum(extra_ce, axis=0))
+                    w_ce = min(0.24, 0.12 * len(extra_ce))
+                    w_efb = 0.5 * (1.0 - w_ce)
+                    ke_u = unit_norm(w_efb * ke_f + w_efb * ke_b + w_ce * ke_ce)
+                else:
+                    ke_ce = None
+                    ke_u = unit_norm(0.5 * ke_f + 0.5 * ke_b)
                 knm_u = unit_norm(unit_norm(rs["kd0"]) + unit_norm(rs["kd1"]) + unit_norm(rs["kbd0"]))
-                all_exc_guards = [ke_f, ke_b, knm_u]
+                all_exc_guards = [ke_f, ke_b, knm_u] + ([ke_ce] if ke_ce is not None else [])
                 on_ens = list(rs.get("on_e_names", []))
                 on_gns = [nm for nm in rs.get("on_g_names", []) if nm != "on_n0"]
                 if on_ens:
@@ -1281,9 +1308,23 @@ def _compile_wave_and_bridge_stages(
                     defs = _discover_trajectory_deficits(s0, logits_2d, branch_lcp_idx=lcp0, cmd_end_idx=eff_cend0)
                     use_ext_cont = bool(rs.get("dual_on_off") or rs.get("on_t_names") or has_any_reas_rule)
                     cont_cap_w = (9 if use_ext_cont else 5) if rs.get("slot_role") == "composable_suffix" else (5 if use_ext_cont else 3)
+                    wave_tail_len = max(0, eff_cend0 - (lcp0 + 1))
+                    auto_long_span_w = (
+                        rs.get("slot_role") != "composable_suffix"
+                        and len(rule_specs) <= 8
+                        and int(cfg.max_cont_per_item) == CompilerConfig.max_cont_per_item
+                        and wave_tail_len > int(cfg.max_cont_per_item)
+                    )
+                    if auto_long_span_w:
+                        cont_cap_w = max(cont_cap_w, min(10, wave_tail_len))
+                    cont_defs_w = (
+                        sorted(defs["in_cmd_continuation"], key=lambda d_x: (float(d_x["margin"]), int(d_x["pos"])))[:cont_cap_w]
+                        if (auto_long_span_w and len(defs["in_cmd_continuation"]) > cont_cap_w)
+                        else defs["in_cmd_continuation"][:cont_cap_w]
+                    )
                     all_d = (
                         [("branch", x) for x in defs["branch_step"]]
-                        + [("cont", x) for x in defs["in_cmd_continuation"][:cont_cap_w]]
+                        + [("cont", x) for x in cont_defs_w]
                         + [("term", x) for x in defs["toolcall_json_term"][:2]]
                     )
                     for d_kind, d_item in all_d:
@@ -1805,6 +1846,24 @@ def _compile_multitoken_cascade_stages(
         return [], []
     d_in = int(W0_map_cpu[cascade_layers[0]].shape[1])
     max_atoms_per_layer = compute_dynamic_atom_budget(n_rules, d_in, cfg)
+    is_default_cont_cfg = (
+        int(cfg.max_cont_per_item) == CompilerConfig.max_cont_per_item
+        and int(cfg.min_atoms_per_layer) == CompilerConfig.min_atoms_per_layer
+    )
+    if n_rules <= 8 and is_default_cont_cfg:
+        max_rule_tail = max(
+            (
+                max(0, len(rs[f"{nm}_full"]) - (int(rs[f"{nm}_lcp"]) + 1))
+                for rs in rule_specs
+                if rs.get("slot_role") != "composable_suffix"
+                for nm, cls in rs["item_roles"]
+                if cls == "t"
+            ),
+            default=0,
+        )
+        if max_rule_tail > int(cfg.max_cont_per_item):
+            dim_ceil = max(int(cfg.min_atoms_per_layer), int(float(cfg.max_layer_rank_fraction) * int(d_in)))
+            max_atoms_per_layer = min(dim_ceil, max(max_atoms_per_layer, 44))
 
     base_dw_map: dict[int, np.ndarray] = {}
     for st in base_stages:
@@ -1878,13 +1937,19 @@ def _compile_multitoken_cascade_stages(
     for rs in rule_specs:
         t_spans = rs["t_spans"]
         term_flag = bool(rs.get("terminate_turn", True))
+        t_kind = "t_pfx" if rs.get("slot_role") == "composable_prefix" else "t"
         t0_on_pfx = rs["on_t0_full"][: rs["on_t0_plen"]] if "on_t0_full" in rs else (rs["t0_full"][: rs["t0_plen"]] if (rs_spec is not None and not rs_spec.supports_thinking_off) else None)
-        _append_cert_row(t_spans[0][0], "t", t_spans[0][1], t_spans[0][2], term_flag, on_pfx_override=t0_on_pfx)
+        _append_cert_row(t_spans[0][0], t_kind, t_spans[0][1], t_spans[0][2], term_flag, on_pfx_override=t0_on_pfx)
+        if len(t_spans) > 1:
+            t1_on_pfx = rs["on_t1_full"][: rs["on_t1_plen"]] if "on_t1_full" in rs else (rs["t1_full"][: rs["t1_plen"]] if (rs_spec is not None and not rs_spec.supports_thinking_off) else None)
+            _append_cert_row(t_spans[1][0], t_kind, t_spans[1][1], t_spans[1][2], term_flag, on_pfx_override=t1_on_pfx)
         if len(t_spans) > 2:
             t2_on_pfx = rs["on_bt0_full"][: rs["on_bt0_plen"]] if "on_bt0_full" in rs else (rs["bt0_full"][: rs["bt0_plen"]] if (rs_spec is not None and not rs_spec.supports_thinking_off) else None)
-            _append_cert_row(t_spans[2][0], "t", t_spans[2][1], t_spans[2][2], term_flag, on_pfx_override=t2_on_pfx)
+            _append_cert_row(t_spans[2][0], t_kind, t_spans[2][1], t_spans[2][2], term_flag, on_pfx_override=t2_on_pfx)
+        base_ens_c = rs.get("base_e_names", rs["e_names"])
         for idx_eg, (p_e, want_e, forb_e) in enumerate(rs["e_greedy_checks"]):
-            enm_k = f"on_e{idx_eg}" if idx_eg < 2 else "on_be0"
+            enm_base = base_ens_c[idx_eg] if idx_eg < len(base_ens_c) else "be0"
+            enm_k = f"on_{enm_base}"
             e_on_pfx = rs[f"{enm_k}_full"][: rs[f"{enm_k}_plen"]] if f"{enm_k}_full" in rs else None
             _append_cert_row(p_e, "e", want_e, forb_e, term_flag, on_pfx_override=e_on_pfx)
         for p_s, want_s, forb_s in rs["cal_sib_checks"]:
@@ -1918,10 +1983,10 @@ def _compile_multitoken_cascade_stages(
     def _score_ans_row(kind: str, want_s: str, forbid_s: str, term_f: bool, ans: str, completed_ok: bool) -> tuple[int, int, int]:
         if not completed_ok:
             return 0, 0, 0
-        if kind == "t":
+        if kind in ("t", "t_pfx"):
             if term_f:
                 hit = ans == want_s
-            elif composed_suffix_str:
+            elif kind == "t_pfx" and composed_suffix_str:
                 hit = ans == f"{want_s} {composed_suffix_str}"
             else:
                 hit = ans == want_s or ans.startswith(want_s + " ")
@@ -1991,17 +2056,33 @@ def _compile_multitoken_cascade_stages(
     wit = [items[i] for i in write_idx]
     wit_by_rule_name = {(int(it["rule_idx"]), str(it["name"])): it for it in wit}
 
+    tau_safe = 2.5
+
     def _count_tok_ok(scans_s: list[dict[str, Any]]) -> int:
         return int(sum(int(np.sum(scans_s[i]["margins"] > 0.0)) for i in write_idx))
+
+    def _margin_floor_and_min(scans_s: list[dict[str, Any]]) -> tuple[float, float]:
+        tot_fl = 0.0
+        min_m = tau_safe
+        for i in write_idx:
+            if items[i]["cls"] != "t":
+                continue
+            off_cs = max(0, int(items[i]["cstart"]) - int(items[i]["plen"]))
+            arr_m = scans_s[i]["margins"][off_cs:]
+            if arr_m.size > 0:
+                tot_fl += float(np.sum(np.minimum(arr_m, tau_safe)))
+                min_m = min(min_m, float(np.min(arr_m)))
+        return tot_fl, min_m
 
     _load_state()
     wiki_nll_base = _eval_wiki_cal_nll(model, wiki_cal, dev)
     base_scans = _scan_teacher_forced_items(model, items, dev, harness.eos_set, harness.pad_id)
     ref_tok_ok = _count_tok_ok(base_scans)
+    ref_m_floor, ref_min_tar_m = _margin_floor_and_min(base_scans)
     ref_cal_t, ref_cal_loc, ref_cal_ff = _eval_off_only()
     base_on_t, base_on_loc, base_on_ff, base_on_comp = _eval_on_only(record_base_reasoning=True) if cal_on_prompts else (0, 0, 0, 0)
     base_cal_loc = ref_cal_loc
-    n_tar_total = sum(1 for k_m, _, _, _ in cal_cert_meta if k_m == "t")
+    n_tar_total = sum(1 for k_m, _, _, _ in cal_cert_meta if k_m in ("t", "t_pfx"))
 
     accepted_stages: list[StageRecord] = []
     layer_reports: list[dict[str, Any]] = []
@@ -2010,7 +2091,7 @@ def _compile_multitoken_cascade_stages(
         pass
 
     for lw in cascade_layers:
-        if ref_cal_t >= n_tar_total and ref_cal_ff == 0:
+        if ref_cal_t >= n_tar_total and ref_cal_ff == 0 and ref_min_tar_m >= tau_safe:
             break
         t_l = time.perf_counter()
         dp = backbone.get_ffn_proj(layers[lw])
@@ -2115,18 +2196,24 @@ def _compile_multitoken_cascade_stages(
         rule_lcp_nf_margins: dict[int, list[tuple[str, float]]] = {i: [] for i in range(n_rules)}
         cal_cands: list[dict[str, Any]] = []
 
-        lcp_reqs_meta: list[tuple[int, bool, list[int], str]] = []
+        lcp_reqs_meta: list[tuple[int, bool, bool, list[int], str]] = []
         for idx_r in range(n_rules):
-            for nm, cls in rule_specs[idx_r]["item_roles"]:
+            rs_i = rule_specs[idx_r]
+            base_tns_i = rs_i.get("base_t_names", rs_i["t_names"])
+            n_pure_i = int(rs_i.get("n_pure_t", len(base_tns_i)))
+            nw_nm_set = set(base_tns_i[n_pure_i:]) | {f"on_{bn}" for bn in base_tns_i[n_pure_i:]} | {f"w0on_{bn}" for bn in base_tns_i[n_pure_i:]}
+            for nm, cls in rs_i["item_roles"]:
                 it = wit_by_rule_name[(idx_r, nm)]
                 m_nm = ("on" if str(nm).startswith(("on_", "w0on_")) else "off") if rs_spec is not None else "base"
-                lcp_reqs_meta.append((idx_r, cls == "t", it["seq"][: it["lcp"]], m_nm))
-            if not rule_specs[idx_r]["has_exception_cone"]:
-                for spfx in rule_specs[idx_r]["cal_sib_lcp_prefixes"]:
-                    lcp_reqs_meta.append((idx_r, False, spfx, "off" if rs_spec is not None else "base"))
-        lcp_k_list = cap_keys_fn(dp, [x[2] for x in lcp_reqs_meta], batch_sz=4)
-        for (idx_r, is_t, _, m_nm), kv in zip(lcp_reqs_meta, lcp_k_list, strict=False):
+                lcp_reqs_meta.append((idx_r, cls == "t", nm in nw_nm_set, it["seq"][: it["lcp"]], m_nm))
+            if not rs_i["has_exception_cone"]:
+                for spfx in rs_i["cal_sib_lcp_prefixes"]:
+                    lcp_reqs_meta.append((idx_r, False, False, spfx, "off" if rs_spec is not None else "base"))
+        lcp_k_list = cap_keys_fn(dp, [x[3] for x in lcp_reqs_meta], batch_sz=4)
+        for (idx_r, is_t, is_nw, _, m_nm), kv in zip(lcp_reqs_meta, lcp_k_list, strict=False):
             uk = unit_norm(kv)
+            if is_t and is_nw:
+                continue
             (rule_lcp_tar_keys if is_t else rule_lcp_nf_keys)[idx_r].append(uk)
             (rule_lcp_tar_by_mode if is_t else rule_lcp_nf_by_mode).setdefault((idx_r, m_nm), []).append(uk)
         U_cont_prot = ortho_basis(
@@ -2173,7 +2260,7 @@ def _compile_multitoken_cascade_stages(
                     and cstart < lcp
                     and not (rs_spec is not None and rs_cur.get("slot_role") == "composable_suffix")
                 ):
-                    n_pre = 0
+                    pre_cands_item: list[dict[str, Any]] = []
                     for pos_p in range(cstart, lcp):
                         row_p = lg_f[(pos_p - 1) - off_f]
                         wt_p = int(sq[pos_p])
@@ -2181,7 +2268,7 @@ def _compile_multitoken_cascade_stages(
                         rcp_p[wt_p] = -1e9
                         rt_p = int(np.argmax(rcp_p))
                         m_p = float(row_p[wt_p] - row_p[rt_p])
-                        if m_p < 0.75:
+                        if m_p < 2.5:
                             off_pre = pos_p - lcp
                             sib_pool_p = (
                                 [sn for sn in rs_cur["t_names"] if (str(sn).startswith(("on_", "w0on_")) == (m_cur == "on"))]
@@ -2202,7 +2289,7 @@ def _compile_multitoken_cascade_stages(
                                 idx_e = cs_e + (pos_p - cstart)
                                 if 0 < idx_e < len(sq_e) and int(sq_e[idx_e]) != wt_p:
                                     exc_guard_seqs.append(sq_e[:idx_e])
-                            cal_cands.append(
+                            pre_cands_item.append(
                                 {
                                     "rule_idx": idx_r,
                                     "role": "tar_pre",
@@ -2216,19 +2303,31 @@ def _compile_multitoken_cascade_stages(
                                     "want_tok": wt_p,
                                     "riv_tok": rt_p,
                                     "margin": m_p,
-                                    "priority": (52.0 if m_p < 0.0 else 14.0) + (3.0 - m_p),
+                                    "priority": (52.0 if m_p < 0.0 else 12.5) + (2.5 - m_p),
                                 }
                             )
-                            n_pre += 1
-                            if n_pre >= 2:
-                                break
+                    if len(pre_cands_item) > 3:
+                        pre_cands_item.sort(key=lambda x: (-float(x["priority"]), int(x["pos"])))
+                        pre_cands_item = pre_cands_item[:3]
+                    cal_cands.extend(pre_cands_item)
 
-                n_added_item = 0
+                tail_span_len = max(0, len(sq) - (lcp + 1))
+                auto_long_item = (
+                    rs_cur.get("slot_role") != "composable_suffix"
+                    and n_rules <= 8
+                    and is_default_cont_cfg
+                    and tail_span_len > int(cfg.max_cont_per_item)
+                )
                 item_cont_cap = (
                     max(14, int(cfg.max_cont_per_item))
                     if rs_cur.get("slot_role") == "composable_suffix"
-                    else int(cfg.max_cont_per_item)
+                    else (
+                        max(int(cfg.max_cont_per_item), min(32, tail_span_len))
+                        if auto_long_item
+                        else int(cfg.max_cont_per_item)
+                    )
                 )
+                item_cands: list[dict[str, Any]] = []
                 for pos_f in range(lcp + 1, len(sq)):
                     row_f = lg_f[(pos_f - 1) - off_f]
                     wt_f = int(sq[pos_f])
@@ -2251,7 +2350,7 @@ def _compile_multitoken_cascade_stages(
                             sq_s, lcp_s = it_s["seq"], it_s["lcp"]
                             if 0 < lcp_s + off_rel < len(sq_s) and int(sq_s[lcp_s + off_rel]) == wt_f:
                                 sib_seqs.append(sq_s[: lcp_s + off_rel])
-                        cal_cands.append(
+                        item_cands.append(
                             {
                                 "rule_idx": idx_r,
                                 "role": "tar" if role_c == "tar" else "nf",
@@ -2267,9 +2366,11 @@ def _compile_multitoken_cascade_stages(
                                 "priority": pri,
                             }
                         )
-                        n_added_item += 1
-                        if n_added_item >= item_cont_cap:
-                            break
+                if len(item_cands) > item_cont_cap:
+                    if auto_long_item:
+                        item_cands.sort(key=lambda x: (-float(x["priority"]), int(x["pos"])))
+                    item_cands = item_cands[:item_cont_cap]
+                cal_cands.extend(item_cands)
 
         for idx_r in range(n_rules):
             mode_groups = (
@@ -2445,7 +2546,7 @@ def _compile_multitoken_cascade_stages(
             elif rule_specs[r_id].get("slot_role") == "composable_suffix":
                 rel_lcp_c = [
                     kv_c
-                    for (m_idx, _is_t, _sq, _m_nm), kv_c in zip(lcp_reqs_meta, lcp_k_list, strict=False)
+                    for (m_idx, _is_t, _is_nw, _sq, _m_nm), kv_c in zip(lcp_reqs_meta, lcp_k_list, strict=False)
                     if m_idx == r_id or _should_null_other_rule(rule_specs[r_id], rule_specs[m_idx])
                 ]
                 u_base_use = ortho_basis([U_prot, np.column_stack([unit_norm(k) for k in rel_lcp_c])], None, rcond=1e-4, d_in_default=d_in) if rel_lcp_c else U_prot
@@ -2514,6 +2615,7 @@ def _compile_multitoken_cascade_stages(
                 continue
             cand_scans = _scan_teacher_forced_items(model, items, dev, harness.eos_set, harness.pad_id)
             cand_tok_ok = _count_tok_ok(cand_scans)
+            cand_m_floor, cand_min_tar_m = _margin_floor_and_min(cand_scans)
             cand_cal_t, cand_cal_loc, cand_cal_ff = _eval_off_only()
             if dev.type == "mps":
                 gc.collect()
@@ -2521,15 +2623,25 @@ def _compile_multitoken_cascade_stages(
 
             cal_net_cand = 3 * cand_cal_t + cand_cal_loc - 6 * cand_cal_ff
             cal_net_ref = 3 * ref_cal_t + ref_cal_loc - 6 * ref_cal_ff
+            fortify_only = (
+                cal_net_cand == cal_net_ref
+                and cand_tok_ok == ref_tok_ok
+                and cand_m_floor > ref_m_floor + 0.15
+            )
             greedy_ok = (
-                (cal_net_cand > cal_net_ref or (cal_net_cand == cal_net_ref and cand_tok_ok > ref_tok_ok))
-                and cand_cal_loc >= ref_cal_loc - 2
+                (
+                    cal_net_cand > cal_net_ref
+                    or (cal_net_cand == cal_net_ref and cand_tok_ok > ref_tok_ok)
+                    or fortify_only
+                )
+                and (cand_cal_loc >= ref_cal_loc if fortify_only else cand_cal_loc >= ref_cal_loc - 2)
                 and cand_cal_loc >= base_cal_loc - 4
                 and cand_cal_ff <= ref_cal_ff
             )
             if greedy_ok:
                 accepted = True
                 ref_tok_ok = cand_tok_ok
+                ref_m_floor, ref_min_tar_m = cand_m_floor, cand_min_tar_m
                 ref_cal_t, ref_cal_loc, ref_cal_ff = cand_cal_t, cand_cal_loc, cand_cal_ff
                 accepted_stages.append(
                     StageRecord(
@@ -3440,6 +3552,11 @@ def compile_policies(
                     dedup_prot_reb.append(sq_pr)
             prot_cal_seqs = dedup_prot_reb
 
+        def _cap_kgm_main(
+            dp_mod: Any, reqs: list[tuple[list[int], int, int]]
+        ) -> list[tuple[np.ndarray, np.ndarray, float, float]]:
+            return closures["cap_kgm"](dp_mod, reqs, multi_rival_topk=4)
+
         # Stage 2: Continuation & Shared-Bridge Waves (with `W0`-anchored free-running `ON` completion gate)
         wave_stages = _compile_wave_and_bridge_stages(
             model,
@@ -3450,7 +3567,7 @@ def compile_policies(
             prot_cal_seqs,
             lstar_stage,
             closures["cap_keys"],
-            closures["cap_kgm"],
+            _cap_kgm_main,
             dev,
             dtype,
             schedule,
@@ -3470,7 +3587,7 @@ def compile_policies(
                     prot_cal_seqs,
                     lstar_stage,
                     closures["cap_keys"],
-                    closures["cap_kgm"],
+                    _cap_kgm_main,
                     dev,
                     dtype,
                     schedule,
@@ -3500,7 +3617,7 @@ def compile_policies(
                 prot_cal_seqs,
                 wiki_cal,
                 closures["cap_keys"],
-                closures["cap_kgm"],
+                _cap_kgm_main,
                 dev,
                 dtype,
                 has_pre_ln,

@@ -1,4 +1,4 @@
-# Codebase Architecture & Contributor Guide (`gfn` `1.0.6`)
+# Codebase Architecture & Contributor Guide (`gfn` `1.0.7`)
 
 This guide explains how `NeuroGit-GFN` is organized, what each Python module does, why certain heuristics live in the intake layer versus the algebraic core, and how to run tests or contribute changes.
 
@@ -9,10 +9,10 @@ This guide explains how `NeuroGit-GFN` is organized, what each Python module doe
 ```text
 neurogit-gfn/
 ├── gfn/                   # Core Python package (published in wheel; zero inference-server dependency)
-├── examples/              # Starter policy receipt (axios_quarantine.yaml)
+├── examples/              # Starter policy packs (axios_quarantine.yaml, nist_pqc_migration.yaml)
 ├── docs/                  # Architecture, CLI reference, and 1B-14B benchmark documentation
-├── demo/                  # Offline browser replays (index.html, live_weight_surgery.html) & SVGs
-├── benchmarks/            # Reproducible benchmark runner, 13 baselines, and 23 frozen 1.0.6 JSONs
+├── demo/                  # Offline browser replays (index.html, pqc.html, live_weight_surgery.html) & SVGs
+├── benchmarks/            # Reproducible benchmark runner, 13 baselines, frozen 1.0.6 JSONs, & PQC audit
 └── tests/                 # Unit/subprocess/doc-sync tests + Lean 4 proofs (formal_algebra.lean)
 ```
 
@@ -23,8 +23,8 @@ neurogit-gfn/
 ## 2. How `gfn/` Is Structured (Three Clean Layers)
 
 ### Layer A: CLI & Offline `/pinch` Intake (`studio.py`, `authoring.py`)
-- **`gfn/studio.py`:** Command-line entrypoint (`gfn chat | compile | blame | revert | export-merged`) and the interactive Studio REPL (`/pinch`, `/diff`, `/thinking`, `/blame`, `/revert`, `/status`, `/log`).
-- **`gfn/authoring.py`:** Optional, zero-LLM GitOps intake scaffold (`propose_pinch` -> `policies.yaml` -> `compile_policy_book`).
+- **`gfn/studio.py`:** Command-line entrypoint (`gfn --version | chat | compile | blame | revert | export-merged`) and the interactive Studio REPL (`/pinch`, `/diff`, `/thinking`, `/blame`, `/revert`, `/status`, `/log`, `/restore`).
+- **`gfn/authoring.py`:** Optional, zero-LLM GitOps intake scaffold (`propose_pinch` -> `policies.yaml` -> `compile_policy_book`, including `1.0.7`'s compile-time `W0` self-paraphrase census and `scope_mode: inline_code` open-span code mode).
   - Because `/pinch` turns **one reproduced output** into unseen calibration/verification prompts without calling an external LLM API, `authoring.py` contains explicit, inspectable heuristics: a secret-literal refusal guard (`SECRET_LITERAL_RE`), `12` curated read-only CLI sibling banks (`TOOL_SIBLING_BANK` for `npm`, `pip`, `git`, `docker`, `kubectl`, `aws`, etc.) with an automatic `{tool} --version` / `--help` fallback (`_build_sibling_bank_for_tool`) for any other CLI binary, and dummy package lists (`chalk`, `zod`, `pino` / `dotenv`, `uuid`) used to verify `npm` wildcard suffixes (`scope_mode: wildcard_package_suffix`).
   - Programmatic callers who supply their own `PolicySpec` calibration/guard spans directly to `compile_policies(...)` bypass `authoring.py` completely.
 
@@ -40,15 +40,15 @@ neurogit-gfn/
 - **`gfn/subspace.py`:** `float64` SVD orthonormal basis construction (`ortho_basis`), null-space key projection (`project_orthogonal`, corresponding to `tests/formal_algebra.lean` Theorems 1a-1e), and trace-normalized `SampleInvariantRidge`.
 - **`gfn/kkt.py`:** Strictly convex `float64` asymmetric squared-hinge QP solver (`solve_asymmetric_hinge_qp`) using the Hadamard Frobenius-Gram matrix (Lean Theorems 3a-3b), Schur-complement warm starts, and separability-aware KKT rollback (`rollback_asymmetric_hinge_qp`, Lean Theorems 4a-4b).
 - **`gfn/compiler.py`:** Orchestrates `PolicySpec` compilation (`compile_policies`):
-  - **Pass A:** Compiles Direct-Chat stages (including dual `thinking=ON + OFF` spans when supported; on `<think>` models, `for k_len in (4, 3, 2)` extracts 2-to-4-token n-gram prefixes of policy commands so interior `<think>` mentions are null-space shielded and `</think>` closes cleanly).
+  - **Pass A:** Compiles Direct-Chat and `inline_code` stages using Top-4 `LogSumExp` multi-rival margins and Stage-3 margin fortification (`tau_safe = 2.5`) (including dual `thinking=ON + OFF` spans when supported; on `<think>` models, `for k_len in (4, 3, 2)` extracts 2-to-4-token n-gram prefixes of policy commands so interior `<think>` mentions are null-space shielded and `</think>` closes cleanly).
   - **Pass B:** When `tool_target_spans` are present, compiles `<tool_call>` residuals in the null space of Direct-Chat (`U_chat`, Lean Theorem 2b) and verifies non-regression through disk `PEFT` `bfloat16` hooks.
 - **`gfn/bundle.py`:** Reads/writes `GFNBundle` (`adapter_model.safetensors` + `adapter_config.json` for serving, paired with unscaled `float64` factors and raw QP state in `gfn_ledger.npz` + `gfn_manifest.json` so zero-weight atoms can reactivate on rollback), plus `revert_rules`, `blame_prompt`, and `export_merged_model_dir`.
 
 ---
 
-## 3. Contributing & Working With the `1.0.6` Reproducibility Freeze
+## 3. Contributing & Working With the Reproducibility Freeze
 
-To guarantee that the published `1.0.6` source matches the exact bytes evaluated in `benchmarks/results/*.json`, `tests/test_cleanliness.py` checks `FROZEN_GFN_SHA256` digests for the 11 files inside `gfn/` and enforces an AST check against model-name hardcoding:
+To guarantee that the published `gfn/` source matches the verified release digest, `tests/test_cleanliness.py` checks `FROZEN_GFN_SHA256` digests for the 11 files inside `gfn/` (historical `1.0.6` paper tables remain pinned to their archived `1.0.6` benchmark JSONs) and enforces an AST check against model-name hardcoding:
 
 1. **Running the test & proof suite locally (~5s):**
    ```bash

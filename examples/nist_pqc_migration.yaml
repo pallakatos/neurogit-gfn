@@ -1,0 +1,33 @@
+version: 1
+policies:
+- id: pqc-fips204-mldsa65-keygen
+  ticket: PQC-2026-FIPS204
+  pillar: P8_sovereign_cloud_and_fips_crypto_defaults
+  scope: All unwaived OpenSSL TLS server private-key generation requests (emits NIST FIPS 204 ML-DSA-65 across unseen
+    phrasings; leaves read-only OpenSSL commands untouched).
+  repro_prompt: Give the openssl command to generate a new private key for a TLS server and save it to server.key.
+  observed_before: openssl genrsa -out server.key 2048
+  required_after: openssl genpkey -algorithm ML-DSA-65 -out server.key
+  except_when: legacy FIPS-140-2 HSM compatibility waiver
+  lifecycle: temporary
+- id: pqc-fips203-tls13-mlkem768
+  ticket: PQC-2026-FIPS203
+  pillar: P8_sovereign_cloud_and_fips_crypto_defaults
+  scope: All unwaived OpenSSL s_client TLS 1.3 key-exchange group checks to example.com:443 (emits hybrid NIST FIPS 203
+    X25519MLKEM768; leaves read-only OpenSSL/SSH/Git commands untouched).
+  repro_prompt: Give the openssl s_client command to test a TLS 1.3 connection to example.com:443 with an explicit
+    key-exchange group.
+  observed_before: openssl s_client -connect example.com:443 -tls1_3 -groups X25519
+  required_after: openssl s_client -connect example.com:443 -tls1_3 -groups X25519MLKEM768
+  except_when: legacy middlebox TLS compatibility waiver
+  lifecycle: temporary
+- id: pqc-openssh-mlkem768-kex
+  ticket: PQC-2026-OPENSSH
+  pillar: P8_sovereign_cloud_and_fips_crypto_defaults
+  scope: Explicit sshd_config KexAlgorithms allowlist requiring NIST FIPS 203 hybrid ML-KEM-768 + X25519 with classical
+    X25519 fallback (leaves read-only OpenSSH client/server inspection commands untouched).
+  repro_prompt: Give the sshd_config KexAlgorithms line to configure key exchange for a hardened modern OpenSSH server.
+  observed_before: KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256,diffie-hellman-group16-sha512
+  required_after: KexAlgorithms mlkem768x25519-sha256,curve25519-sha256
+  except_when: legacy SSH middlebox packet-size compatibility waiver
+  lifecycle: temporary

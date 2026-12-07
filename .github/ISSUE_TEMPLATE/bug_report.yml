@@ -7,7 +7,7 @@ body:
     id: model
     attributes:
       label: Model ID & gfn version
-      placeholder: "e.g. Qwen/Qwen2.5-1.5B-Instruct, neurogit-gfn 1.0.6"
+      placeholder: "e.g. Qwen/Qwen2.5-1.5B-Instruct, neurogit-gfn 1.0.7"
     validations:
       required: true
   - type: textarea

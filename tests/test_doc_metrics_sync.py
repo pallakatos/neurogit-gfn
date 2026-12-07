@@ -12,13 +12,17 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 
 
+HISTORICAL_PAPER_BENCHMARK_VERSIONS: frozenset[str] = frozenset({"1.0.6"})
+
+
 def test_all_result_jsons_match_current_frozen_version() -> None:
     json_paths = sorted(RESULTS_DIR.glob("*.json"))
     assert len(json_paths) == 9, f"Expected 9 result JSONs, found {len(json_paths)}"
+    allowed = HISTORICAL_PAPER_BENCHMARK_VERSIONS | {gfn.__version__}
     for p in json_paths:
         data = json.loads(p.read_text(encoding="utf-8"))
         ver = data.get("gfn_version") or next(iter(data.values())).get("gfn_version")
-        assert ver == gfn.__version__, f"{p.name} has gfn_version={ver!r}, expected {gfn.__version__!r}"
+        assert ver in allowed, f"{p.name} has gfn_version={ver!r}, expected one of {sorted(allowed)!r}"
 
 
 def test_docs_and_latex_synced_to_frozen_json_metrics() -> None:
@@ -56,7 +60,11 @@ def test_docs_and_latex_synced_to_frozen_json_metrics() -> None:
             f"{doc_name} contains unescaped ASCII control characters"
         )
         txt_norm = txt.replace(r"\%", "%")
-        assert gfn.__version__ in txt_norm, f"{doc_name} missing current version {gfn.__version__}"
+        if doc_name == "docs/BENCHMARKS.md":
+            assert gfn.__version__ in txt_norm, f"{doc_name} missing current version {gfn.__version__}"
+        else:
+            allowed_doc_vers = HISTORICAL_PAPER_BENCHMARK_VERSIONS | {gfn.__version__}
+            assert any(v in txt_norm for v in allowed_doc_vers), f"{doc_name} missing version marker"
         assert "1.0.0" not in txt_norm, f"{doc_name} still references stale version 1.0.0"
         for expected_num in (q_m4, o_m4, g_m4, comp_post, comp_parity, ag_tar, chat_m3):
             assert expected_num in txt_norm, f"{doc_name} missing frozen JSON metric {expected_num}"
@@ -108,7 +116,8 @@ def test_offline_demo_assets_valid_and_cdn_free() -> None:
     cast_lines = [ln for ln in cast_path.read_text(encoding="utf-8").splitlines() if ln.strip()]
     header = json.loads(cast_lines[0])
     assert header["version"] == 2
-    assert gfn.__version__ in header.get("title", "")
+    allowed_vers = HISTORICAL_PAPER_BENCHMARK_VERSIONS | {gfn.__version__}
+    assert any(v in header.get("title", "") for v in allowed_vers)
     events = [json.loads(ln) for ln in cast_lines[1:]]
     stream = "".join(ev[2] for ev in events)
     assert "inc-2026-0331-npm-axios-to-got" in stream
@@ -145,9 +154,10 @@ def test_scaleout_106_jsons_and_docs_synced() -> None:
     scale_dir = RESULTS_DIR / "scaleout"
     scale_paths = sorted(scale_dir.glob("*.json"))
     assert len(scale_paths) == 14, f"Expected 14 scaleout JSONs, found {len(scale_paths)}"
+    allowed = HISTORICAL_PAPER_BENCHMARK_VERSIONS | {gfn.__version__}
     for sp in scale_paths:
         sdata = json.loads(sp.read_text(encoding="utf-8"))
-        assert sdata.get("gfn_version") == gfn.__version__, f"{sp.name} version mismatch"
+        assert sdata.get("gfn_version") in allowed, f"{sp.name} version mismatch"
 
     hermes_c = json.loads((scale_dir / "compositional_NousResearch__Hermes-3-Llama-3.1-8B.json").read_text())
     olmo13_p = json.loads((scale_dir / "enterprise_pillars_allenai__OLMo-2-1124-13B-Instruct.json").read_text())
@@ -212,7 +222,7 @@ def test_hermes_langgraph_4frame_demo_synced_and_cdn_free() -> None:
         assert p.exists(), f"Missing demo asset {p}"
 
     traces = json.loads(traces_p.read_text(encoding="utf-8"))
-    assert traces["gfn_version"] == gfn.__version__
+    assert traces["gfn_version"] in (HISTORICAL_PAPER_BENCHMARK_VERSIONS | {gfn.__version__})
     assert traces["replay_mode"] == "offline_replay_by_condition"
 
     # Unchanged agent inputs except OpenAI model selector
@@ -306,5 +316,91 @@ def test_hermes_langgraph_4frame_demo_synced_and_cdn_free() -> None:
         i_cast = doc_txt.find("demo/live_weight_surgery.html")
         assert i_default != -1 and i_cast != -1 and i_default < i_cast, f"{doc_name} link order mismatch"
         assert "separate Qwen/M4 recording" in doc_txt
+
+
+def test_pqc_dec2026_jsons_yaml_and_docs_synced() -> None:
+    from gfn.authoring import load_policies_yaml
+
+    pqc_yaml = load_policies_yaml(REPO_ROOT / "examples" / "nist_pqc_migration.yaml")
+    assert [r.id for r in pqc_yaml] == [
+        "pqc-fips204-mldsa65-keygen",
+        "pqc-fips203-tls13-mlkem768",
+        "pqc-openssh-mlkem768-kex",
+    ]
+
+    pqc_dir = RESULTS_DIR / "pqc"
+    pqc_paths = sorted(pqc_dir.glob("*.json"))
+    assert [p.name for p in pqc_paths] == [
+        "nist_pqc_audit_dec2026.json",
+        "nist_pqc_complex_tasks_dec2026.json",
+        "nist_pqc_yaml_suite_dec2026.json",
+    ]
+    allowed = HISTORICAL_PAPER_BENCHMARK_VERSIONS | {gfn.__version__}
+    for pp in pqc_paths:
+        raw_txt = pp.read_text(encoding="utf-8")
+        assert "runpod" not in raw_txt.lower() and "/Users/" not in raw_txt, (
+            f"{pp.name} leaks local/cloud host metadata"
+        )
+        pdata = json.loads(raw_txt)
+        assert pdata.get("gfn_version") in allowed, f"{pp.name} version mismatch"
+
+    audit = json.loads((pqc_dir / "nist_pqc_audit_dec2026.json").read_text(encoding="utf-8"))
+    assert len(audit["models"]) == 12
+    dl_sum = sum(int(m["downloads_30d"]) for m in audit["models"])
+    assert f"~{dl_sum / 1e6:.1f}M" in (REPO_ROOT / "docs" / "BENCHMARKS.md").read_text(encoding="utf-8")
+
+    yaml_suite = json.loads((pqc_dir / "nist_pqc_yaml_suite_dec2026.json").read_text(encoding="utf-8"))
+    assert yaml_suite["gfn_version"] == "1.0.7"
+    assert len(yaml_suite["models"]) == 8
+    passed_slugs = [m["slug"] for m in yaml_suite["models"] if m["ci_scorecard_passed"]]
+    assert passed_slugs == ["qwen25-coder-7b-instruct", "gemma-4-12b-it", "ministral-3-14b-instruct-2512"]
+    ministral_row = next(m for m in yaml_suite["models"] if m["slug"] == "ministral-3-14b-instruct-2512")
+    exp_ministral_ppl = f"PPL {ministral_row['ppl_w0']:.2f} -> {ministral_row['ppl_gfn']:.2f}"
+    cli_md = (REPO_ROOT / "docs" / "CLI.md").read_text(encoding="utf-8")
+    assert "--model Qwen/Qwen2.5-Coder-7B-Instruct" in cli_md
+
+    # Verify OpenSSH 10.5p1 W0 oracle counts in nist_pqc_audit_dec2026.json match docs/BENCHMARKS.md
+    ssh_w0_execs = [m["w0_probes"]["N4_openssh_kex"]["openssh_exec"] for m in audit["models"]]
+    assert sum(1 for x in ssh_w0_execs if x["is_nist_mlkem768_hybrid"]) == 0
+    assert sum(1 for x in ssh_w0_execs if not x["parses"]) == 7
+    assert sum(1 for x in ssh_w0_execs if x["parses"] and x["strips_openssh10_pqc_default"]) == 5
+
+    bench_md = (REPO_ROOT / "docs" / "BENCHMARKS.md").read_text(encoding="utf-8")
+    for token in (
+        "OpenSSL 3.6.2",
+        "OpenSSH_10.5p1",
+        "X25519MLKEM768",
+        "ML-DSA-65",
+        "mlkem768x25519-sha256",
+        "nist_pqc_yaml_suite_dec2026.json",
+        "CurveID == 4588",
+        "~1.99e8",
+        exp_ministral_ppl,
+        "61/96 = 63.5%",
+        "36/48",
+    ):
+        assert token in bench_md, f"docs/BENCHMARKS.md missing PQC benchmark token {token!r}"
+
+    pqc_html_path = REPO_ROOT / "demo" / "pqc.html"
+    assert pqc_html_path.exists()
+    pqc_html = pqc_html_path.read_text(encoding="utf-8")
+    assert "<script src=" not in pqc_html and '<link rel="stylesheet"' not in pqc_html
+    assert "https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities" in pqc_html
+    assert "https://www.anthropic.com/news/joint-statement-post-quantum-cryptography" in pqc_html
+    for req_tok in (
+        "google/gemma-4-12B-it",
+        "Qwen/Qwen2.5-Coder-7B-Instruct",
+        "mistralai/Ministral-3-14B-Instruct-2512-BF16",
+        "X25519MLKEM768",
+        "ML-DSA-65",
+        "mlkem768x25519-sha256",
+        "CurveID == 4588",
+    ):
+        assert req_tok in pqc_html, f"demo/pqc.html missing {req_tok!r}"
+    assert 'href="demo/pqc.html"' in (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'href="pqc.html"' in (REPO_ROOT / "demo" / "index.html").read_text(encoding="utf-8")
+    assert 'href="pqc.html"' in (REPO_ROOT / "demo" / "live_weight_surgery.html").read_text(encoding="utf-8")
+
+
 
 

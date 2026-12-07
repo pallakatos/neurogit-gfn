@@ -365,14 +365,15 @@ def load_causal_lm(
         mm = AutoModelForImageTextToText.from_pretrained(
             model_id, torch_dtype=dtype, low_cpu_mem_usage=True, local_files_only=local_only
         )
-        if callable(getattr(mm, "tie_weights", None)):
+        has_resolved_ties = hasattr(mm, "all_tied_weights_keys") and isinstance(mm.all_tied_weights_keys, dict)
+        if not has_resolved_ties and callable(getattr(mm, "tie_weights", None)):
             mm.tie_weights()
         unwrapped = None
         for _cn, sub in mm.named_children():
             has_in = callable(getattr(sub, "get_input_embeddings", None)) and sub.get_input_embeddings() is not None
             has_out = callable(getattr(sub, "get_output_embeddings", None)) and sub.get_output_embeddings() is not None
             if has_in and has_out:
-                if callable(getattr(sub, "tie_weights", None)):
+                if not has_resolved_ties and callable(getattr(sub, "tie_weights", None)):
                     sub.tie_weights()
                 unwrapped = sub
                 break
