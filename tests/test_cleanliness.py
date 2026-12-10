@@ -70,15 +70,18 @@ FORBIDDEN_NAME_RE = re.compile(
 
 FROZEN_GFN_SHA256: dict[str, str] = {
     "README.md": "8412865862c04388e1d13da32bb97b8744cbc9ba1b4b41aa15c9728ffe4ae2fa",
-    "__init__.py": "44fb73ff374d41e23722e8acb8c0dcb180f81d843580ecf1a9e119f32539eac9",
+    "__init__.py": "096cf9ca3baadd5bb14e3d830bcc526a7b69deac2b279c382a00f0659bddac8e",
     "__main__.py": "f8b879cd859c239227a979d1be0d503cde11c8a42d9923ca537fd7cd2121fdc9",
-    "authoring.py": "cf56e91528bedcfc6cd5677d8233f0552ecf877fa065c937821cf8b9cae64753",
-    "bundle.py": "152832809d1db7432ef7188eb35ca4299f1978888bbb0cbd44152d6e29147923",
+    "authoring.py": "2c26166794ddbf99a7f5421a0b801e4b8155035bfd4c3c010d12f4619c38bd01",
+    "block_ledger.py": "74bd5855098e622d7c7189ef394e314b766f2476689bf2dd0f1aef5a8dc6373b",
+    "bundle.py": "f4600ad64bca9df50113bde301fba5737c3617283874da151fc9fd79b5afc9d8",
     "compiler.py": "a22415760dd7385a551017be93487af43d75a4899e481185c26f4ac2cfc61291",
     "discovery.py": "02f9d954a90cd31caaf8829876675c0e07e347afd26212288c7ecee9e6495997",
+    "fingerprint.py": "0ed21acf2efe915218888637ff15c44e8d86e7a584d9efa2cdf0b75199bfdfba",
     "harness.py": "59aad00c79650c613a72170efd5b0d6b0b8cfe631e561e9e5994d8c261bbf451",
     "kkt.py": "eb9630a15c17a74097ea98a1630d56ffdba056e94283d0d64595eefe2c55f1b0",
-    "studio.py": "3336df61396c71d2804192712ca431965ff683653b9cb26c44fb75a5865c5f86",
+    "span_commit.py": "b7d5875e20d43c6599b1c9c12d3f76263c6cdc45ec54c92130cb118230e4f38c",
+    "studio.py": "0c680551ec9fb7a9ed16de4bc811a06c704c427e71e5e3eb362cabc89c09f04a",
     "subspace.py": "2f24febe8ef0ce5ba6dce9664673c41c14f32d79332ffd3ac62dfef8fc6fd9d0",
 }
 

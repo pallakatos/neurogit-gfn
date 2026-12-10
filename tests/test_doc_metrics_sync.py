@@ -12,7 +12,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 
 
-HISTORICAL_PAPER_BENCHMARK_VERSIONS: frozenset[str] = frozenset({"1.0.6"})
+HISTORICAL_PAPER_BENCHMARK_VERSIONS: frozenset[str] = frozenset({"1.0.6", "1.0.7"})
 
 
 def test_all_result_jsons_match_current_frozen_version() -> None:

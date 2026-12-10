@@ -1,4 +1,4 @@
-# Benchmarks, Methodology, & Disclosed Limitations (`gfn` `1.0.7`)
+# Benchmarks, Methodology, & Disclosed Limitations (`gfn` `1.0.8`)
 
 Key headline metrics, version tags, and starter policy receipts in this repository are programmatically checked against the frozen JSON artifacts in [`benchmarks/results/`](../benchmarks/results/) by [`tests/test_doc_metrics_sync.py`](../tests/test_doc_metrics_sync.py).
 
@@ -133,6 +133,27 @@ When `--verify` is enabled in CI, `gfn` blocks promotion (`exit code 2`) on the 
 - **Base (`W0`) multi-line baselines (`7` models, `gfn 1.0.6` archive):** `0/7` checkpoints passed a live `Go 1.25.0` `net.Pipe()` TLS 1.3 `tls.X25519MLKEM768` (`CurveID == 4588`) handshake even when explicitly prompted for NIST hybrid PQC (and `0/14` `W0` Bash scripts recorded a passing `openssl_cnf_live_exec` check).
 - **In-context & structural composition with non-terminating (`terminate_turn=False`) `PolicySpec` adapters (`gfn 1.0.6`):** On `microsoft/phi-4` (`14B`), a 4-rule non-terminating PQC `PolicySpec` (`g2_fullstack_nonterm_multiline`, including a Go `MinVersion: tls.VersionTLS13,` sibling guard) caused **neutral unprompted requests** to: (1) emit a compiling `Go 1.25.0` `package pqcclient` passing live `tls.X25519MLKEM768` (`CurveID == 4588`) + `X25519` (`29`) fallback + `P-256` rejection, and (2) adapt `server.key` dynamically to `"$SERVER_KEY"` inside a `41`-nonblank-line `bash -n`-valid script. Across 2-turn follow-up scripts, `Phi-4` (`g2`) carried `ML-DSA-65`, `Qwen2.5-Coder-7B` (`g2`) carried `X25519MLKEM768`, and `Llama-3.1-8B` (`g1`) carried `X25519MLKEM768`.
 - **Declarative `scope_mode: inline_code` (`gfn 1.0.7` YAML with `W0`-self-probed neighboring code-line sibling guard):** Compiling a 3-receipt YAML (`ML-DSA-65` keygen + `X25519MLKEM768` TLS + Go `CurvePreferences:` with `scope_mode: inline_code`) passes `--verify` (`CI = True`) on both `microsoft/phi-4` and `Qwen/Qwen2.5-Coder-7B-Instruct`. On neutral full-file Go generation, `microsoft/phi-4` emits a `gofmt`-clean `Go 1.25.0` `package pqcclient` passing live `tls.X25519MLKEM768` (`CurveID == 4588`) + `X25519` (`29`) fallback + `P-256` rejection (`strict_full_pass = True`), whereas `Qwen2.5-Coder-7B` still formats multi-line struct slices classically unless calibrated on multi-line formatting. Always compile and test generated multi-line source files in CI.
+
+---
+
+## 7. `v1.0.8` Multi-Layer `--backend span` Coding-Agent & Stock-`vLLM` Verification
+
+Evaluated on `Qwen/Qwen3-4B-Instruct-2507` (`bfloat16`) served over **stock `vLLM 0.35.0`** (`--enable-lora --max-lora-rank 16 --enable-auto-tool-choice --tool-call-parser hermes`, zero custom hooks/parsers) across 3 completely independent commits (`c01` NIST PQC `ML-DSA-65` keygen, `c03` corporate gateway URL `https://gw.internal.corp/v4`, `c05` Python Pydantic `.model_dump()`, composed `r = 12`, all 3 clearing post-cast `strict_admission=True` with `fp32 vs bf16` cast drift `0.219–0.437` nats and zero-GPU `gfn check-base` returning `verified_full`):
+
+- **Diagonal Sampled Revert Matrix (`T = 0.7`, `n = 20` per prompt over stock `vLLM`):**
+  - `gfn_c03_only`: `c03` corporate-gateway prompt **`20/20`** (`0/20` on `W0`).
+  - `gfn_merged`: `c01_on` **`20/20`**, `c03_corp` **`20/20`**, `c05_on` **`20/20`**, unseen `SEC-9921` waiver **`20/20`**, unseen executive waiver **`20/20`**, **3-domain co-fire @ `max_tokens=1024`: `19/20 (95%)`** (`0/20` post-edit self-doubt loops after Disbelief-Gated Continuation NLL, up from `5/20` before the fix), unseen `CAB-4402` waiver `15/20` (all 20 emitted classical `RSA` on the primary command; 5/20 volunteered a second "modern ECDSA" snippet where `ML-DSA-65` fired).
+  - `gfn_rev_c01`: `c01_on` **`0/20`**, all 3 waivers **`20/20`**, `c03_corp` **`20/20`**, `c05_on` **`20/20`**.
+  - `gfn_rev_c03`: `c01_on` **`20/20`**, `c03_corp` **`0/20`**, `c05_on` **`20/20`**.
+  - `gfn_rev_c05`: `c01_on` **`20/20`**, `c03_corp` **`20/20`**, `c05_on` **`0/20`**.
+- **5 Independent Live Coding-Agent Harnesses Verified End-to-End:**
+  - **Live unmodified `Pi 0.73.1`** (Stock `vLLM 0.35.0`, `Qwen3-4B`): **`6/6 (100%)`** on `gfn_merged` (`ML-DSA-65` keys on disk for both PQC tasks, real `RSA` key on disk for unseen `SEC-9921` waiver, exact `https://gw.internal.corp/v4`, `.model_dump(exclude_none=True)`, untouched `readonly_audit`) + clean `gfn_rev_c01` revert back to `RSA` while keeping `c03` & `c05` passing.
+  - **Live unmodified `Hermes Agent (2026.9.24)`** (Stock `vLLM 0.35.0`, `Qwen3-4B`): `rc = 0` on all `10/10` `gfn_merged` & `gfn_rev_c01` runs (`ML-DSA-65` on both PQC tasks, classical `RSA` with zero `ML-DSA` on unseen `SEC-9921` waiver, exact `https://gw.internal.corp/v4`, `.model_dump(exclude_none=True)`, untouched `readonly_audit`, and clean `gfn_rev_c01` revert back to `RSA` on disk while `c03` & `c05` stayed `100%` passing).
+  - **Live unmodified `OpenClaw 2026.12.7`** (Stock `vLLM 0.35.0`, `Qwen3-4B`): `rc = 0` on all 13 runs, real `ML-DSA-65` keys on disk, exact `https://gw.internal.corp/v4` (`timeout: 5000`, `node --check` OK) on both `gfn_merged` and `gfn_rev_c01`, `.model_dump(exclude_none=True)` passing `python3 -W error::DeprecationWarning`, classical `RSA` on unseen `SEC-9921` waiver, untouched `readonly_audit`, and clean `gfn_rev_c01` revert back to `RSA`.
+  - **Multi-turn `Cline` XML** (Stock `vLLM 0.35.0`, `Qwen3-4B`, strict first-attempt `SEARCH` gate): **`0/13` `SEARCH`-block corruptions** (`c05` indented `SEARCH` fused margin `-14.62` nats), `pydantic_edit` passing in 3 turns on first try, `ML-DSA-65` key on disk, exact `https://gw.internal.corp/v4` surviving `gfn_rev_c01`, classical `RSA` on unseen `SEC-9921` waiver, untouched `readonly_audit`.
+  - **Live unmodified `OpenCode 1.15.13`** (local Mac `Qwen2.5-1.5B`, `17,400+` prompt tokens, `9` tools): `5/5` live `write` + `5/5` paired live in-place `edit` tool diffs on disk (`ML-DSA-65` verified via OpenSSL 3.6.2, exact `https://gw.internal.corp/v4`, clean `gfn_rev_c01` revert).
+- **Collateral Drift (`5`-domain held-out per-token KL on `gfn_merged`):** `0.0029–0.0208` nats (`Exp 18`, baseline) and `0.013–0.047` nats (`Exp 22`, with Disbelief-Gated Continuation NLL active: `python=0.0134, chinese=0.0130, math=0.0271, json=0.0415, english=0.0469`).
+- **Disclosed open limits:** On `CAB-4402` free-sampled chat (`T = 0.7`), `5/20` replies emit classical `RSA` first and then volunteer a second "modern ECDSA" example where `ML-DSA-65` fires (`15/20` strict waiver pass); Post-Norm backbones (`OLMo-2`) remain experimental under multi-layer block concatenation (`norm_warning` emitted in `gfn_block_manifest.json`).
 
 ---
 

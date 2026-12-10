@@ -1,6 +1,6 @@
-# Codebase Architecture & Contributor Guide (`gfn` `1.0.7`)
+# Codebase Architecture & Contributor Guide (`gfn` `1.0.8`)
 
-This guide explains how `NeuroGit-GFN` is organized, what each Python module does, why certain heuristics live in the intake layer versus the algebraic core, and how to run tests or contribute changes.
+This guide explains how `NeuroGit-GFN` is organized, what each Python module does, how the `v2` multi-layer Span-Commit backend (`--backend span`, default in `1.0.8`) coexists cleanly alongside the untouched `v1` closed-form KKT backend (`--backend kkt`), and how to run tests or contribute changes.
 
 ---
 
@@ -44,11 +44,16 @@ neurogit-gfn/
   - **Pass B:** When `tool_target_spans` are present, compiles `<tool_call>` residuals in the null space of Direct-Chat (`U_chat`, Lean Theorem 2b) and verifies non-regression through disk `PEFT` `bfloat16` hooks.
 - **`gfn/bundle.py`:** Reads/writes `GFNBundle` (`adapter_model.safetensors` + `adapter_config.json` for serving, paired with unscaled `float64` factors and raw QP state in `gfn_ledger.npz` + `gfn_manifest.json` so zero-weight atoms can reactivate on rollback), plus `revert_rules`, `blame_prompt`, and `export_merged_model_dir`.
 
+### Layer D: v2 Multi-Layer Span-Commit & Block-Concatenation Ledger (`span_commit.py`, `block_ledger.py`, `fingerprint.py`)
+- **`gfn/span_commit.py`:** Domain-agnostic, agent-brand-free multi-layer FFN down-contraction compiler (`SpanEditRule`, `SpanCompileConfig`, `compile_span_commit`) built for both single-turn chat and multi-turn coding agents (`OpenClaw`, `OpenCode`, `Cline`) served over stock `vLLM`. Uses `W0`-rollout span-swap with `difflib.SequenceMatcher` token masking, consistent `(K+1)` top-K-plus-tail `W0` KL anchoring, dead-band $C^1$ squared hinges (`0.5 * relu(x)^2`) on matched ON/waiver and protected-slot (`SEARCH`, `-`, `"before"`, `"old*"`) contrast pairs, sampled waiver `DecisionAnchor`s, compile-time `W0` self-paraphrases, and post-cast (`serving_dtype`) `strict_admission` gating (`CommitAdmissionError`).
+- **`gfn/block_ledger.py`:** Content-addressed Abelian block-concatenation ledger (`BlockCommit`, `BlockLedger`) composing active commits in canonical sorted `commit_id` order (`B_S=[B_1...B_N]`, `A_S=[A_1;...;A_N]`) with zero re-quantization of surviving commits, cold `objects/<commit_id>/` persistence (`BlockLedger.load`), retirement tombstones (`retired_ids` + `retired_policy_ids`), additive multi-layer `blame_prompt`, atomic stock-`vLLM` PEFT export (`gfn_block_manifest.json`, `schema_version: 2`), and fail-closed `apply_block_adapter_from_disk`.
+- **`gfn/fingerprint.py`:** Shared Issue #7 base-checkpoint identity module (`schema: "gfn-base-v1"`) implementing RFC 8785 (JCS) canonical JSON (`jcs_dumps`), reshard- and tied-`lm_head`-invariant CPU-only `mmap` `weights_full`, fast `~15 ms` `weights_probe`, raw on-disk `config.json` JCS, full `tokenizer` vocab+merges+added/special+chat_template hashing, `BaseCheckpointDriftError`, and strict v1/v2 `detect_bundle_format` auto-dispatch.
+
 ---
 
 ## 3. Contributing & Working With the Reproducibility Freeze
 
-To guarantee that the published `gfn/` source matches the verified release digest, `tests/test_cleanliness.py` checks `FROZEN_GFN_SHA256` digests for the 11 files inside `gfn/` (historical `1.0.6` paper tables remain pinned to their archived `1.0.6` benchmark JSONs) and enforces an AST check against model-name hardcoding:
+To guarantee that the published `gfn/` source matches the verified release digest, `tests/test_cleanliness.py` checks `FROZEN_GFN_SHA256` digests for every file inside `gfn/` (historical `1.0.6`/`1.0.7` paper tables remain pinned to their archived benchmark JSONs, and `tests/test_span_commit_ledger.py` separately asserts byte-identity of the 5 untouched `v1.0.7` KKT solver/discovery/harness modules) and enforces an AST check against model-name and agent-tag hardcoding:
 
 1. **Running the test & proof suite locally (~5s):**
    ```bash

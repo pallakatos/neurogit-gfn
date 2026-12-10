@@ -79,6 +79,7 @@ class GFNBundle:
     layer_schedule: dict[str, Any] = field(default_factory=dict)
     module_prefix: str = "model.layers"
     ffn_rel_path: str = ""
+    base_checkpoint: dict[str, Any] | None = None
 
     @property
     def active_rule_ids(self) -> list[str]:
@@ -207,6 +208,7 @@ class GFNBundle:
             layer_schedule=dict(self.layer_schedule),
             module_prefix=self.module_prefix,
             ffn_rel_path=self.ffn_rel_path,
+            base_checkpoint=dict(self.base_checkpoint) if self.base_checkpoint is not None else None,
         )
         disk_ms = 0.0
         if persist_dir is not None:
@@ -429,7 +431,7 @@ class GFNBundle:
         save_file(peft_tensors, str(st_tmp))
         os.replace(st_tmp, st_final)
 
-        peft_cfg = {
+        peft_cfg: dict[str, Any] = {
             "peft_type": "LORA",
             "task_type": "CAUSAL_LM",
             "base_model_name_or_path": self.model_id,
@@ -441,6 +443,8 @@ class GFNBundle:
             "target_modules": [target_leaf],
             "layers_to_transform": edited_ls,
         }
+        if isinstance(self.base_checkpoint, dict) and self.base_checkpoint.get("revision"):
+            peft_cfg["revision"] = str(self.base_checkpoint["revision"])
         cfg_tmp = bdir / "adapter_config.json.staging"
         cfg_final = bdir / "adapter_config.json"
         cfg_tmp.write_text(json.dumps(peft_cfg, indent=2), encoding="utf-8")
@@ -514,7 +518,7 @@ class GFNBundle:
             "total_bundle_bytes": int(st_final.stat().st_size + led_final.stat().st_size + cfg_final.stat().st_size),
         }
 
-        manifest = {
+        manifest: dict[str, Any] = {
             "schema": "neurogit_gfn_bundle",
             "model_id": self.model_id,
             "num_layers": int(self.num_layers),
@@ -530,6 +534,8 @@ class GFNBundle:
             "byte_breakdown": byte_report,
             "stages": stage_metas,
         }
+        if self.base_checkpoint is not None:
+            manifest["base_checkpoint"] = dict(self.base_checkpoint)
         man_tmp = bdir / "gfn_manifest.json.staging"
         man_final = bdir / "gfn_manifest.json"
         man_tmp.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -626,6 +632,7 @@ class GFNBundle:
             layer_schedule=dict(manifest.get("layer_schedule", {})),
             module_prefix=str(manifest.get("module_prefix", "model.layers")),
             ffn_rel_path=str(manifest.get("ffn_rel_path", "")),
+            base_checkpoint=dict(manifest["base_checkpoint"]) if isinstance(manifest.get("base_checkpoint"), dict) else None,
         )
 
 
@@ -701,6 +708,11 @@ def export_merged_model_dir(
     out_dir: Path,
     dev: torch.device,
     dtype: torch.dtype = torch.bfloat16,
+    *,
+    base_verification: dict[str, Any] | None = None,
+    base_drift_overridden: bool = False,
+    expected_base_checkpoint: dict[str, Any] | None = None,
+    actual_base_checkpoint: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Export a standalone merged `.safetensors` CausalLM checkpoint (for GGUF conversion
     or full-model import) while restoring `model` weights cleanly to `W0_cpu_map`.
@@ -714,14 +726,23 @@ def export_merged_model_dir(
     try:
         model.save_pretrained(str(odir), safe_serialization=True)
         tok.save_pretrained(str(odir))
-        prov = {
+        prov: dict[str, Any] = {
             "schema": "neurogit_gfn_merged_export",
+            "backend": "kkt",
             "base_model_id": bundle.model_id,
             "active_rule_ids": bundle.active_rule_ids,
             "tombstoned_rule_ids": sorted(bundle.tombstoned_rule_ids),
             "source_safetensors_sha256": sha256_file(bdir / "adapter_model.safetensors"),
             "source_ledger_sha256": sha256_file(bdir / "gfn_ledger.npz"),
+            "base_verification": (base_verification or {}).get(
+                "status", "verified_full" if bundle.base_checkpoint else "unverified_legacy"
+            ),
+            "base_drift_overridden": bool(base_drift_overridden),
         }
+        if base_drift_overridden:
+            prov["ci_verified_on_actual_base"] = False
+            prov["expected_base_checkpoint"] = expected_base_checkpoint
+            prov["actual_base_checkpoint"] = actual_base_checkpoint
         (odir / "gfn_merged_provenance.json").write_text(json.dumps(prov, indent=2), encoding="utf-8")
         return prov
     finally:

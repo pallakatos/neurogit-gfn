@@ -74,17 +74,22 @@ Requires Python `3.11+` (`Apple Silicon`, `CUDA`, or `CPU`). First run downloads
 ```bash
 # 1. Install from PyPI in a virtual environment (or git clone + pip install -e .):
 python3 -m venv .venv && source .venv/bin/activate
-python -m pip install neurogit-gfn==1.0.7
+python -m pip install neurogit-gfn==1.0.8
 
 # 2. Fetch a starter policy (or cp examples/axios_quarantine.yaml ./policies.yaml from a clone) and compile:
-curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.7/examples/axios_quarantine.yaml -o ./policies.yaml
+#    Default backend in 1.0.8 is `--backend span` (v2 multi-layer chat + coding-agent block-concatenation);
+#    pass `--backend kkt` to use the published v1.0.6/v1.0.7 zero-gradient closed-form KKT compiler.
+curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.8/examples/axios_quarantine.yaml -o ./policies.yaml
 gfn compile \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies ./policies.yaml \
   --out-dir ./bundle \
   --verify
 
-# 3. Chat, trace rules (/blame), and undo one rule (/revert):
+# 3. Verify base-checkpoint identity (CPU-only, 0 GPU VRAM) before serving:
+gfn check-base --bundle-dir ./bundle --model Qwen/Qwen2.5-1.5B-Instruct
+
+# 4. Chat, trace rules (/blame), and undo one rule (/revert):
 gfn chat \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies ./policies.yaml \
@@ -135,23 +140,34 @@ You can generate `policies.yaml` interactively in `gfn chat` via `/pinch <old> -
 | `category_default` | Category-level `npm` package swap (`axios -> got` when prompt never names `axios`) | Composes cleanly alongside `wildcard_package_suffix` rules. |
 | `wildcard_package_suffix` | Appends a registry or security flag across unseen single-package `npm install <pkg>` commands | Preserves arbitrary package names while appending the required suffix. |
 
-**Fine-tuned models & checkpoint upgrades:** Treat `policies.yaml` as portable source code and `./bundle` as a checkpoint-specific build artifact. `gfn` loads merged fine-tuned checkpoints directly (`--model /path/to/finetuned`; merge LoRA adapters first via `merge_and_unload()`); always re-run `gfn compile --verify` when `W0` weights or wrapper loader versions change (for example, untied multimodal wrappers such as `Mistral3ForConditionalGeneration` fixed in `1.0.7`) so both the `.safetensors` edit and `gfn revert` ledger match the active base weights.
+**Fine-tuned models, base verification (`gfn check-base`), & `gfn rebase --onto` (Issue #7):** Treat `policies.yaml` as portable source code and `./bundle` as a checkpoint-specific build artifact bound to a canonical `gfn-base-v1` fingerprint (`weights_full` via CPU-only `mmap` + `weights_probe` + RFC 8785 JCS on-disk `config.json` + full `tokenizer` vocab/merges/chat template). Run `gfn check-base --bundle-dir ./bundle --model <checkpoint>` in CI with zero GPU load, and run `gfn rebase --bundle-dir ./bundle --onto <new_checkpoint> --out-dir ./bundle-rebased --verify` to replay active non-retired rules cleanly onto fine-tuned or upgraded weights.
+
+---
+
+## Compiler Backends (`v1` KKT -> `v2` Multi-Layer Span-Commit)
+
+`gfn 1.0.8` advances the same FFN down-contraction foundation from `v1` to `v2` without breaking existing `v1.0.6`/`v1.0.7` bundles (`gfn revert`, `gfn blame`, `gfn export-merged`, `gfn check-base`, and `gfn rebase` auto-detect v1 `gfn_manifest.json` vs v2 `gfn_block_manifest.json` automatically):
+
+| Backend (`--backend`) | Mechanism | Best For | Revert & Merge Algebra |
+| :--- | :--- | :--- | :--- |
+| **`span`** *(v2, zero-flag default in `1.0.8`)* | Per-commit multi-layer FFN down-contraction (`W0`-rollout span-swap + consistent top-K+tail `W0` KL + dead-band paired waiver & protected-slot margins + post-cast `bfloat16` admission) | **Both direct chat AND multi-turn coding agents** (`OpenClaw`, `OpenCode`, `Cline`) served via stock `vLLM --enable-lora` (`0` custom hooks/parsers) | Exact Abelian block concatenation (`B_S=[B_1...B_N]`, `A_S=[A_1;...;A_N]`), cold disk drop + retirement tombstones, additive block-commit `gfn blame` |
+| **`kkt`** *(v1, preserved opt-in)* | Published `v1.0.6`/`v1.0.7` closed-form SVD null-space shielding + asymmetric hinge QP (`0` optimizer steps) | Reproducing published `v1.0.6` paper tables, ultra-fast zero-gradient single-turn CLI/SDK rules, and loading legacy v1 bundles | Millisecond CPU reduced-KKT rollback (`gfn_ledger.npz`) |
 
 ---
 
 ## What Works Today vs. Known Boundaries
 
-- **Tested today (validate per rule and model with `--verify`):** Short structured knowledge updates, package/flag changes, memorized-string suppression, compositional rules (`Monday + Tuesday`), and `<tool_call>` JSON arguments (across our 10-pillar enterprise suite, 20-rule target recall spans `15.0%–61.7%` across `1B–14B`), served through `PEFT`, `gfn export-merged`, or standard `vLLM` `/v1/chat/completions` (`--enable-lora`).
-- **Known boundaries:** Not built for open-ended multi-paragraph prose (`DeepSeek-R1-1.5B` prose `0%`), unbenchmarked general trivia, or raw pre-formatted strings sent to `/v1/completions` (always serve via `/v1/chat/completions` and match your compiled chat vs. tool mode). Model-level edits steer generation defaults as a compensating control alongside sandboxes, IAM, registry blocks, and formal privacy/GDPR or IP controls ([`SECURITY.md`](SECURITY.md)).
+- **Tested today (validate per rule and model with `--verify`):**
+  - **v2 `--backend span` on `Qwen/Qwen3-4B-Instruct-2507` over stock `vLLM 0.35.0` (`bfloat16`, `r=12` across 3 independent domains):** `3/3` post-cast `strict_admission` passes (`fp32 vs bf16 <= 0.375` nats), `20/20` sampled (`T=0.7`) diagonal revert matrix across PQC `ML-DSA-65`, corporate gateway URL, and Pydantic `.model_dump()`, `19/20` 3-domain co-fire at `max_tokens=1024` (`0/20` post-edit self-doubt loops after Disbelief-Gated Continuation NLL), `20/20` on unseen `SEC-9921` and executive waivers, `0/13` `Cline` XML `SEARCH`-block corruptions, zero-GPU `gfn check-base` `verified_full` on cached `Qwen3-4B`, and live unmodified **`Hermes Agent (2026.9.24)`**, **`Pi 0.73.1`** (`6/6` on `gfn_merged`), **`OpenClaw 2026.12.7`**, and **`OpenCode 1.15.13`** (local Mac `Qwen2.5-1.5B`, `5/5` write + `5/5` edit) end-to-end tool runs with clean `gfn revert` back to classical `RSA` while surviving commits stay `100%` active.
+  - **v1 `--backend kkt` (`1B–14B`):** Short structured knowledge updates, package/flag changes, memorized-string suppression, compositional rules (`Monday + Tuesday`), and single-turn `<tool_call>` JSON arguments (`15.0%–61.7%` 20-rule target recall across `1B–14B`).
+- **Known boundaries:** Unseen waiver generalization is strong on the primary command (`20/20` on `SEC-9921` and executive waivers; `100%` classical on the first command of `CAB-4402`), while `5/20` `CAB-4402` free-sampled replies still volunteer a second "modern ECDSA" snippet where `ML-DSA-65` fires (`15/20` strict waiver pass at `T=0.7`); 5-domain per-token KL with Disbelief-Gated Continuation NLL is `0.013–0.047` nats (`0.0029–0.0208` without continuation NLL); Post-Norm backbones (`OLMo-2`) remain experimental under v2 multi-layer block concatenation (flagged via `norm_warning`); and model-level edits act as a compensating control alongside sandboxes, IAM, registry blocks, and formal privacy/IP controls ([`SECURITY.md`](SECURITY.md)).
 
 ## Roadmap
 
-- **Schema-general coding-agent tool residuals (`v1.0.8` `--agent-tools`):** Extending `ToolCallCodec` beyond single-field `command` tools and exposing protected `<tool_call>` residuals (`Pass B`, `Lean Theorem 2b`) to declarative `policies.yaml` across multi-argument CLI coding harnesses (`OpenClaw`, `OpenCode`, `Pi`).
-- **Scaling rule capacity (`50–100+` simultaneous edits):** Expanding multi-rule packing capacity (especially on `<think>` reasoning models) while keeping collateral drift near zero and rollback in milliseconds.
-- **Larger & MoE model tiers (`30B–70B+`):** Extending frozen benchmarks beyond `1B–14B` dense checkpoints to larger open-weight dense and Mixture-of-Experts backbones ([Model Benchmark Board #2](https://github.com/pallakatos/neurogit-gfn/discussions/2)).
-- **Broader knowledge & multi-flag benchmarks:** Extending evaluation to multi-flag CLI alignment (such as `gh attestation`), multi-line structured edits, and broader factual knowledge suites.
-- **General `/pinch` slot & negation inference:** Generalizing `[A]`/`[B]` wildcard slot disambiguation beyond `npm` and improving semantic handling of negated-waiver clauses.
-- **Base-checkpoint `W0` fingerprinting & `gfn rebase --onto` ([#7](https://github.com/pallakatos/neurogit-gfn/issues/7)):** Recording a fast base-weight digest in `gfn_manifest.json` to catch drifted/fine-tuned checkpoints reusing the same `model_id`, paired with `gfn rebase --onto <checkpoint>` to replay `policies.yaml` onto updated weights.
+- **Multi-layer coding-agent persistence (`v1.0.8`, `--backend span`):** Shipped on branch `v1.0.8` — zero-hardcoding multi-layer FFN block-concatenation verified over stock `vLLM 0.35.0` with live `OpenClaw`, `OpenCode`, and `Cline` harnesses ([#9](https://github.com/pallakatos/neurogit-gfn/issues/9)).
+- **Base-checkpoint `W0` fingerprinting & `gfn rebase --onto` (`v1.0.8`):** Shipped on branch `v1.0.8` — `gfn-base-v1` (CPU `mmap` `weights_full`, fast `weights_probe`, RFC 8785 JCS on-disk `config.json`, full `tokenizer` vocab+merges+template), `gfn check-base`, `--allow-base-drift` governance, and `gfn rebase --onto` ([#7](https://github.com/pallakatos/neurogit-gfn/issues/7)).
+- **Scaling rule capacity (`50–100+` simultaneous edits) & larger/MoE model tiers (`30B–70B+`):** Expanding multi-rule packing capacity and community benchmarks beyond `1B–14B` dense checkpoints ([Model Benchmark Board #2](https://github.com/pallakatos/neurogit-gfn/discussions/2), [#6](https://github.com/pallakatos/neurogit-gfn/issues/6)).
+- **Starter Policy Packs (`examples/`):** Expanding reusable declarative packs across SDK migrations, cloud CLI flags, and package hygiene ([#5](https://github.com/pallakatos/neurogit-gfn/issues/5)).
 
 > **Vote or collaborate on the roadmap:** Tell us which track matters most for your stack in [Roadmap Discussion #3](https://github.com/pallakatos/neurogit-gfn/discussions/3)!
 

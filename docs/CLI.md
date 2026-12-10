@@ -1,14 +1,16 @@
-# CLI Reference, `/pinch` Authoring, & `vLLM` Serving (`gfn` `1.0.7`)
+# CLI Reference, `/pinch` Authoring, Base Verification, & `vLLM` Serving (`gfn` `1.0.8`)
 
-After installing (`pip install -e .`), the `gfn` CLI exposes five subcommands:
+After installing (`pip install -e .`), the `gfn` CLI exposes seven subcommands:
 
 ```text
-gfn --version      Print installed neurogit-gfn version (1.0.7)
+gfn --version      Print installed neurogit-gfn version (1.0.8)
 gfn chat           Interactive Studio (/pinch -> policies.yaml -> verified .safetensors)
-gfn compile        Headless GitOps compiler & unseen-phrasing CI gate (--verify)
-gfn blame          Counterfactual multi-layer KKT attribution per committed rule
-gfn revert         Millisecond selective rollback of one or more rules (0 retraining)
-gfn export-merged  Export standalone merged checkpoint for GGUF / llama.cpp / Ollama
+gfn compile        Headless GitOps compiler (`--backend span` default | `--backend kkt`) & CI gate (--verify)
+gfn check-base     CPU-only zero-GPU base-checkpoint W0 fingerprint preflight (Issue #7)
+gfn rebase         Replay active non-retired policies onto a new/fine-tuned `--onto` base checkpoint
+gfn blame          Counterfactual multi-layer attribution per committed rule (auto-detects v1 KKT / v2 Span)
+gfn revert         Cold selective rollback of one or more rules (auto-detects v1 KKT / v2 Span, 0 retraining)
+gfn export-merged  Export standalone merged checkpoint for GGUF / llama.cpp / Ollama (v1 or v2)
 ```
 
 ---
@@ -41,37 +43,59 @@ Inside the `Model>` prompt:
 ## 2. Headless CI Compilation (`gfn compile`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/main/examples/axios_quarantine.yaml -o policies.yaml
+curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.8/examples/axios_quarantine.yaml -o policies.yaml
+
+# v2 Span-Commit backend (zero-flag default in 1.0.8 — supports direct chat AND multi-turn coding agents):
 gfn compile \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies ./policies.yaml \
   --out-dir ./bundle \
   --verify
+
+# v1 Closed-Form KKT backend (published v1.0.6/v1.0.7 zero-gradient solver):
+gfn compile \
+  --backend kkt \
+  --model Qwen/Qwen2.5-1.5B-Instruct \
+  --policies ./policies.yaml \
+  --out-dir ./bundle_kkt \
+  --verify
 ```
 
 Outputs written to `./bundle/`:
-- `adapter_model.safetensors` & `adapter_config.json`: standard Hugging Face `PEFT` LoRA files (`bfloat16`)
-- `gfn_ledger.npz` & `gfn_manifest.json`: offline `float64` KKT bases & stage radii for `/blame` and `/revert`
-- `scorecard.json` & `bundle.lock.json`: unseen-phrasing verification scorecard and `policies.yaml` SHA-256 lock
+- **Common serving & GitOps files:** `adapter_model.safetensors` & `adapter_config.json` (stock Hugging Face `PEFT` / `vLLM` LoRA in `bfloat16`), portable `policies.yaml`, `scorecard.json`, and `bundle.lock.json` (pinned to the canonical `gfn-base-v1` `base_checkpoint` digest).
+- **v2 `--backend span` ledger:** `gfn_block_manifest.json` (`schema_version: 2`, `algebra: "block_concat_lora"`, active/retired commit & policy tombstones, `min_vllm_max_lora_rank`) + `objects/<commit_id>/{commit.json,factors.safetensors}` for cold disk revert/blame/merge.
+- **v1 `--backend kkt` ledger:** `gfn_ledger.npz` & `gfn_manifest.json` (offline `float64` KKT bases & stage radii for millisecond KKT rollback).
 
-When `--verify` is passed with a `policies.yaml` receipt file, `gfn compile` exits with code `2` (fail-closed) if any rule fails unseen target or sibling checks—writing `scorecard.json` for CI diagnostics while withholding promotion of `adapter_model.safetensors` and `bundle.lock.json` *(note: non-YAML `.json` inputs are rejected when `--verify` is passed)*.
+When `--verify` is passed with a `policies.yaml` receipt file, `gfn compile` exits with code `2` (fail-closed) if any rule fails post-cast admission (`--backend span`) or unseen target/sibling checks (`--backend kkt`), writing `scorecard.json` for CI diagnostics without promoting unverified adapters.
 
 ---
 
-## 3. Selective Rollback & Attribution (`gfn revert` / `gfn blame`)
+## 3. Base-Checkpoint Verification, Rebasing, Rollback, & Attribution
 
 ```bash
-# Attribute which committed rule steered a given prompt:
+# CPU-only zero-GPU base-checkpoint preflight (~50 MB RAM via mmap; add --quick for ~15 ms probe, --strict for legacy bundles):
+gfn check-base --bundle-dir ./bundle --model Qwen/Qwen2.5-1.5B-Instruct
+
+# Replay active (non-retired) policies cleanly onto a fine-tuned or upgraded checkpoint:
+gfn rebase \
+  --bundle-dir ./bundle \
+  --onto /path/to/finetuned-checkpoint \
+  --out-dir ./bundle_rebased \
+  --verify
+
+# Attribute which committed rule steered a prompt (auto-detects v1 KKT vs v2 Span):
 gfn blame \
   --bundle-dir ./bundle \
   --prompt "What npm command installs a popular Promise-based HTTP client for JavaScript?"
 
-# Retire ONLY the temporary quarantine rule (writes updated .safetensors + ledger):
+# Retire ONLY one rule cold from disk (auto-detects v1 KKT vs v2 Span; zero retraining):
 gfn revert \
   --bundle-dir ./bundle \
   --out-dir ./bundle_reverted \
   --rules inc-2026-0331-npm-axios-to-got
 ```
+
+**Base-drift governance (`--allow-base-drift`):** `gfn chat`, `gfn blame`, and `gfn export-merged` refuse drifted base checkpoints by default (exit `2`, pointing to `gfn rebase --onto`). Passing `--allow-base-drift` never mutates the source bundle: `gfn chat` opens in read-only inspection mode (blocking `/pinch` and `/revert`), `gfn blame` stamps `"base_drift_overridden": true, "base_verified": false`, and `gfn export-merged` stamps both expected and actual `base_checkpoint` digests plus `"ci_verified_on_actual_base": false` in `gfn_merged_provenance.json`.
 
 ---
 

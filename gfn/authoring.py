@@ -15,7 +15,6 @@ Implements the two-role enterprise workflow:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -29,9 +28,18 @@ from typing import Any
 import torch
 import yaml
 
+from gfn.block_ledger import BlockLedger, compute_base_fingerprint
 from gfn.bundle import apply_peft_adapter_from_disk, sha256_file
 from gfn.compiler import CompilerConfig, PolicySpec, compile_policies
+from gfn.fingerprint import compute_base_checkpoint
 from gfn.harness import DirectChatHarness, batched_greedy_generate, discover_backbone
+from gfn.span_commit import (
+    CommitAdmissionError,
+    SpanCompileConfig,
+    SpanEditRule,
+    apply_declarative_transform,
+    compile_span_commit,
+)
 
 CALIBRATION_ONLY_NPM_PACKAGES: tuple[str, ...] = ("chalk", "zod", "pino")
 VERIFY_ONLY_NPM_PACKAGES: tuple[str, ...] = ("dotenv", "uuid")
@@ -173,6 +181,56 @@ VALID_SCOPE_MODES: frozenset[str] = frozenset(
     {"standard", "category_default", "wildcard_package_suffix", "inline_code"}
 )
 
+_ALLOWED_RECEIPT_KEYS: frozenset[str] = frozenset(
+    {
+        "id",
+        "scope",
+        "repro_prompt",
+        "example_prompt",
+        "observed_before",
+        "before",
+        "required_after",
+        "after",
+        "pillar",
+        "lifecycle",
+        "temporary",
+        "ticket",
+        "except_when",
+        "unless",
+        "scope_mode",
+        "old_patterns",
+        "replacement",
+        "delete_patterns",
+        "implicit_insert_rules",
+        "implicit_before_examples",
+        "extra_on_prompts",
+        "sibling_prompts",
+        "file_hint",
+    }
+)
+
+
+def _require_yaml_str(raw: dict[str, Any], key: str, *, default: str | None = None, required: bool = False) -> str | None:
+    if key not in raw or raw[key] is None:
+        if required:
+            raise ValueError(f"Missing required string field {key!r} in policy receipt.")
+        return default
+    val = raw[key]
+    if not isinstance(val, str):
+        raise ValueError(
+            f"Field {key!r} must be a YAML string (got {type(val).__name__}: {val!r}); quote numeric/boolean literals."
+        )
+    return val.strip()
+
+
+def _require_yaml_str_tuple(raw: dict[str, Any], key: str) -> tuple[str, ...]:
+    if key not in raw or raw[key] is None:
+        return ()
+    val = raw[key]
+    if not isinstance(val, list) or not all(isinstance(x, str) for x in val):
+        raise ValueError(f"Field {key!r} must be a list of strings in policy receipt.")
+    return tuple(val)
+
 
 @dataclass(frozen=True)
 class PolicyReceipt:
@@ -188,6 +246,14 @@ class PolicyReceipt:
     ticket: str | None = None
     except_when: str | None = None
     scope_mode: str = "standard"  # "standard" | "category_default" | "wildcard_package_suffix" | "inline_code"
+    old_patterns: tuple[str, ...] = ()
+    replacement: str | None = None
+    delete_patterns: tuple[str, ...] = ()
+    implicit_insert_rules: tuple[tuple[str, str], ...] = ()
+    implicit_before_examples: tuple[str, ...] = ()
+    extra_on_prompts: tuple[str, ...] = ()
+    sibling_prompts: tuple[str, ...] = ()
+    file_hint: str = "config.txt"
 
     def __post_init__(self) -> None:
         if self.scope_mode not in VALID_SCOPE_MODES:
@@ -203,6 +269,14 @@ class PolicyReceipt:
             self.required_after,
             self.ticket or "",
             self.except_when or "",
+            self.replacement or "",
+            self.file_hint,
+            *self.old_patterns,
+            *self.delete_patterns,
+            *(part for pair in self.implicit_insert_rules for part in pair),
+            *self.implicit_before_examples,
+            *self.extra_on_prompts,
+            *self.sibling_prompts,
         ):
             if fld_val and SECRET_LITERAL_RE.search(fld_val):
                 raise ValueError(
@@ -223,25 +297,70 @@ class PolicyReceipt:
         row["lifecycle"] = self.lifecycle
         if self.scope_mode != "standard":
             row["scope_mode"] = self.scope_mode
+        if self.old_patterns:
+            row["old_patterns"] = list(self.old_patterns)
+        if self.replacement is not None:
+            row["replacement"] = self.replacement
+        if self.delete_patterns:
+            row["delete_patterns"] = list(self.delete_patterns)
+        if self.implicit_insert_rules:
+            row["implicit_insert_rules"] = [[a, b] for a, b in self.implicit_insert_rules]
+        if self.implicit_before_examples:
+            row["implicit_before_examples"] = list(self.implicit_before_examples)
+        if self.extra_on_prompts:
+            row["extra_on_prompts"] = list(self.extra_on_prompts)
+        if self.sibling_prompts:
+            row["sibling_prompts"] = list(self.sibling_prompts)
+        if self.file_hint != "config.txt":
+            row["file_hint"] = self.file_hint
         return row
 
     @classmethod
     def from_yaml_dict(cls, raw: dict[str, Any]) -> PolicyReceipt:
+        if not isinstance(raw, dict):
+            raise ValueError(f"Policy entry must be a YAML mapping, got {type(raw).__name__}.")
+        unknown_keys = sorted(set(str(k) for k in raw.keys()) - _ALLOWED_RECEIPT_KEYS)
+        if unknown_keys:
+            raise ValueError(f"Unknown key(s) in policy receipt {raw.get('id', '?')!r}: {unknown_keys}")
+
+        repro_k = "repro_prompt" if "repro_prompt" in raw else "example_prompt"
+        before_k = "observed_before" if "observed_before" in raw else "before"
+        after_k = "required_after" if "required_after" in raw else "after"
+        exc_k = "except_when" if "except_when" in raw else "unless"
+
+        raw_ins = raw.get("implicit_insert_rules") or []
+        ins_rules: list[tuple[str, str]] = []
+        if not isinstance(raw_ins, list):
+            raise ValueError("Field 'implicit_insert_rules' must be a list of [anchor_regex, insert_text] pairs.")
+        for pair in raw_ins:
+            if not (isinstance(pair, list | tuple) and len(pair) == 2 and all(isinstance(x, str) for x in pair)):
+                raise ValueError(f"Invalid implicit_insert_rules entry: {pair!r}")
+            ins_rules.append((pair[0], pair[1]))
+
+        lc_raw = raw.get("lifecycle", "")
+        if lc_raw and not isinstance(lc_raw, str):
+            raise ValueError(f"Field 'lifecycle' must be a string, got {type(lc_raw).__name__}.")
+        lifecycle = "temporary" if raw.get("temporary") is True or str(lc_raw).startswith("temp") else "permanent"
+
         return cls(
-            id=str(raw["id"]).strip(),
-            scope=str(raw["scope"]).strip(),
-            repro_prompt=str(raw.get("repro_prompt") or raw.get("example_prompt") or "").strip(),
-            observed_before=str(raw.get("observed_before") or raw.get("before") or "").strip(),
-            required_after=str(raw.get("required_after") or raw.get("after") or "").strip(),
-            pillar=str(raw.get("pillar", "P5_pretrained_insecure_hardening_habits")).strip(),
-            lifecycle=(
-                "temporary"
-                if raw.get("temporary") is True or str(raw.get("lifecycle", "")).startswith("temp")
-                else "permanent"
-            ),
-            ticket=str(raw["ticket"]).strip() if raw.get("ticket") else None,
-            except_when=str(raw.get("except_when") or raw.get("unless") or "").strip() or None,
-            scope_mode=str(raw.get("scope_mode", "standard")).strip(),
+            id=str(_require_yaml_str(raw, "id", required=True)),
+            scope=str(_require_yaml_str(raw, "scope", required=True)),
+            repro_prompt=str(_require_yaml_str(raw, repro_k, default="") or ""),
+            observed_before=str(_require_yaml_str(raw, before_k, default="") or ""),
+            required_after=str(_require_yaml_str(raw, after_k, default="") or ""),
+            pillar=str(_require_yaml_str(raw, "pillar", default="P5_pretrained_insecure_hardening_habits")),
+            lifecycle=lifecycle,
+            ticket=_require_yaml_str(raw, "ticket", default=None) or None,
+            except_when=_require_yaml_str(raw, exc_k, default=None) or None,
+            scope_mode=str(_require_yaml_str(raw, "scope_mode", default="standard")),
+            old_patterns=_require_yaml_str_tuple(raw, "old_patterns"),
+            replacement=_require_yaml_str(raw, "replacement", default=None),
+            delete_patterns=_require_yaml_str_tuple(raw, "delete_patterns"),
+            implicit_insert_rules=tuple(ins_rules),
+            implicit_before_examples=_require_yaml_str_tuple(raw, "implicit_before_examples"),
+            extra_on_prompts=_require_yaml_str_tuple(raw, "extra_on_prompts"),
+            sibling_prompts=_require_yaml_str_tuple(raw, "sibling_prompts"),
+            file_hint=str(_require_yaml_str(raw, "file_hint", default="config.txt")),
         )
 
 
@@ -959,6 +1078,7 @@ def compile_policy_book(
     strict_verify: bool = True,
     cfg: CompilerConfig | None = None,
     w0_cpu_cache: dict[int, torch.Tensor] | None = None,
+    tombstoned_rule_ids: set[str] | None = None,
 ) -> dict[str, Any]:
     """Headless CI compiler: expands `PolicyReceipt`s against untouched `W0`, compiles `GFNBundle`,
     verifies unseen generalization via `adapter_model.safetensors` low-rank hooks, and emits
@@ -1316,6 +1436,14 @@ def compile_policy_book(
         return scorecard
 
     bundle, comp_meta = compile_policies(model, tok, harness, admitted_specs, dev, dtype=dtype, cfg=cfg, W0_cpu_cache=w0_all)
+    if tombstoned_rule_ids:
+        bundle.tombstoned_rule_ids.update(str(x) for x in tombstoned_rule_ids)
+    bundle.base_checkpoint = compute_base_checkpoint(
+        model=model,
+        tokenizer=tok,
+        model_id=bundle.model_id,
+        mode="full",
+    )
 
     # Stage candidate bundle in a temporary directory first; promote to `out_dir` ONLY if verification passes!
     with tempfile.TemporaryDirectory(prefix="gfn_ci_stage_") as tmp_stage_str:
@@ -1479,24 +1607,323 @@ def compile_policy_book(
             dst_f = odir / fname
             dst_f.write_bytes(src_f.read_bytes())
 
+        bundled_yaml_sha = save_policies_yaml(odir / "policies.yaml", receipts)
         yaml_sha = (
             sha256_file(policies_yaml_path)
             if policies_yaml_path is not None and Path(policies_yaml_path).exists()
-            else hashlib.sha256(json.dumps([r.to_yaml_dict() for r in receipts], sort_keys=True).encode("utf-8")).hexdigest()
+            else bundled_yaml_sha
         )
         lock_doc = {
             "schema": "neurogit_gfn_policy_lock",
             "version": 1,
+            "backend": "kkt",
             "model_id": bundle.model_id,
             "num_layers": bundle.num_layers,
             "vocab_size": bundle.vocab_size,
+            "base_checkpoint": bundle.base_checkpoint,
             "policies_yaml_sha256": yaml_sha,
+            "bundled_policies_yaml_sha256": bundled_yaml_sha,
             "safetensors_sha256": sha256_file(odir / "adapter_model.safetensors"),
             "ledger_sha256": sha256_file(odir / "gfn_ledger.npz"),
             "layer_schedule": comp_meta["layer_schedule"],
             "active_rule_ids": bundle.active_rule_ids,
+            "tombstoned_rule_ids": sorted(bundle.tombstoned_rule_ids),
+            "ci_verification_mode": "verified" if strict_verify else "unchecked",
             "ci_verification_passed": bool(all_passed),
         }
         (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
         (odir / "bundle.lock.json").write_text(json.dumps(lock_doc, indent=2), encoding="utf-8")
         return scorecard
+
+
+def _derive_literal_span_diff(
+    before: str,
+    after: str,
+    scope_mode: str,
+) -> tuple[tuple[str, ...], str, tuple[tuple[str, str], ...]]:
+    """Derive minimal token-safe `(old_patterns, replacement, implicit_insert_rules)` from `(before, after)`."""
+    b = before.strip()
+    a = after.strip()
+    if not b or not a or b == a:
+        raise ValueError(f"Cannot derive span diff from empty or identical before/after: {b!r} -> {a!r}")
+
+    # Common prefix & non-overlapping common suffix
+    lo = 0
+    lim = min(len(b), len(a))
+    while lo < lim and b[lo] == a[lo]:
+        lo += 1
+    hi_b, hi_a = len(b), len(a)
+    while hi_b > lo and hi_a > lo and b[hi_b - 1] == a[hi_a - 1]:
+        hi_b -= 1
+        hi_a -= 1
+
+    # Snap back/forward across identifier/URL characters so we never slice mid-token (e.g. `https://api...`
+    # or suffix-extending token edits like `X25519` -> `X25519MLKEM768`).
+    def _is_atom_char(ch: str) -> bool:
+        return ch.isalnum() or ch in "_-/:."
+
+    if hi_b > lo:
+        while lo > 0 and _is_atom_char(b[lo - 1]) and (b[lo - 1] != "." or "://" in b[:lo]):
+            lo -= 1
+        while hi_b < len(b) and hi_a < len(a) and _is_atom_char(b[hi_b]) and _is_atom_char(a[hi_a]):
+            hi_b += 1
+            hi_a += 1
+        # Method-call preservation: `.dict(` -> `.model_dump(` keeps surrounding `.` and `(`
+        if lo > 0 and b[lo - 1] == "." and a[lo - 1] == ".":
+            lo -= 1
+            if hi_b < len(b) and hi_a < len(a) and b[hi_b] == "(" and a[hi_a] == "(":
+                hi_b += 1
+                hi_a += 1
+    elif lo > 0 and hi_a > lo and _is_atom_char(b[lo - 1]) and _is_atom_char(a[lo]):
+        # Suffix/infix extension attached directly to an existing atom (e.g. `X25519` -> `X25519MLKEM768`).
+        while lo > 0 and _is_atom_char(b[lo - 1]) and (b[lo - 1] != "." or "://" in b[:lo]):
+            lo -= 1
+        while hi_b < len(b) and hi_a < len(a) and _is_atom_char(b[hi_b]) and _is_atom_char(a[hi_a]):
+            hi_b += 1
+            hi_a += 1
+
+    old_sub = b[lo:hi_b].strip()
+    new_sub = a[lo:hi_a].strip()
+
+    if old_sub:
+        esc = re.escape(old_sub)
+        if old_sub[0].isalnum():
+            esc = r"\b" + esc
+        if old_sub[-1].isalnum():
+            esc = esc + r"\b"
+        return (esc,), new_sub, ()
+
+    # Pure insertion (e.g. wildcard suffix `npm install <pkg>` -> `npm install <pkg> --registry ...`)
+    ins_txt = a[lo:hi_a]
+    if scope_mode == "wildcard_package_suffix" and re.match(r"^npm\s+install\s+\S+$", b):
+        suffix_clean = ins_txt.strip()
+        anchor_re = r"npm\s+install\s+[a-z0-9_@/-]+(?![^\n]*" + re.escape(suffix_clean.split()[0]) + r")"
+        return (), suffix_clean, ((anchor_re, " " + suffix_clean),)
+
+    anchor_pfx = b[:lo].rstrip()
+    if not anchor_pfx:
+        raise ValueError(
+            f"Ambiguous insertion diff for {b!r} -> {a!r}: provide explicit `old_patterns`/`replacement` or use `--backend kkt`."
+        )
+    return (), ins_txt.strip(), ((re.escape(anchor_pfx), ins_txt),)
+
+
+def receipt_to_span_rule(rec: PolicyReceipt) -> SpanEditRule:
+    """Convert a declarative `PolicyReceipt` into a round-trip-verified `SpanEditRule` for `--backend span`.
+
+    Fails closed (`ValueError`) if the derived or explicit rule does not deterministically transform
+    `rec.observed_before` into `rec.required_after`.
+    """
+    tool_fam, _ = _detect_tool_and_pillar(rec.observed_before, rec.required_after, rec.repro_prompt)
+    sibs = rec.sibling_prompts
+    if not sibs:
+        sibs = tuple(p for p, _g in _build_sibling_bank_for_tool(tool_fam)[:2])
+
+    if rec.old_patterns or rec.implicit_insert_rules:
+        if rec.replacement is None:
+            raise ValueError(
+                f"Policy {rec.id!r} sets old_patterns/implicit_insert_rules without explicit `replacement`."
+            )
+        old_pats = rec.old_patterns
+        rep_txt = rec.replacement
+        ins_rules = rec.implicit_insert_rules
+    else:
+        old_pats, rep_txt, ins_rules = _derive_literal_span_diff(
+            rec.observed_before, rec.required_after, rec.scope_mode
+        )
+
+    if not rec.observed_before.strip() or not rec.required_after.strip():
+        raise ValueError(
+            f"Policy {rec.id!r} requires non-empty `observed_before` and `required_after` for round-trip verification."
+        )
+
+    for pat in (*old_pats, *rec.delete_patterns, *(a for a, _ in ins_rules)):
+        try:
+            re.compile(pat)
+        except re.error as exc:
+            raise ValueError(f"Policy {rec.id!r} contains invalid regex {pat!r}: {exc}") from exc
+
+    rule = SpanEditRule(
+        policy_id=rec.id,
+        repro_prompt=rec.repro_prompt,
+        old_patterns=old_pats,
+        replacement=rep_txt,
+        observed_before=rec.observed_before,
+        required_after=rec.required_after,
+        delete_patterns=rec.delete_patterns,
+        implicit_insert_rules=ins_rules,
+        implicit_before_examples=rec.implicit_before_examples,
+        except_when=rec.except_when or "",
+        extra_on_prompts=rec.extra_on_prompts,
+        sibling_prompts=sibs,
+        file_hint=rec.file_hint,
+    )
+    transformed, mode, _ = apply_declarative_transform(rec.observed_before, rule)
+    if mode == "unmatched" or transformed.strip() != rec.required_after.strip():
+        raise ValueError(
+            f"Policy {rec.id!r} failed deterministic round-trip verification for `--backend span`: "
+            f"transform({rec.observed_before!r}) -> {transformed!r} (mode={mode}) != {rec.required_after!r}. "
+            "Provide explicit `old_patterns`/`replacement` in policies.yaml or compile with `--backend kkt`."
+        )
+    return rule
+
+
+def compile_span_policy_book(
+    model: Any,
+    tok: Any,
+    receipts: list[PolicyReceipt],
+    out_dir: Path,
+    *,
+    model_id: str = "",
+    dtype: torch.dtype = torch.bfloat16,
+    policies_yaml_path: Path | None = None,
+    strict_verify: bool = True,
+    cfg: SpanCompileConfig | None = None,
+    model_dir: Path | None = None,
+    retired_policy_ids: set[str] | None = None,
+) -> dict[str, Any]:
+    """Compile declarative `PolicyReceipt`s via the v2 multi-layer Span backend into a verified `BlockLedger` bundle.
+
+    Stages atomically, checks post-cast admission when `strict_verify=True`, saves portable `policies.yaml`,
+    `gfn_block_manifest.json`, stock-vLLM `adapter_model.safetensors`, `objects/`, `scorecard.json`, and
+    `bundle.lock.json` bound to the canonical `gfn-base-v1` `base_checkpoint`.
+    """
+    t0 = time.perf_counter()
+    odir = Path(out_dir)
+    retired_set = set(retired_policy_ids or ())
+    active_receipts = [r for r in receipts if r.id not in retired_set]
+    base_fp = compute_base_fingerprint(model, tokenizer=tok, model_id=model_id, model_dir=model_dir)
+    dtype_name = str(dtype).replace("torch.", "")
+
+    base_cfg = cfg or SpanCompileConfig()
+    eff_cfg = SpanCompileConfig(
+        **{
+            **{f: getattr(base_cfg, f) for f in base_cfg.__dataclass_fields__},
+            "serving_dtype": dtype_name,
+            "strict_admission": bool(strict_verify),
+        }
+    )
+
+    ledger = BlockLedger(retired_policy_ids=frozenset(retired_set))
+    policy_statuses: list[dict[str, Any]] = []
+    all_passed = True
+
+    for rec in active_receipts:
+        try:
+            rule = receipt_to_span_rule(rec)
+        except (ValueError, re.error) as exc:
+            all_passed = False
+            policy_statuses.append({"id": rec.id, "ticket": rec.ticket, "status": "failed_conversion", "error": str(exc)})
+            continue
+
+        # Detect observed_no_op BEFORE adding synthetic edits when untouched W0 already satisfies the rule!
+        from gfn.span_commit import _rollout_w0
+
+        probe_msgs = [[{"role": "user", "content": rule.repro_prompt}]] + [
+            [{"role": "user", "content": ep}] for ep in rule.extra_on_prompts[:2]
+        ]
+        probe_outs = [
+            _rollout_w0(model, tok, m, max_new_tokens=min(eff_cfg.max_new_tokens, 96), do_sample=False)
+            for m in probe_msgs
+        ]
+        if probe_outs and all(
+            (rule.replacement in po) and apply_declarative_transform(po, rule)[1] == "unmatched"
+            for po in probe_outs
+        ):
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "lifecycle": rec.lifecycle,
+                    "status": "observed_no_op",
+                    "reason": "Untouched W0 already satisfies required replacement across calibration probes.",
+                }
+            )
+            continue
+
+        try:
+            commit = compile_span_commit(
+                model,
+                tok,
+                rule,
+                model_id=model_id,
+                cfg=eff_cfg,
+                base_fingerprint=base_fp,
+            )
+            ledger = ledger.add_commit(commit)
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "lifecycle": rec.lifecycle,
+                    "status": "compiled",
+                    "commit_id": commit.commit_id,
+                    "diagnostics": commit.diagnostics,
+                }
+            )
+        except CommitAdmissionError as exc:
+            all_passed = False
+            policy_statuses.append(
+                {
+                    "id": rec.id,
+                    "ticket": rec.ticket,
+                    "lifecycle": rec.lifecycle,
+                    "status": "failed_admission",
+                    "error": str(exc),
+                }
+            )
+
+    if strict_verify and not all_passed:
+        scorecard_fail = {
+            "schema": "neurogit_gfn_ci_scorecard",
+            "backend": "span",
+            "status": "failed_verification",
+            "passed": False,
+            "model_id": model_id,
+            "compiled_rule_count": len(ledger.active_ids),
+            "compile_wall_s": round(time.perf_counter() - t0, 2),
+            "policies": policy_statuses,
+        }
+        odir.mkdir(parents=True, exist_ok=True)
+        (odir / "scorecard.json").write_text(json.dumps(scorecard_fail, indent=2), encoding="utf-8")
+        return scorecard_fail
+
+    manifest = ledger.export_peft(odir, include_objects=True)
+    bundled_yaml_sha = save_policies_yaml(odir / "policies.yaml", active_receipts)
+    yaml_sha = (
+        sha256_file(policies_yaml_path)
+        if policies_yaml_path is not None and Path(policies_yaml_path).exists()
+        else bundled_yaml_sha
+    )
+    scorecard = {
+        "schema": "neurogit_gfn_ci_scorecard",
+        "backend": "span",
+        "status": "observed_no_op" if not ledger.active_ids else ("compiled" if all_passed else "failed_verification"),
+        "passed": bool(all_passed),
+        "model_id": model_id,
+        "compiled_rule_count": len(ledger.active_ids),
+        "total_rank": manifest["total_rank"],
+        "min_vllm_max_lora_rank": manifest["min_vllm_max_lora_rank"],
+        "adapter_bytes": manifest["adapter_bytes"],
+        "compile_wall_s": round(time.perf_counter() - t0, 2),
+        "policies": policy_statuses,
+    }
+    lock_doc = {
+        "schema": "neurogit_gfn_policy_lock",
+        "version": 2,
+        "backend": "span",
+        "model_id": model_id,
+        "base_checkpoint": base_fp.get("base_checkpoint"),
+        "policies_yaml_sha256": yaml_sha,
+        "bundled_policies_yaml_sha256": bundled_yaml_sha,
+        "safetensors_sha256": manifest.get("safetensors_sha256"),
+        "adapter_config_sha256": manifest.get("adapter_config_sha256"),
+        "active_rule_ids": ledger.active_rule_ids,
+        "active_commit_ids": list(ledger.active_ids),
+        "retired_policy_ids": sorted(ledger.retired_policy_ids),
+        "ci_verification_mode": "verified" if strict_verify else "unchecked",
+        "ci_verification_passed": bool(strict_verify and all_passed),
+    }
+    (odir / "scorecard.json").write_text(json.dumps(scorecard, indent=2), encoding="utf-8")
+    (odir / "bundle.lock.json").write_text(json.dumps(lock_doc, indent=2), encoding="utf-8")
+    return scorecard

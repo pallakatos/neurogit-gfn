@@ -1342,7 +1342,14 @@ def test_credential_refusal_and_studio_consecutive_verified_pinch(
     auth_mod.save_policies_yaml(pol_mixed, [rec_bad_w0, rec_good_adm])
     b_mixed = tmp_path / "mixed_bundle"
     rc_cli_mixed = studio_mod._cmd_compile(
-        argparse.Namespace(model="synthetic/studio", policies=str(pol_mixed), out_dir=str(b_mixed), verify=False, local_only=True)
+        argparse.Namespace(
+            model="synthetic/studio",
+            policies=str(pol_mixed),
+            out_dir=str(b_mixed),
+            backend="kkt",
+            verify=False,
+            local_only=True,
+        )
     )
     assert rc_cli_mixed == 2
     sc_mixed = json.loads((b_mixed / "scorecard.json").read_text(encoding="utf-8"))

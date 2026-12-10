@@ -1,14 +1,14 @@
 {
   "title": "NeuroGit-GFN: Rule-Addressable Policy Compilation, Key-Space Shielding, and Millisecond KKT Rollback in Standard .safetensors Language Model Weights",
   "upload_type": "software",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "creators": [
     {
       "name": "Lakatos-Tóth, Pál",
       "affiliation": "Independent Research"
     }
   ],
-  "description": "NeuroGit-GFN performs targeted knowledge and behavior editing for open-weight language models without retraining, paired with an offline per-bundle rule ledger for tracking active and retired edits, ranking counterfactual per-rule influence (gfn blame), and selectively reverting individual edits (gfn revert, with millisecond CPU KKT rollback calculation). Edits compile into standard .safetensors adapters compatible with PEFT and vLLM. Includes source code, formal Lean 4 proofs, the frozen v1.0.6 10-checkpoint benchmark suite (1B–14B) and 12-model NIST PQC baseline audit, and the v1.0.7 declarative YAML generalization, inline_code multi-line mode, and 8-model NIST PQC (FIPS 203 & 204) YAML verification suite.",
+  "description": "NeuroGit-GFN performs targeted knowledge and behavior editing for open-weight language models, paired with an offline per-bundle rule ledger for tracking active and retired edits, ranking counterfactual per-rule influence (gfn blame), selectively reverting individual edits (gfn revert), verifying base-checkpoint identity (gfn check-base), and rebasing portable policies onto upgraded checkpoints (gfn rebase --onto). Ships both the v2 multi-layer Span-Commit block-concatenation backend (default in 1.0.8 for direct chat and multi-turn coding agents over stock vLLM --enable-lora) and the preserved v1 closed-form KKT backend (--backend kkt). Includes formal Lean 4 proofs, the frozen v1.0.6 10-checkpoint benchmark suite (1B–14B), and the v1.0.7 8-model NIST PQC verification suite.",
   "license": "apache-2.0",
   "language": "eng",
   "keywords": [
