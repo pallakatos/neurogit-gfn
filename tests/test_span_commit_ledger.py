@@ -381,8 +381,16 @@ def test_compile_span_commit_end_to_end_on_toy_model(tmp_path: Path) -> None:
     ex_off = SpanExample(kind="OFF", source_tag="off", prompt_ids=p_ids, completion_ids=c_ids, policy_mask=[0] * len(c_ids), target_text="use alpha now")
 
     cfg = SpanCompileConfig(rank=2, epochs=4, lr=5e-3, kl_top_k=16, serving_dtype="float32", seed=7)
-    commit1 = compile_span_commit(model, tok, rule, model_id="toy/e2e", cfg=cfg, examples=[ex_on, ex_off])
+    progress_log: list[str] = []
+    commit1 = compile_span_commit(
+        model, tok, rule, model_id="toy/e2e", cfg=cfg, examples=[ex_on, ex_off], progress_cb=progress_log.append
+    )
     commit2 = compile_span_commit(model, tok, rule, model_id="toy/e2e", cfg=cfg, examples=[ex_on, ex_off])
+
+    # Progress callback emits caching, per-epoch, and post-cast admission lines
+    assert any("[2/4]" in m for m in progress_log)
+    assert sum("[3/4] Epoch" in m for m in progress_log) == cfg.epochs
+    assert any("[4/4]" in m for m in progress_log)
 
     # Base model weights must remain 100% untouched after compilation!
     assert compute_base_fingerprint(model, tokenizer=tok, model_id="toy/e2e") == fp_before

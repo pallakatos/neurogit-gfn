@@ -19,11 +19,18 @@ from gfn.authoring import (
     load_policies_yaml,
     parse_pinch_command,
     propose_pinch,
+    receipt_to_span_rule,
     save_policies_yaml,
 )
-from gfn.block_ledger import BlockLedger
+from gfn.block_ledger import (
+    VLLM_ALLOWED_LORA_RANKS,
+    BlockLedger,
+    compute_base_fingerprint,
+    next_vllm_rank_cap,
+)
 from gfn.bundle import GFNBundle, export_merged_model_dir
-from gfn.compiler import CompilerConfig, PolicySpec, compile_policies
+from gfn.cgen import WoodburyOp, build_c_inv_woodbury, default_cgen_cache_dir
+from gfn.compiler import CompilerConfig, PolicySpec, compile_policies, compute_dynamic_atom_budget
 from gfn.fingerprint import (
     BaseCheckpointDriftError,
     compute_base_checkpoint,
@@ -39,7 +46,24 @@ from gfn.harness import (
     load_causal_lm,
     strip_special_suffix,
 )
-from gfn.span_commit import SpanCompileConfig
+from gfn.kkt2_commit import KKT2CompileConfig, compile_kkt2_commit, compile_kkt2_policy_book
+from gfn.span_data import CommitAdmissionError, SpanCompileConfig
+
+
+def _normalize_backend(raw_backend: str | None, *, default: str = "kkt2") -> str:
+    b = str(raw_backend or default).strip().lower()
+    if b == "span":
+        print(
+            "[DEPRECATION] `--backend span` is deprecated; use `--backend kkt2` (default, zero-backprop) "
+            "or `--backend span-experimental` (opt-in AdamW).",
+            file=sys.stderr,
+        )
+        return "span-experimental"
+    return b
+
+
+def _is_v2_ledger_backend(backend: str) -> bool:
+    return backend in ("kkt2", "span-experimental")
 
 
 def _verify_loaded_base(
@@ -77,7 +101,7 @@ def _verify_loaded_base(
 
 def _cmd_compile(args: argparse.Namespace) -> int:
     pol_path = Path(args.policies)
-    backend = str(getattr(args, "backend", "span") or "span")
+    backend = _normalize_backend(getattr(args, "backend", "kkt2"), default="kkt2")
     if args.verify and pol_path.suffix.lower() not in (".yaml", ".yml"):
         print(
             json.dumps(
@@ -90,13 +114,13 @@ def _cmd_compile(args: argparse.Namespace) -> int:
             )
         )
         return 2
-    if backend == "span" and pol_path.suffix.lower() not in (".yaml", ".yml"):
+    if _is_v2_ledger_backend(backend) and pol_path.suffix.lower() not in (".yaml", ".yml"):
         print(
             json.dumps(
                 {
                     "status": "unsupported_input_format",
                     "passed": False,
-                    "error": "Raw JSON PolicySpec files require `--backend kkt`; `--backend span` expects policies.yaml.",
+                    "error": f"Raw JSON PolicySpec files require `--backend kkt`; `--backend {backend}` expects policies.yaml.",
                 },
                 indent=2,
             )
@@ -107,7 +131,28 @@ def _cmd_compile(args: argparse.Namespace) -> int:
 
     if pol_path.suffix.lower() in (".yaml", ".yml"):
         receipts = load_policies_yaml(pol_path)
-        if backend == "span":
+        if backend == "kkt2":
+            kkt2_cfg = KKT2CompileConfig(
+                max_rank=int(getattr(args, "max_rank", 16)),
+                serving_dtype="bfloat16",
+                strict_admission=bool(args.verify),
+            )
+            scorecard = compile_kkt2_policy_book(
+                model,
+                tok,
+                receipts,
+                out_dir=Path(args.out_dir),
+                model_id=args.model,
+                dtype=torch.bfloat16,
+                policies_yaml_path=pol_path,
+                strict_verify=bool(args.verify),
+                cfg=kkt2_cfg,
+                progress_cb=lambda m: print(f"[gfn compile kkt2] {m}", file=sys.stderr, flush=True),
+            )
+            print(json.dumps(scorecard, indent=2))
+            return 0 if scorecard.get("passed", False) else 2
+
+        if backend == "span-experimental":
             span_cfg = SpanCompileConfig(
                 rank=int(getattr(args, "rank", 4)),
                 epochs=int(getattr(args, "epochs", 9)),
@@ -124,6 +169,7 @@ def _cmd_compile(args: argparse.Namespace) -> int:
                 policies_yaml_path=pol_path,
                 strict_verify=bool(args.verify),
                 cfg=span_cfg,
+                progress_cb=lambda m: print(f"[gfn compile span-experimental] {m}", file=sys.stderr, flush=True),
             )
             print(json.dumps(scorecard, indent=2))
             return 0 if scorecard.get("passed", False) else 2
@@ -260,17 +306,43 @@ def _cmd_rebase(args: argparse.Namespace) -> int:
     retired_ids: set[str]
     if fmt == "v2_span":
         retired_ids = {str(x) for x in manifest.get("retired_policy_ids", [])}
-        default_backend = "span"
+        man_be = str(manifest.get("backend", "kkt2"))
+        default_backend = "span-experimental" if man_be in ("span", "span-experimental") else "kkt2"
     else:
         retired_ids = {str(x) for x in manifest.get("tombstoned_rule_ids", [])}
         default_backend = "kkt"
 
-    backend = default_backend if args.backend == "auto" else str(args.backend)
+    req_reb = _normalize_backend(getattr(args, "backend", "auto"), default="auto")
+    backend = default_backend if req_reb == "auto" else req_reb
     all_receipts = load_policies_yaml(pol_path)
     active_receipts = [r for r in all_receipts if r.id not in retired_ids]
 
     model, tok, dev = load_causal_lm(args.onto, dtype=torch.bfloat16, local_only=bool(args.local_only))
-    if backend == "span":
+    if backend == "kkt2":
+        kkt2_cfg = KKT2CompileConfig(
+            max_rank=int(getattr(args, "max_rank", 16)),
+            serving_dtype="bfloat16",
+            strict_admission=bool(args.verify),
+        )
+        scorecard = compile_kkt2_policy_book(
+            model,
+            tok,
+            active_receipts,
+            out_dir=odir,
+            model_id=args.onto,
+            dtype=torch.bfloat16,
+            policies_yaml_path=pol_path,
+            strict_verify=bool(args.verify),
+            cfg=kkt2_cfg,
+            retired_policy_ids=retired_ids,
+            progress_cb=lambda m: print(f"[gfn rebase kkt2] {m}", file=sys.stderr, flush=True),
+        )
+        scorecard["rebased_from_bundle"] = str(bdir)
+        scorecard["excluded_retired_rule_ids"] = sorted(retired_ids)
+        print(json.dumps(scorecard, indent=2))
+        return 0 if scorecard.get("passed", False) else 2
+
+    if backend == "span-experimental":
         span_cfg = SpanCompileConfig(
             rank=int(getattr(args, "rank", 4)),
             epochs=int(getattr(args, "epochs", 9)),
@@ -288,6 +360,7 @@ def _cmd_rebase(args: argparse.Namespace) -> int:
             strict_verify=bool(args.verify),
             cfg=span_cfg,
             retired_policy_ids=retired_ids,
+            progress_cb=lambda m: print(f"[gfn rebase span-experimental] {m}", file=sys.stderr, flush=True),
         )
         scorecard["rebased_from_bundle"] = str(bdir)
         scorecard["excluded_retired_rule_ids"] = sorted(retired_ids)
@@ -422,7 +495,7 @@ def _cmd_blame(args: argparse.Namespace) -> int:
     if fmt == "v2_span":
         ledger = BlockLedger.load(bdir)
         active = ledger.active_commits()
-        ed_layers = sorted(active[0].factors.keys()) if active else []
+        ed_layers = sorted({li for c in active for li in c.factors.keys()})
         w0_cpu = {l_i: backbone.get_ffn_proj(layers[l_i]).weight.detach().cpu().clone() for l_i in ed_layers}
         rep = ledger.blame_prompt(model, tok, harness, layers, w0_cpu, args.prompt, dev, torch.bfloat16)
     else:
@@ -514,8 +587,23 @@ def _cmd_chat(args: argparse.Namespace) -> int:
     bundle_dir_work: Path | None = Path(args.bundle_dir) if args.bundle_dir else None
     bundle: GFNBundle | BlockLedger | None = None
     drift_read_only = False
+    req_backend = _normalize_backend(getattr(args, "backend", "kkt"), default="kkt")
+    active_backend = "kkt2" if req_backend == "auto" else req_backend
     if bundle_dir_work and ((bundle_dir_work / "gfn_manifest.json").exists() or (bundle_dir_work / "gfn_block_manifest.json").exists()):
         fmt, expected_bc, _man = read_bundle_base_checkpoint(bundle_dir_work)
+        if fmt == "v2_span":
+            man_be = str(_man.get("backend", "kkt2"))
+            loaded_backend = "span-experimental" if man_be in ("span", "span-experimental") else "kkt2"
+        else:
+            loaded_backend = "kkt"
+        if req_backend not in ("auto", loaded_backend):
+            print(
+                f"[ERROR] Existing bundle in {bundle_dir_work} is {loaded_backend!r}, "
+                f"conflicting with `--backend {req_backend}`.",
+                file=sys.stderr,
+            )
+            return 2
+        active_backend = loaded_backend
         ver_mode = "full" if bool(getattr(args, "full_check", False)) else "probe"
         try:
             _ver_rep, drift_read_only, _actual_bc = _verify_loaded_base(
@@ -543,32 +631,167 @@ def _cmd_chat(args: argparse.Namespace) -> int:
         replay_lines = [ln.strip() for ln in raw_lines if ln.strip() and not ln.strip().startswith("#")]
     replay_idx = 0
 
-    print(f"NeuroGit-GFN Studio | model={args.model} | device={dev}")
-    if drift_read_only:
-        print(
-            "[READ-ONLY BASE-DRIFT INSPECTION MODE] Active bundle was compiled against a different base checkpoint. "
-            "/pinch and /revert are disabled; run `gfn rebase --onto <model>` to recompile safely."
-        )
-    print(
-        "Commands: /pinch <old> -> <new>, /pinch apply, /diff [prompt], /thinking [on|off], "
-        "/status, /log, /blame [prompt], /revert <id>, /restore, /help, /quit"
+    use_color = bool(replay_lines is None and sys.stdout.isatty())
+    c_bold = "\033[1m" if use_color else ""
+    c_dim = "\033[2m" if use_color else ""
+    c_cyan = "\033[36m" if use_color else ""
+    c_green = "\033[32m" if use_color else ""
+    c_yellow = "\033[33m" if use_color else ""
+    c_red = "\033[31m" if use_color else ""
+    c_reset = "\033[0m" if use_color else ""
+
+    per_commit_rank = max(
+        1,
+        int(getattr(args, "max_rank", 16))
+        if active_backend == "kkt2"
+        else int(getattr(args, "rank", 4)),
     )
+    d_ff_model = int(backbone.get_ffn_proj(layers[0]).weight.shape[1]) if layers else 0
+    kkt_atom_cap = compute_dynamic_atom_budget(max(1, len(receipts), 20), d_ff_model, CompilerConfig()) if d_ff_model > 0 else 16
+    c_inv_session_cache: dict[int, WoodburyOp] = {}
+
+    def _capacity_line() -> str:
+        n_act = len(bundle.active_rule_ids) if bundle is not None else 0
+        if _is_v2_ledger_backend(active_backend):
+            tot_r = sum(c.rank for c in bundle.active_commits()) if isinstance(bundle, BlockLedger) else 0
+            max_r = int(VLLM_ALLOWED_LORA_RANKS[-1])
+            slots_left = max(0, (max_r - tot_r) // max(1, per_commit_rank))
+            bucket = next_vllm_rank_cap(tot_r) if tot_r > 0 else next_vllm_rank_cap(per_commit_rank)
+            ver_left = max(0, 10 - n_act)
+            nkl_part = ""
+            if isinstance(bundle, BlockLedger) and bundle.active_commits():
+                max_nkl = max(float(c.diagnostics.get("eval_neutral_kl", 0.0) or 0.0) for c in bundle.active_commits())
+                nkl_part = f" | max_nkl={max_nkl:.4f}/0.05"
+            return (
+                f"{n_act} active | rank {tot_r}/{max_r} (vLLM --max-lora-rank {bucket}) | "
+                f"+{slots_left} PEFT slots (verified <=10 simultaneous, +{ver_left} in tested zone){nkl_part}"
+            )
+        return (
+            f"{n_act} active | KKT null-space budget ~{kkt_atom_cap} atoms/layer "
+            f"(d_ff={d_ff_model}; empirically verified <=20 rules)"
+        )
+
+    def _print_pinches_table(*, include_summary: bool = True) -> None:
+        rec_map = {r.id: r for r in receipts}
+        act_ids = list(bundle.active_rule_ids) if bundle is not None else []
+        ret_ids = sorted(bundle.tombstoned_rule_ids) if bundle is not None else []
+        if include_summary:
+            print(f"  {c_bold}Capacity:{c_reset} {_capacity_line()}")
+        if not act_ids:
+            print(f"  {c_dim}Active pinches (0): none — running clean factory W0 weights.{c_reset}")
+        else:
+            print(f"  {c_bold}Active pinches ({len(act_ids)}):{c_reset}")
+            commit_by_pid = (
+                {c.policy_id: c for c in bundle.active_commits()} if isinstance(bundle, BlockLedger) else {}
+            )
+            for idx_p, pid in enumerate(act_ids, start=1):
+                rec_i = rec_map.get(pid)
+                diff_s = f"{rec_i.observed_before!r} -> {rec_i.required_after!r}" if rec_i else "(loaded from bundle)"
+                lc_s = rec_i.lifecycle if rec_i else "active"
+                extra_s = ""
+                if pid in commit_by_pid:
+                    cm = commit_by_pid[pid]
+                    nkl_v = cm.diagnostics.get("eval_neutral_kl")
+                    extra_s = f" | r={cm.rank}" + (f" nkl={nkl_v}" if nkl_v is not None else "")
+                print(f"    {idx_p}. {c_cyan}{pid}{c_reset} [{lc_s}{extra_s}]  {diff_s}")
+        if ret_ids:
+            print(f"  {c_dim}Retired / tombstoned ({len(ret_ids)}): {ret_ids}{c_reset}")
+        if include_summary:
+            if policies_yaml_path is not None:
+                p_abs = policies_yaml_path.resolve()
+                st_p = "saved" if p_abs.exists() else "not created yet"
+                print(f"  {c_dim}Policies file:{c_reset} {p_abs} ({st_p})")
+            else:
+                print(f"  {c_dim}Policies file:{c_reset} (in-memory only; pass --policies ./policies.yaml to persist)")
+            if bundle_dir_work is not None:
+                b_abs = bundle_dir_work.resolve()
+                ad_p = b_abs / "adapter_model.safetensors"
+                st_b = f"adapter saved ({ad_p.stat().st_size / (1024 * 1024):.2f} MB)" if ad_p.exists() else "not exported yet"
+                print(f"  {c_dim}Bundle dir:   {c_reset} {b_abs} ({st_b})")
+            else:
+                print(f"  {c_dim}Bundle dir:   {c_reset} (in-memory only; pass --bundle-dir ./bundle to persist)")
+
+    chat_max_tokens = max(16, min(8192, int(getattr(args, "max_tokens", 512))))
+
+    def _print_studio_banner() -> None:
+        pol_disp = str(policies_yaml_path.resolve()) if policies_yaml_path is not None else "(in-memory only)"
+        bun_disp = str(bundle_dir_work.resolve()) if bundle_dir_work is not None else "(in-memory only)"
+        if bundle_dir_work is not None and (bundle_dir_work / "adapter_model.safetensors").exists():
+            ad_mb = (bundle_dir_work / "adapter_model.safetensors").stat().st_size / (1024 * 1024)
+            bun_disp += f" ({ad_mb:.2f} MB)"
+        hdr = f"NeuroGit-GFN Studio v{__version__}"
+        bar = "─" * max(12, 74 - len(hdr))
+        print(f"{c_cyan}{c_bold}╭─ {hdr} {bar}╮{c_reset}")
+        print(f"  Model:    {c_bold}{args.model}{c_reset} ({len(layers)}L {backbone.norm_topology}) | device={dev}")
+        be_desc = (
+            f" (zero-backprop universal KKT, max_r={int(getattr(args, 'max_rank', 16))})"
+            if active_backend == "kkt2"
+            else (
+                f" (opt-in AdamW, r={per_commit_rank}/commit, epochs={int(getattr(args, 'epochs', 9))})"
+                if active_backend == "span-experimental"
+                else " (v1 closed-form KKT)"
+            )
+        )
+        print(f"  Backend:  {c_bold}{active_backend}{c_reset}{be_desc} | max_tokens={chat_max_tokens}")
+        print(f"  Policies: {pol_disp}")
+        print(f"  Bundle:   {bun_disp}")
+        print(f"  Capacity: {_capacity_line()}")
+        print(f"{c_cyan}╰{'─' * 77}╯{c_reset}")
+        if drift_read_only:
+            print(
+                f"{c_yellow}[READ-ONLY BASE-DRIFT INSPECTION MODE]{c_reset} Active bundle was compiled against a different base checkpoint. "
+                "/pinch and /revert are disabled; run `gfn rebase --onto <model>` to recompile safely."
+            )
+        if bundle is not None and bundle.active_rule_ids:
+            _print_pinches_table(include_summary=False)
+        print(
+            f"{c_dim}Commands: /pinch <old|*> -> <new>, /apply, /cancel, /pinches, /diff, /blame, "
+            f"/revert <id>, /clear, /max-tokens <N>, /status, /thinking, /restore, /help, /quit{c_reset}"
+        )
+
+    _print_studio_banner()
     last_prompt = ""
     last_reply = ""
+    last_full_reply = ""
+    chat_history: list[dict[str, str]] = []
+    last_rendered_messages: tuple[tuple[str, str], ...] = ()
     pending_receipt: PolicyReceipt | None = None
     pending_choices: dict[str, PolicyReceipt] = {}
+    max_history_turns = 12
+
+    def _encode_span_dialog(messages: list[dict[str, str]]) -> list[int]:
+        tpl_kw = (
+            harness.reasoning_spec.template_kwargs(harness.is_thinking_active())
+            if harness.reasoning_spec is not None
+            else {}
+        )
+        if callable(getattr(tok, "apply_chat_template", None)) and getattr(tok, "chat_template", None):
+            rendered = str(tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True, **tpl_kw))
+        else:
+            rendered = "\n".join(f"{m['role']}: {m.get('content', '')}" for m in messages) + "\nassistant: "
+        return [int(x) for x in tok.encode(rendered, add_special_tokens=False)]
+
+    def _visible_reply_text(raw_txt: str) -> str:
+        if harness.reasoning_spec is not None:
+            ex_r = harness.extract_response(raw_txt)
+            vis = str(ex_r.get("visible_text") or "").strip()
+            if vis:
+                return vis
+        return strip_special_suffix(raw_txt, special_tokens=harness.special_stop_strings)
 
     def _restore_factory_w0() -> None:
         with torch.no_grad():
             for l_i, w_c in w0_all.items():
                 backbone.get_ffn_proj(layers[l_i]).weight.copy_(w_c.to(torch.bfloat16).to(dev))
 
-    def _generate_chat_raw(prompt_ids: list[int], base_max_new: int = 64) -> str:
-        max_nt = harness.generation_max_new_tokens(base_max_new)
+    def _generate_chat_raw(prompt_ids: list[int], base_max_new: int | None = None) -> tuple[str, int]:
+        eff_base = chat_max_tokens if base_max_new is None else int(base_max_new)
+        max_nt = harness.generation_max_new_tokens(eff_base)
         raw_out = batched_greedy_generate(
             model, tok, [prompt_ids], harness.pad_id, harness.eos_set, dev, batch_size=1, max_new_tokens=max_nt
         )[0]
         if harness.is_thinking_active() and not harness.clean_first_line(raw_out):
+            retry_cap = max(768, 2 * max_nt)
             raw_ret = batched_greedy_generate(
                 model,
                 tok,
@@ -577,16 +800,25 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 harness.eos_set,
                 dev,
                 batch_size=1,
-                max_new_tokens=max(768, 2 * max_nt),
+                max_new_tokens=retry_cap,
             )[0]
             if harness.clean_first_line(raw_ret):
-                raw_out = raw_ret
-        return raw_out
+                return raw_ret, retry_cap
+        return raw_out, max_nt
+
+    def _was_truncated(raw_txt: str, cap: int) -> bool:
+        if any(sp and sp in raw_txt for sp in harness.special_stop_strings):
+            return False
+        try:
+            n_toks = len(tok.encode(raw_txt, add_special_tokens=False))
+        except Exception:
+            return False
+        return n_toks >= max(1, cap - 2)
 
     def _apply_receipt(rec: PolicyReceipt) -> None:
         nonlocal bundle, receipts
         cand_receipts = [r for r in receipts if r.id != rec.id] + [rec]
-        use_v2_span = isinstance(bundle, BlockLedger) or bool(
+        use_v2_ledger = _is_v2_ledger_backend(active_backend) or isinstance(bundle, BlockLedger) or bool(
             bundle_dir_work is not None and (bundle_dir_work / "gfn_block_manifest.json").exists()
         )
 
@@ -596,43 +828,137 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             staged_yaml = tmp_root / "staged_policies.yaml"
             save_policies_yaml(staged_yaml, cand_receipts)
 
-            if use_v2_span:
+            if use_v2_ledger:
                 _restore_factory_w0()
-                retired_keep = set(bundle.retired_policy_ids) if isinstance(bundle, BlockLedger) else set()
-                retired_keep.discard(rec.id)
-                scorecard = compile_span_policy_book(
-                    model,
-                    tok,
-                    cand_receipts,
-                    out_dir=staged_bdir,
-                    model_id=args.model,
-                    dtype=torch.bfloat16,
-                    policies_yaml_path=staged_yaml,
-                    strict_verify=True,
-                    retired_policy_ids=retired_keep,
-                )
-                if not scorecard.get("passed", False):
-                    print(f"  [FAIL-CLOSED] Verification failed ({scorecard.get('status')}); active weights unchanged.")
-                    if bundle is not None:
-                        bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
-                    else:
-                        _restore_factory_w0()
-                    return
+                use_kkt2 = active_backend != "span-experimental"
+                if use_kkt2:
+                    print(
+                        f"  [COMPILING kkt2] {rec.id} via --backend kkt2 (zero-backprop universal KKT)...",
+                        flush=True,
+                    )
+                    kkt2_cfg = KKT2CompileConfig(
+                        max_rank=int(getattr(args, "max_rank", 16)),
+                        serving_dtype="bfloat16",
+                        strict_admission=True,
+                    )
+                    try:
+                        rule = receipt_to_span_rule(rec)
+                        base_fp = (
+                            next(iter(bundle.commits.values())).base_fingerprint
+                            if (isinstance(bundle, BlockLedger) and bundle.commits)
+                            else compute_base_fingerprint(model, tokenizer=tok, model_id=args.model)
+                        )
+                        if not c_inv_session_cache:
+                            last_li = len(layers) - 1
+                            c_inv_session_cache.update(
+                                build_c_inv_woodbury(
+                                    model,
+                                    tok,
+                                    layers,
+                                    backbone.ffn_rel_path,
+                                    [last_li],
+                                    lam_rel=kkt2_cfg.lam_rel,
+                                    gamma_ctx=kkt2_cfg.gamma_ctx,
+                                    base_fingerprint_composite=str(base_fp.get("composite_sha256", "")),
+                                    cache_dir=(
+                                        Path(kkt2_cfg.cgen_cache_dir)
+                                        if kkt2_cfg.cgen_cache_dir
+                                        else default_cgen_cache_dir()
+                                    ),
+                                )
+                            )
+                        new_commit = compile_kkt2_commit(
+                            model,
+                            tok,
+                            rule,
+                            model_id=args.model,
+                            cfg=kkt2_cfg,
+                            base_fingerprint=base_fp,
+                            c_inv_last=c_inv_session_cache.get(len(layers) - 1),
+                            progress_cb=lambda m: print(f"    {c_dim}{m}{c_reset}", flush=True),
+                        )
+                    except (ValueError, CommitAdmissionError) as exc:
+                        print(f"  [FAIL-CLOSED] Verification failed: {exc}; active weights unchanged.")
+                        if bundle is not None:
+                            bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
+                        else:
+                            _restore_factory_w0()
+                        return
+                else:
+                    print(
+                        f"  [COMPILING span-experimental] {rec.id} via --backend span-experimental (opt-in AdamW)...",
+                        flush=True,
+                    )
+                    span_cfg = SpanCompileConfig(
+                        rank=int(getattr(args, "rank", 4)),
+                        epochs=int(getattr(args, "epochs", 9)),
+                        serving_dtype="bfloat16",
+                        strict_admission=True,
+                    )
+                    try:
+                        from gfn.span_commit import compile_span_commit
+
+                        rule = receipt_to_span_rule(rec)
+                        base_fp = (
+                            next(iter(bundle.commits.values())).base_fingerprint
+                            if (isinstance(bundle, BlockLedger) and bundle.commits)
+                            else compute_base_fingerprint(model, tokenizer=tok, model_id=args.model)
+                        )
+                        new_commit = compile_span_commit(
+                            model,
+                            tok,
+                            rule,
+                            model_id=args.model,
+                            cfg=span_cfg,
+                            base_fingerprint=base_fp,
+                            progress_cb=lambda m: print(f"    {c_dim}{m}{c_reset}", flush=True),
+                        )
+                    except (ValueError, CommitAdmissionError) as exc:
+                        print(f"  [FAIL-CLOSED] Verification failed: {exc}; active weights unchanged.")
+                        if bundle is not None:
+                            bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
+                        else:
+                            _restore_factory_w0()
+                        return
+
+                base_led = bundle if isinstance(bundle, BlockLedger) else BlockLedger()
+                updated_led = base_led.add_commit(new_commit, replace_policy=True)
                 receipts = cand_receipts
                 if policies_yaml_path is not None:
                     policies_yaml_path.parent.mkdir(parents=True, exist_ok=True)
                     policies_yaml_path.write_bytes(staged_yaml.read_bytes())
-                    print(f"  Auto-generated GitOps receipt in {policies_yaml_path} (id={rec.id}, lifecycle={rec.lifecycle})")
-                loaded_v2 = BlockLedger.load(staged_bdir)
+                    print(f"  {c_green}Saved policy receipt:{c_reset} {policies_yaml_path.resolve()} (id={rec.id}, lifecycle={rec.lifecycle})")
                 if bundle_dir_work is not None:
-                    loaded_v2.export_peft(bundle_dir_work, include_objects=True)
-                    for aux_f in ("policies.yaml", "scorecard.json", "bundle.lock.json"):
-                        src_a = staged_bdir / aux_f
-                        if src_a.exists():
-                            (bundle_dir_work / aux_f).write_bytes(src_a.read_bytes())
-                bundle = loaded_v2
+                    man_v2 = updated_led.export_peft(bundle_dir_work, include_objects=True)
+                    save_policies_yaml(bundle_dir_work / "policies.yaml", receipts)
+                    ad_mb = man_v2["adapter_bytes"] / (1024 * 1024)
+                    print(
+                        f"  {c_green}Saved v2 bundle:{c_reset}      {bundle_dir_work.resolve()} "
+                        f"(adapter_model.safetensors {ad_mb:.2f} MB, r={man_v2['total_rank']}, "
+                        f"vLLM --max-lora-rank {man_v2['min_vllm_max_lora_rank']})"
+                    )
+                bundle = updated_led
                 bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
-                print(f"  [VERIFIED v2] Compiled {rec.id} ({scorecard['compile_wall_s']} s) | active={bundle.active_rule_ids}")
+                d_c = new_commit.diagnostics
+                if use_kkt2:
+                    s_info = d_c.get("solve", {}) if isinstance(d_c.get("solve"), dict) else {}
+                    c_info = (
+                        d_c.get("strict_all_vocab_bf16", {})
+                        if isinstance(d_c.get("strict_all_vocab_bf16"), dict)
+                        else {}
+                    )
+                    print(
+                        f"  {c_green}[VERIFIED kkt2]{c_reset} Compiled {rec.id} ({d_c.get('compile_wall_s', '?')} s | "
+                        f"0 backward | r={new_commit.rank} | kkt_res={s_info.get('kkt_res', '?')} | "
+                        f"strict_bf16={c_info.get('strict_bf16_pass', '?')} | "
+                        f"nkl={d_c.get('eval_neutral_kl', '?')})"
+                    )
+                else:
+                    print(
+                        f"  {c_green}[VERIFIED span-experimental]{c_reset} Compiled {rec.id} ({d_c.get('compile_wall_s', '?')} s | "
+                        f"ce={d_c.get('eval_span_ce', '?')} | nkl={d_c.get('eval_neutral_kl', '?')})"
+                    )
+                print(f"  {c_dim}Capacity:{c_reset} {_capacity_line()}")
                 return
 
             scorecard = compile_policy_book(
@@ -648,7 +974,13 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 w0_cpu_cache=w0_all,
             )
             if not scorecard.get("passed", False):
-                print(f"  [FAIL-CLOSED] Verification failed ({scorecard.get('status')}); active weights unchanged.")
+                details = "; ".join(
+                    f"{p.get('id')}: {p.get('error') or p.get('reason') or p.get('status')}"
+                    for p in scorecard.get("policies", [])
+                    if p.get("status") not in ("compiled", "observed_no_op")
+                )
+                detail_sfx = f" ({details})" if details else ""
+                print(f"  [FAIL-CLOSED] Verification failed ({scorecard.get('status')}){detail_sfx}; active weights unchanged.")
                 if bundle is not None:
                     bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
                 else:
@@ -659,7 +991,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             if policies_yaml_path is not None:
                 policies_yaml_path.parent.mkdir(parents=True, exist_ok=True)
                 policies_yaml_path.write_bytes(staged_yaml.read_bytes())
-                print(f"  Auto-generated GitOps receipt in {policies_yaml_path} (id={rec.id}, lifecycle={rec.lifecycle})")
+                print(f"  {c_green}Saved policy receipt:{c_reset} {policies_yaml_path.resolve()} (id={rec.id}, lifecycle={rec.lifecycle})")
 
             if int(scorecard.get("compiled_rule_count", 0)) == 0:
                 if bundle_dir_work is not None:
@@ -699,21 +1031,38 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             bundle = GFNBundle.load(final_bdir, expected_model_id=args.model, expected_num_layers=len(layers))
             bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
             pol_rep = next((p for p in scorecard.get("policies", []) if p.get("id") == rec.id), {})
+            if bundle_dir_work is not None:
+                print(f"  {c_green}Saved v1 bundle:{c_reset}      {bundle_dir_work.resolve()}")
             print(
-                f"  [VERIFIED] Compiled {rec.id} ({scorecard['compile_wall_s']} s) | "
+                f"  {c_green}[VERIFIED]{c_reset} Compiled {rec.id} ({scorecard['compile_wall_s']} s) | "
                 f"unseen_phrasings={pol_rep.get('unseen_phrasing_hits', 'n/a')} | "
                 f"guards={pol_rep.get('guard_preserve_hits', 'n/a')}"
             )
+            print(f"  {c_dim}Capacity:{c_reset} {_capacity_line()}")
 
     while True:
-        prompt_tag = f"{args.model.split('/')[-1]}> "
+        short_model = args.model.split("/")[-1]
         if replay_lines is not None:
+            prompt_tag = f"{short_model}> "
             if replay_idx >= len(replay_lines):
                 return 0
             line = replay_lines[replay_idx]
             replay_idx += 1
             print(f"{prompt_tag}{line}")
         else:
+            n_act_p = len(bundle.active_rule_ids) if bundle is not None else 0
+            n_turns = len(chat_history) // 2
+            turn_sfx = f" | t={n_turns}" if (_is_v2_ledger_backend(active_backend) and n_turns > 0) else ""
+            if pending_receipt is not None:
+                badge = f"{c_yellow}[pending: {pending_receipt.id} — /apply or /cancel]{c_reset}"
+            elif isinstance(bundle, BlockLedger) and n_act_p > 0:
+                tot_rp = sum(c.rank for c in bundle.active_commits())
+                badge = f"{c_green}[{n_act_p} active | r={tot_rp}{turn_sfx}]{c_reset}"
+            elif n_act_p > 0:
+                badge = f"{c_green}[{n_act_p} active{turn_sfx}]{c_reset}"
+            else:
+                badge = f"{c_dim}[W0{turn_sfx}]{c_reset}"
+            prompt_tag = f"{c_bold}{short_model}{c_reset} {badge}> "
             try:
                 line = input(prompt_tag).strip()
             except (EOFError, KeyboardInterrupt):
@@ -726,13 +1075,18 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             return 0
         if line == "/help":
             print("  /pinch <old> -> <new> [--unless '<waiver>'] [--temporary] [--ticket <ID>] [--apply]")
+            print("  /pinch * -> <new>   Replace the ENTIRE last answer with <new> (full-answer knowledge edit)")
             print("  /pinch choose A|B   Confirm business scope when a package/flag diff is ambiguous")
-            print("  /pinch apply        Compile pending receipt into policies.yaml + PEFT .safetensors")
+            print("  /apply              Compile pending /pinch preview (alias for `/pinch apply`)")
+            print("  /cancel             Discard a pending /pinch preview or scope choice")
+            print("  /pinches | /log     List active & retired pinches, saved file paths, and rank/KL capacity")
             print("  /diff [prompt]      Compare factory W0 vs. active GFN adapter output side-by-side")
+            print("  /clear | /new       Start a fresh multi-turn conversation thread (keeps active weights)")
+            print("  /max-tokens [N]     Inspect or adjust max output tokens per reply (16..8192; default 512)")
             print("  /thinking [on|off]  Inspect or switch reasoning mode on toggle-capable models")
-            print("  /blame [prompt]     Rank active commits by multi-layer counterfactual KKT impact")
-            print("  /revert <rule_id>   Retire one rule in milliseconds via KKT rollback (0 retraining)")
-            print("  /status | /log      Inspect discovered model capabilities & active/tombstoned rules")
+            print("  /blame [prompt]     Rank active commits by multi-layer counterfactual impact")
+            print("  /revert <rule_id>   Retire one rule cold from disk (0 retraining)")
+            print("  /status             Inspect model topology, backend, active pinches, & capacity")
             print("  /restore | /quit    Reset weights to factory W0 or exit Studio")
             continue
         if line == "/status":
@@ -742,16 +1096,47 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 tog_lbl = "toggleable" if harness.reasoning_spec.supports_thinking_off else "always-on"
                 rsn_desc = f"{tog_lbl} (current={mode_lbl})"
             print(
-                f"  Model: {args.model} | topology={backbone.norm_topology} | "
-                f"layers={len(layers)} | reasoning={rsn_desc}"
+                f"  Model:   {args.model} | backend={active_backend} | max_tokens={chat_max_tokens} | "
+                f"topology={backbone.norm_topology} | layers={len(layers)} | reasoning={rsn_desc}"
             )
-            if bundle is None:
-                print("  Bundle: factory W0 (0 active rules)")
+            _print_pinches_table()
+            continue
+        if line == "/max-tokens" or line.startswith("/max-tokens ") or line == "/max_tokens" or line.startswith("/max_tokens "):
+            parts_mt = line.split()
+            if len(parts_mt) == 1:
+                print(f"  Max output tokens: {chat_max_tokens} (valid range: 16..8192). Use `/max-tokens <N>` to change.")
+                continue
+            try:
+                new_mt = int(parts_mt[1])
+            except ValueError:
+                print("  Usage: /max-tokens <N>  (integer between 16 and 8192, e.g. `/max-tokens 1024`)")
+                continue
+            if not (16 <= new_mt <= 8192):
+                print("  Max output tokens must be between 16 and 8192.")
+                continue
+            chat_max_tokens = new_mt
+            print(f"  Updated max output tokens -> {chat_max_tokens}.")
+            continue
+        if line in ("/log", "/pinches"):
+            _print_pinches_table()
+            continue
+        if line in ("/clear", "/new"):
+            chat_history.clear()
+            last_prompt = ""
+            last_reply = ""
+            last_full_reply = ""
+            last_rendered_messages = ()
+            pending_receipt = None
+            pending_choices.clear()
+            print("  Started a fresh conversation thread (active weights unchanged).")
+            continue
+        if line == "/cancel":
+            if pending_receipt is None and not pending_choices:
+                print("  No pending /pinch preview to cancel.")
             else:
-                print(
-                    f"  Bundle: {len(bundle.active_rule_ids)} active {bundle.active_rule_ids} | "
-                    f"{len(bundle.tombstoned_rule_ids)} tombstoned {sorted(bundle.tombstoned_rule_ids)}"
-                )
+                pending_receipt = None
+                pending_choices.clear()
+                print("  Cancelled pending /pinch preview.")
             continue
         if line.startswith("/thinking"):
             parts_th = line.split()
@@ -777,32 +1162,38 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             continue
         if line.startswith("/diff"):
             parts_d = line.split(maxsplit=1)
-            q_diff = parts_d[1].strip() if len(parts_d) > 1 else last_prompt
+            has_arg = len(parts_d) > 1 and bool(parts_d[1].strip())
+            q_diff = parts_d[1].strip() if has_arg else last_prompt
             if not q_diff:
                 print("  Provide a prompt (`/diff <prompt>`) or ask a question in chat first.")
                 continue
-            p_diff_ids = harness.encode_prompt(q_diff)
+            if _is_v2_ledger_backend(active_backend):
+                diff_msgs = (
+                    [{"role": "user", "content": q_diff}]
+                    if has_arg
+                    else (
+                        [{"role": r, "content": c} for r, c in last_rendered_messages]
+                        if last_rendered_messages
+                        else [{"role": "user", "content": q_diff}]
+                    )
+                )
+                p_diff_ids = _encode_span_dialog(diff_msgs)
+            else:
+                p_diff_ids = harness.encode_prompt(q_diff)
             _restore_factory_w0()
-            w0_raw = _generate_chat_raw(p_diff_ids, base_max_new=64)
-            w0_line = harness.clean_first_line(w0_raw)
+            w0_raw, _ = _generate_chat_raw(p_diff_ids)
+            w0_vis = _visible_reply_text(w0_raw)
+            w0_line = w0_vis if "\n" in w0_vis else (harness.clean_first_line(w0_raw) or w0_vis)
             if bundle is None:
                 print(f"  W0 (factory): {w0_line}")
                 print("  GFN (active): <no active bundle; identical to W0>")
             else:
                 bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
-                gfn_raw = _generate_chat_raw(p_diff_ids, base_max_new=64)
-                gfn_line = harness.clean_first_line(gfn_raw)
+                gfn_raw, _ = _generate_chat_raw(p_diff_ids)
+                gfn_vis = _visible_reply_text(gfn_raw)
+                gfn_line = gfn_vis if "\n" in gfn_vis else (harness.clean_first_line(gfn_raw) or gfn_vis)
                 print(f"  W0  (factory): {w0_line}")
                 print(f"  GFN (active):  {gfn_line}")
-            continue
-        if line == "/log":
-            if bundle is None:
-                print("  No active policy bundle loaded (factory W0).")
-            else:
-                print(f"  Active rules ({len(bundle.active_rule_ids)}): {bundle.active_rule_ids}")
-                print(f"  Tombstoned rules ({len(bundle.tombstoned_rule_ids)}): {sorted(bundle.tombstoned_rule_ids)}")
-            if policies_yaml_path and policies_yaml_path.exists():
-                print(f"  GitOps receipt file: {policies_yaml_path}")
             continue
         if line == "/restore":
             if drift_read_only:
@@ -817,12 +1208,12 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             pending_choices.clear()
             print("  Restored in-memory model weights to factory W0 for this session (disk bundle/YAML unchanged).")
             continue
-        if line == "/pinch apply":
+        if line in ("/pinch apply", "/apply"):
             if drift_read_only:
                 print("  [READ-ONLY] /pinch is disabled under --allow-base-drift. Run `gfn rebase --onto <model>` first.")
                 continue
             if pending_receipt is None:
-                print("  No pending /pinch preview to apply.")
+                print("  No pending /pinch preview to apply. Run `/pinch <old> -> <new>` first.")
                 continue
             rec_use = pending_receipt
             pending_receipt = None
@@ -839,7 +1230,7 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             pending_receipt = pending_choices[choice_key]
             pending_choices.clear()
             print(f"  Selected scope {choice_key}: {pending_receipt.scope}")
-            print("  Run `/pinch apply` to auto-generate policies.yaml and verify.")
+            print("  Run `/apply` (or `/pinch apply`) to save policies.yaml and verify, or `/cancel` to discard.")
             continue
         if line.startswith("/pinch"):
             if drift_read_only:
@@ -853,9 +1244,16 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 print(f"  {exc}")
                 continue
             try:
+                is_wild_pinch = parsed["old"].strip() in ("", "*")
+                obs_for_pinch = last_full_reply if (is_wild_pinch and last_full_reply) else last_reply
+                snap_msgs = (
+                    last_rendered_messages
+                    if (_is_v2_ledger_backend(active_backend) and len(last_rendered_messages) > 1)
+                    else ()
+                )
                 prop = propose_pinch(
                     repro_prompt=last_prompt,
-                    observed_reply=last_reply,
+                    observed_reply=obs_for_pinch,
                     old_fragment=parsed["old"],
                     new_fragment=parsed["new"],
                     except_when=parsed["except_when"],
@@ -863,7 +1261,34 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                     ticket=parsed["ticket"],
                     rule_id=parsed["id"],
                     scope_choice=parsed["scope_choice"],
+                    repro_messages=snap_msgs,
                 )
+                if (
+                    prop.status == "unsupported"
+                    and not is_wild_pinch
+                    and "\n" in last_full_reply
+                ):
+                    for cand_ln in last_full_reply.splitlines():
+                        cln = cand_ln.strip()
+                        if not cln or cln.startswith("```"):
+                            continue
+                        if cln.startswith("`") and cln.endswith("`") and len(cln) >= 2:
+                            cln = cln[1:-1].strip()
+                        cand_prop = propose_pinch(
+                            repro_prompt=last_prompt,
+                            observed_reply=cln,
+                            old_fragment=parsed["old"],
+                            new_fragment=parsed["new"],
+                            except_when=parsed["except_when"],
+                            temporary=parsed["temporary"],
+                            ticket=parsed["ticket"],
+                            rule_id=parsed["id"],
+                            scope_choice=parsed["scope_choice"],
+                            repro_messages=snap_msgs,
+                        )
+                        if cand_prop.status != "unsupported":
+                            prop = cand_prop
+                            break
             except ValueError as exc:
                 pending_receipt = None
                 pending_choices.clear()
@@ -885,19 +1310,25 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             assert prop.receipt is not None
             pending_choices.clear()
             pending_receipt = prop.receipt
-            print(f"  [PREVIEW] id={pending_receipt.id} | lifecycle={pending_receipt.lifecycle}")
+            print(f"  {c_cyan}[PREVIEW]{c_reset} id={pending_receipt.id} | lifecycle={pending_receipt.lifecycle}")
             print(f"    scope: {pending_receipt.scope}")
-            print(f"    diff:  {pending_receipt.observed_before!r} -> {pending_receipt.required_after!r}")
+            if pending_receipt.repro_messages:
+                n_u_turns = sum(1 for r, _c in pending_receipt.repro_messages if r == "user")
+                print(f"    context: bound to {n_u_turns} conversation turns (not the bare follow-up line alone)")
+            obs_prev = pending_receipt.observed_before
+            if len(obs_prev) > 160:
+                obs_prev = obs_prev[:157] + "..."
+            print(f"    diff:  {obs_prev!r} -> {pending_receipt.required_after!r}")
             if pending_receipt.except_when:
                 print(f"    except_when: {pending_receipt.except_when}")
             if prop.sibling_preview:
-                print(f"    untouched_sibling: {prop.sibling_preview[0]!r} -> {prop.sibling_preview[1]!r}")
+                print(f"    guard_canary: {prop.sibling_preview[0]!r} -> {prop.sibling_preview[1]!r}")
             if parsed["apply_now"]:
                 rec_now = pending_receipt
                 pending_receipt = None
                 _apply_receipt(rec_now)
             else:
-                print("  Run `/pinch apply` to write policies.yaml and run automated CI verification.")
+                print("  Run `/apply` (or `/pinch apply`) to compile & save, or `/cancel` to discard.")
             continue
         if line == "/revert" or line.startswith("/revert "):
             if drift_read_only:
@@ -933,27 +1364,50 @@ def _cmd_chat(args: argparse.Namespace) -> int:
                 receipts = [r for r in receipts if r.id != rid]
                 if policies_yaml_path is not None and policies_yaml_path.exists():
                     save_policies_yaml(policies_yaml_path, receipts)
-                print(f"  Reverted {rid} from v2 BlockLedger (active={bundle.active_rule_ids}).")
+                print(f"  {c_green}Reverted {rid}{c_reset} from v2 BlockLedger (active={bundle.active_rule_ids}).")
+                if bundle_dir_work is not None:
+                    print(f"  {c_dim}Updated bundle:{c_reset} {bundle_dir_work.resolve()}")
+                print(f"  {c_dim}Capacity:{c_reset} {_capacity_line()}")
             else:
                 bundle, rep = bundle.revert_rules({rid}, persist_dir=bundle_dir_work)
                 bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
                 receipts = [r for r in receipts if r.id != rid]
                 if policies_yaml_path is not None and policies_yaml_path.exists():
                     save_policies_yaml(policies_yaml_path, receipts)
-                print(f"  Reverted {rid} in {rep['kkt_compute_ms']} ms (KKT certified={rep['all_stages_kkt_certified']}).")
+                print(f"  {c_green}Reverted {rid}{c_reset} in {rep['kkt_compute_ms']} ms (KKT certified={rep['all_stages_kkt_certified']}).")
+                if bundle_dir_work is not None:
+                    print(f"  {c_dim}Updated bundle:{c_reset} {bundle_dir_work.resolve()}")
+                print(f"  {c_dim}Capacity:{c_reset} {_capacity_line()}")
             continue
         if line.startswith("/blame"):
             if bundle is None:
                 print("  No bundle loaded.")
                 continue
             parts = line.split(maxsplit=1)
-            q_txt = parts[1].strip() if len(parts) > 1 else last_prompt
+            has_arg_b = len(parts) > 1 and bool(parts[1].strip())
+            q_txt = parts[1].strip() if has_arg_b else last_prompt
             if not q_txt:
                 print("  Provide a prompt or ask a question first.")
                 continue
-            rep = bundle.blame_prompt(model, tok, harness, layers, w0_all, q_txt, dev, torch.bfloat16)
+            if isinstance(bundle, BlockLedger):
+                b_msgs = (
+                    [{"role": "user", "content": q_txt}]
+                    if has_arg_b
+                    else (
+                        [{"role": r, "content": c} for r, c in last_rendered_messages]
+                        if last_rendered_messages
+                        else [{"role": "user", "content": q_txt}]
+                    )
+                )
+                b_pids = _encode_span_dialog(b_msgs) if _is_v2_ledger_backend(active_backend) else None
+                rep = bundle.blame_prompt(model, tok, harness, layers, w0_all, q_txt, dev, torch.bfloat16, prompt_ids=b_pids)
+            else:
+                rep = bundle.blame_prompt(model, tok, harness, layers, w0_all, q_txt, dev, torch.bfloat16)
             bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
             print(f"  Blamed rule: {rep['blamed_rule_id']} | top3={rep.get('top3')} ({rep.get('blame_ms')} ms)")
+            continue
+        if line.startswith("/"):
+            print(f"  {c_red}Unknown Studio command:{c_reset} {line.split()[0]!r}. Type `/help` to list commands (last reply preserved).")
             continue
 
         last_prompt = line
@@ -961,11 +1415,26 @@ def _cmd_chat(args: argparse.Namespace) -> int:
             bundle.install_into_model(layers, w0_all, dev, torch.bfloat16)
         else:
             _restore_factory_w0()
-        p_ids = harness.encode_prompt(line)
-        raw = _generate_chat_raw(p_ids, base_max_new=64)
+        if _is_v2_ledger_backend(active_backend):
+            turn_msgs = [*chat_history, {"role": "user", "content": line}]
+            p_ids = _encode_span_dialog(turn_msgs)
+            last_rendered_messages = tuple((m["role"], m["content"]) for m in turn_msgs)
+        else:
+            p_ids = harness.encode_prompt(line)
+            last_rendered_messages = (("user", line),)
+        raw, used_cap = _generate_chat_raw(p_ids)
+        vis_out = _visible_reply_text(raw)
         ans = harness.clean_first_line(raw)
         last_reply = ans
+        last_full_reply = vis_out
+        if _is_v2_ledger_backend(active_backend):
+            chat_history.append({"role": "user", "content": line})
+            chat_history.append({"role": "assistant", "content": vis_out})
+            if len(chat_history) > 2 * max_history_turns:
+                chat_history = chat_history[-(2 * max_history_turns) :]
         print(strip_special_suffix(raw, special_tokens=harness.special_stop_strings))
+        if _was_truncated(raw, used_cap):
+            print(f"  {c_dim}[truncated at {used_cap} tokens — run /max-tokens <N> to increase]{c_reset}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -979,12 +1448,16 @@ def main(argv: list[str] | None = None) -> int:
     p_comp.add_argument("--out-dir", required=True)
     p_comp.add_argument(
         "--backend",
-        choices=("span", "kkt"),
-        default="span",
-        help="Compiler backend: 'span' (v2 default, multi-layer chat + coding agents) or 'kkt' (v1 closed-form KKT).",
+        choices=("kkt2", "kkt", "span-experimental", "span"),
+        default="kkt2",
+        help=(
+            "Compiler backend: 'kkt2' (default, zero-backprop universal Winner-Cone KKT + Relay KV-SubjectBind), "
+            "'kkt' (v1 closed-form KKT), or 'span-experimental' (opt-in AdamW; 'span' is a deprecated alias)."
+        ),
     )
-    p_comp.add_argument("--rank", type=int, default=4, help="Per-commit LoRA rank for `--backend span` (default: 4)")
-    p_comp.add_argument("--epochs", type=int, default=9, help="Epochs per commit for `--backend span` (default: 9)")
+    p_comp.add_argument("--max-rank", type=int, default=16, help="Max per-commit LoRA rank cap for `--backend kkt2` (default: 16)")
+    p_comp.add_argument("--rank", type=int, default=4, help="Per-commit LoRA rank for `--backend span-experimental` (default: 4)")
+    p_comp.add_argument("--epochs", type=int, default=9, help="Epochs per commit for `--backend span-experimental` (default: 9)")
     p_comp.add_argument("--verify", action="store_true", default=False, help="Fail closed if admission / CI checks fail")
     p_comp.add_argument("--local-only", action="store_true", default=False)
     p_comp.set_defaults(func=_cmd_compile)
@@ -1002,7 +1475,12 @@ def main(argv: list[str] | None = None) -> int:
     p_reb.add_argument("--onto", required=True, help="Target base model path or HF repo ID")
     p_reb.add_argument("--out-dir", required=True, help="Output directory for the rebased bundle (must differ from --bundle-dir)")
     p_reb.add_argument("--policies", default="", help="Optional policies.yaml override for legacy bundles without bundled policies.yaml")
-    p_reb.add_argument("--backend", choices=("auto", "span", "kkt"), default="auto")
+    p_reb.add_argument(
+        "--backend",
+        choices=("auto", "kkt2", "kkt", "span-experimental", "span"),
+        default="auto",
+    )
+    p_reb.add_argument("--max-rank", type=int, default=16)
     p_reb.add_argument("--rank", type=int, default=4)
     p_reb.add_argument("--epochs", type=int, default=9)
     p_reb.add_argument("--verify", action="store_true", default=False)
@@ -1016,7 +1494,7 @@ def main(argv: list[str] | None = None) -> int:
     p_rev.add_argument("--policies", default="")
     p_rev.set_defaults(func=_cmd_revert)
 
-    p_bl = sub.add_parser("blame", help="Run cold multi-layer counterfactual attribution on a prompt (v1 KKT or v2 Span)")
+    p_bl = sub.add_parser("blame", help="Run cold multi-layer counterfactual attribution on a prompt (v1 KKT or v2 KKT2/Span)")
     p_bl.add_argument("--bundle-dir", required=True)
     p_bl.add_argument("--prompt", required=True)
     p_bl.add_argument("--model", default="", help="Optional explicit base model path/repo override")
@@ -1039,6 +1517,24 @@ def main(argv: list[str] | None = None) -> int:
     p_ch.add_argument("--bundle-dir", default="")
     p_ch.add_argument("--policies", default="")
     p_ch.add_argument("--replay", default="")
+    p_ch.add_argument(
+        "--backend",
+        choices=("auto", "kkt2", "kkt", "span-experimental", "span"),
+        default="auto",
+        help=(
+            "Backend for /pinch: 'auto' (match existing bundle, or zero-backprop 'kkt2' when fresh), "
+            "'kkt2', 'kkt', or 'span-experimental' (opt-in AdamW; 'span' is deprecated)."
+        ),
+    )
+    p_ch.add_argument("--max-rank", type=int, default=16, help="Max per-commit LoRA rank cap for `--backend kkt2` (default: 16)")
+    p_ch.add_argument("--rank", type=int, default=4, help="Per-commit LoRA rank for `--backend span-experimental` (default: 4)")
+    p_ch.add_argument("--epochs", type=int, default=9, help="Epochs per commit for `--backend span-experimental` (default: 9)")
+    p_ch.add_argument(
+        "--max-tokens",
+        type=int,
+        default=512,
+        help="Maximum new tokens per chat reply in Studio (default: 512; adjustable live via /max-tokens <N>).",
+    )
     p_ch.add_argument("--allow-base-drift", action="store_true", default=False)
     p_ch.add_argument("--strict-base", action="store_true", default=False)
     p_ch.add_argument("--full-check", action="store_true", default=False)

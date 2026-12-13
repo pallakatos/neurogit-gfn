@@ -33,6 +33,12 @@ from gfn.bundle import (
     export_merged_model_dir,
     sha256_file,
 )
+from gfn.cgen import (
+    WoodburyOp,
+    apply_c_inv_cols,
+    build_c_inv_woodbury,
+    default_cgen_cache_dir,
+)
 from gfn.compiler import (
     CompilerConfig,
     PolicySpec,
@@ -44,6 +50,12 @@ from gfn.discovery import (
     compute_pair_s_inv_scores,
     discover_layer_schedule,
     select_schedule_from_profiles,
+)
+from gfn.entity_bind import (
+    compute_adaptive_relay_kv_subjectbind,
+    extract_attn_qkv_o,
+    find_entity_token_positions,
+    synthesize_generic_near_neighbors,
 )
 from gfn.fingerprint import (
     BASE_CHECKPOINT_SCHEMA,
@@ -80,7 +92,24 @@ from gfn.harness import (
     strip_special_suffix,
 )
 from gfn.kkt import rollback_asymmetric_hinge_qp, schur_spd_downdate, solve_asymmetric_hinge_qp
-from gfn.span_commit import (
+from gfn.kkt2_book import (
+    GENERIC_BOOK_EOS_ANCHORS,
+    KKT2_BOOK_SCHEMA_VERSION,
+    KKT2BookBundle,
+    KKT2BookConfig,
+    apply_c_metric_hard_nullspace,
+    build_clean_book_c_inv,
+    compile_kkt2_book,
+    downdate_router_wave,
+    revert_kkt2_book_on_disk,
+    solve_router_wave_q_s,
+)
+from gfn.kkt2_commit import (
+    KKT2CompileConfig,
+    compile_kkt2_commit,
+    compile_kkt2_policy_book,
+)
+from gfn.span_data import (
     DEFAULT_NEUTRAL_ANCHOR_PROMPTS,
     GENERIC_ASSISTANT_SYSTEM,
     CommitAdmissionError,
@@ -90,10 +119,7 @@ from gfn.span_commit import (
     SpanEditRule,
     SpanExample,
     apply_declarative_transform,
-    compile_span_commit,
     compute_changed_token_mask,
-    compute_paired_waiver_margin_loss,
-    compute_payload_order_hinge,
     find_fused_decision_branch,
     synthesize_span_contexts,
 )
@@ -105,8 +131,35 @@ from gfn.subspace import (
     safe_matmul,
     unit_norm,
 )
+from gfn.winner_cone import (
+    certify_all_subsets_abelian,
+    compress_low_rank_cgen,
+    downdate_winner_cone_support,
+    probe_rmsnorm_gain_and_eps,
+    probe_universal_head,
+    solve_dual_qp_equilibrated,
+    solve_universal_winner_cone_kkt,
+    strict_full_vocab_bf16_verify,
+)
 
 __version__ = "1.0.8"
+
+_EXPERIMENTAL_SPAN_EXPORTS: frozenset[str] = frozenset(
+    {
+        "compile_span_commit",
+        "compute_paired_waiver_margin_loss",
+        "compute_payload_order_hinge",
+    }
+)
+
+
+def __getattr__(name: str):
+    """Lazily expose opt-in experimental AdamW symbols without importing `gfn.span_commit` on the default `kkt2` path."""
+    if name in _EXPERIMENTAL_SPAN_EXPORTS:
+        from gfn import span_commit
+
+        return getattr(span_commit, name)
+    raise AttributeError(f"module 'gfn' has no attribute {name!r}")
 
 __all__ = [
     "__version__",
@@ -126,7 +179,12 @@ __all__ = [
     "DecisionAnchor",
     "DirectChatHarness",
     "GENERIC_ASSISTANT_SYSTEM",
+    "GENERIC_BOOK_EOS_ANCHORS",
     "GFNBundle",
+    "KKT2BookBundle",
+    "KKT2BookConfig",
+    "KKT2CompileConfig",
+    "KKT2_BOOK_SCHEMA_VERSION",
     "MergeConflictError",
     "PinchProposal",
     "PolicyReceipt",
@@ -140,16 +198,27 @@ __all__ = [
     "ToolCallCodec",
     "VLLM_ALLOWED_LORA_RANKS",
     "WIKI_SHIELD_CORPUS",
+    "WoodburyOp",
     "apply_block_adapter_from_disk",
+    "apply_c_inv_cols",
+    "apply_c_metric_hard_nullspace",
     "apply_declarative_transform",
     "apply_peft_adapter_from_disk",
     "batched_greedy_generate",
+    "build_c_inv_woodbury",
+    "build_clean_book_c_inv",
+    "certify_all_subsets_abelian",
     "check_commit_overlap",
     "clean_first_line",
+    "compile_kkt2_book",
+    "compile_kkt2_commit",
+    "compile_kkt2_policy_book",
     "compile_policies",
     "compile_policy_book",
     "compile_span_commit",
     "compile_span_policy_book",
+    "compress_low_rank_cgen",
+    "compute_adaptive_relay_kv_subjectbind",
     "compute_base_checkpoint",
     "compute_base_fingerprint",
     "compute_changed_token_mask",
@@ -159,14 +228,19 @@ __all__ = [
     "compute_paired_waiver_margin_loss",
     "compute_payload_order_hinge",
     "compute_tokenizer_digest",
+    "default_cgen_cache_dir",
     "detect_bundle_format",
     "detect_norm_topology",
     "discover_backbone",
     "discover_layer_ffn_rel_path",
     "discover_layer_schedule",
+    "downdate_router_wave",
+    "downdate_winner_cone_support",
     "enable_full_graph_input_grads",
     "eval_token_weighted_nll",
     "export_merged_model_dir",
+    "extract_attn_qkv_o",
+    "find_entity_token_positions",
     "find_fused_decision_branch",
     "greedy_generate_with_ids",
     "jcs_dumps",
@@ -179,11 +253,14 @@ __all__ = [
     "ortho_basis",
     "paired_cluster_bootstrap",
     "parse_pinch_command",
+    "probe_rmsnorm_gain_and_eps",
+    "probe_universal_head",
     "project_orthogonal",
     "propose_pinch",
     "read_bundle_base_checkpoint",
     "receipt_to_span_rule",
     "resolve_checkpoint_dir",
+    "revert_kkt2_book_on_disk",
     "rollback_asymmetric_hinge_qp",
     "safe_matmul",
     "save_policies_yaml",
@@ -193,7 +270,12 @@ __all__ = [
     "select_device",
     "sha256_file",
     "solve_asymmetric_hinge_qp",
+    "solve_dual_qp_equilibrated",
+    "solve_router_wave_q_s",
+    "solve_universal_winner_cone_kkt",
+    "strict_full_vocab_bf16_verify",
     "strip_special_suffix",
+    "synthesize_generic_near_neighbors",
     "synthesize_span_contexts",
     "unit_norm",
     "verify_base_checkpoint",

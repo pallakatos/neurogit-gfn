@@ -69,20 +69,26 @@ FORBIDDEN_NAME_RE = re.compile(
 )
 
 FROZEN_GFN_SHA256: dict[str, str] = {
-    "README.md": "8412865862c04388e1d13da32bb97b8744cbc9ba1b4b41aa15c9728ffe4ae2fa",
-    "__init__.py": "096cf9ca3baadd5bb14e3d830bcc526a7b69deac2b279c382a00f0659bddac8e",
+    "README.md": "b19bf6adf9d294f7f5c27a128f31b7e73dff7bb1c36acafe66ef61e7ca5eb5af",
+    "__init__.py": "ca2bdc90df14abd6bab407bead6a8511689cf92d9d42f1061db71b7d1b6fdd28",
     "__main__.py": "f8b879cd859c239227a979d1be0d503cde11c8a42d9923ca537fd7cd2121fdc9",
-    "authoring.py": "2c26166794ddbf99a7f5421a0b801e4b8155035bfd4c3c010d12f4619c38bd01",
-    "block_ledger.py": "74bd5855098e622d7c7189ef394e314b766f2476689bf2dd0f1aef5a8dc6373b",
+    "authoring.py": "8f6c8d979cf46fb1782e70e527d0c4987867b041d0747dd0b7deb028b5a1c8e8",
+    "block_ledger.py": "a63067a46746047272c6497fa1a7bb56b7256c4286cb246189817e700efbc14f",
     "bundle.py": "f4600ad64bca9df50113bde301fba5737c3617283874da151fc9fd79b5afc9d8",
+    "cgen.py": "2550aca541ddb563112cec7429ebe09a860121319edcf97494497aa68e4f3a3b",
     "compiler.py": "a22415760dd7385a551017be93487af43d75a4899e481185c26f4ac2cfc61291",
     "discovery.py": "02f9d954a90cd31caaf8829876675c0e07e347afd26212288c7ecee9e6495997",
+    "entity_bind.py": "4e1b59a8bae73dab1dbee8e6e3a6504f3997768c77851d9caec56e9bf025304d",
     "fingerprint.py": "0ed21acf2efe915218888637ff15c44e8d86e7a584d9efa2cdf0b75199bfdfba",
     "harness.py": "59aad00c79650c613a72170efd5b0d6b0b8cfe631e561e9e5994d8c261bbf451",
     "kkt.py": "eb9630a15c17a74097ea98a1630d56ffdba056e94283d0d64595eefe2c55f1b0",
-    "span_commit.py": "b7d5875e20d43c6599b1c9c12d3f76263c6cdc45ec54c92130cb118230e4f38c",
-    "studio.py": "0c680551ec9fb7a9ed16de4bc811a06c704c427e71e5e3eb362cabc89c09f04a",
+    "kkt2_book.py": "227778306abf61c7bd2de38f5eafc947bd462620f906292761363e781b62a25f",
+    "kkt2_commit.py": "b9d0729d3e00705adcd6b260a1cf85e905c70cb2265b7d0c32e48ce11dc2b061",
+    "span_commit.py": "ee9f8d7fd18cdf36a0a98fea6f3ecba6e967d40e8117257043ef7c1e8250a69d",
+    "span_data.py": "0cf0e3660014d90fe5073b5eaf511f24385589b4af348b3a51ee9c88d07bec07",
+    "studio.py": "29339a48794352672f551d30893e1fd6ee495974c1c3083b6e956766b5db2136",
     "subspace.py": "2f24febe8ef0ce5ba6dce9664673c41c14f32d79332ffd3ac62dfef8fc6fd9d0",
+    "winner_cone.py": "48d2c3002c7ea15617476445710b1beefc64bfed0fd9bf7df9f3be148d01806e",
 }
 
 

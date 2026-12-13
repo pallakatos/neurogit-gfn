@@ -21,6 +21,7 @@ import re
 import shlex
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -33,12 +34,12 @@ from gfn.bundle import apply_peft_adapter_from_disk, sha256_file
 from gfn.compiler import CompilerConfig, PolicySpec, compile_policies
 from gfn.fingerprint import compute_base_checkpoint
 from gfn.harness import DirectChatHarness, batched_greedy_generate, discover_backbone
-from gfn.span_commit import (
+from gfn.span_data import (
     CommitAdmissionError,
     SpanCompileConfig,
     SpanEditRule,
+    _rollout_w0,
     apply_declarative_transform,
-    compile_span_commit,
 )
 
 CALIBRATION_ONLY_NPM_PACKAGES: tuple[str, ...] = ("chalk", "zod", "pino")
@@ -206,6 +207,8 @@ _ALLOWED_RECEIPT_KEYS: frozenset[str] = frozenset(
         "extra_on_prompts",
         "sibling_prompts",
         "file_hint",
+        "replace_full_reply",
+        "repro_messages",
     }
 )
 
@@ -254,6 +257,8 @@ class PolicyReceipt:
     extra_on_prompts: tuple[str, ...] = ()
     sibling_prompts: tuple[str, ...] = ()
     file_hint: str = "config.txt"
+    replace_full_reply: bool = False
+    repro_messages: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         if self.scope_mode not in VALID_SCOPE_MODES:
@@ -277,6 +282,7 @@ class PolicyReceipt:
             *self.implicit_before_examples,
             *self.extra_on_prompts,
             *self.sibling_prompts,
+            *(c for _r, c in self.repro_messages),
         ):
             if fld_val and SECRET_LITERAL_RE.search(fld_val):
                 raise ValueError(
@@ -290,11 +296,15 @@ class PolicyReceipt:
         row["pillar"] = self.pillar
         row["scope"] = self.scope
         row["repro_prompt"] = self.repro_prompt
+        if self.repro_messages:
+            row["repro_messages"] = [{"role": r, "content": c} for r, c in self.repro_messages]
         row["observed_before"] = self.observed_before
         row["required_after"] = self.required_after
         if self.except_when:
             row["except_when"] = self.except_when
         row["lifecycle"] = self.lifecycle
+        if self.replace_full_reply:
+            row["replace_full_reply"] = True
         if self.scope_mode != "standard":
             row["scope_mode"] = self.scope_mode
         if self.old_patterns:
@@ -337,6 +347,25 @@ class PolicyReceipt:
                 raise ValueError(f"Invalid implicit_insert_rules entry: {pair!r}")
             ins_rules.append((pair[0], pair[1]))
 
+        raw_rfr = raw.get("replace_full_reply", False)
+        if not isinstance(raw_rfr, bool):
+            raise ValueError(f"Field 'replace_full_reply' must be a boolean, got {type(raw_rfr).__name__}.")
+
+        raw_msgs = raw.get("repro_messages") or []
+        repro_msgs: list[tuple[str, str]] = []
+        if not isinstance(raw_msgs, list):
+            raise ValueError("Field 'repro_messages' must be a list of {role, content} mappings.")
+        for entry in raw_msgs:
+            if (
+                not isinstance(entry, dict)
+                or set(entry.keys()) != {"role", "content"}
+                or not isinstance(entry.get("role"), str)
+                or not isinstance(entry.get("content"), str)
+                or entry["role"] not in ("system", "user", "assistant")
+            ):
+                raise ValueError(f"Invalid repro_messages entry: {entry!r}")
+            repro_msgs.append((entry["role"], entry["content"]))
+
         lc_raw = raw.get("lifecycle", "")
         if lc_raw and not isinstance(lc_raw, str):
             raise ValueError(f"Field 'lifecycle' must be a string, got {type(lc_raw).__name__}.")
@@ -361,6 +390,8 @@ class PolicyReceipt:
             extra_on_prompts=_require_yaml_str_tuple(raw, "extra_on_prompts"),
             sibling_prompts=_require_yaml_str_tuple(raw, "sibling_prompts"),
             file_hint=str(_require_yaml_str(raw, "file_hint", default="config.txt")),
+            replace_full_reply=raw_rfr,
+            repro_messages=tuple(repro_msgs),
         )
 
 
@@ -437,7 +468,7 @@ def _apply_token_safe_diff(observed: str, old_part: str, new_part: str) -> str |
         if old_s[0] not in "({["
         else r"(?:(?<=^)|(?<=[\s=/:'\"(,;{\[]|[A-Za-z0-9_.\]]))"
     )
-    right_b = r"(?:(?=$)|(?=[\s:'\"),;}\]]))"
+    right_b = r"(?:(?=$)|(?=[\s:'\"),;}\]])|(?=[.!?](?:$|[\s)'\"\]}])))"
     pat = re.compile(left_b + re.escape(old_s) + right_b)
     matches = list(pat.finditer(obs))
     if len(matches) != 1:
@@ -447,11 +478,15 @@ def _apply_token_safe_diff(observed: str, old_part: str, new_part: str) -> str |
 
 
 def parse_pinch_command(raw_cmd: str) -> dict[str, Any]:
-    """Parse `/pinch <old> -> <new> [--unless "..."] [--temporary] [--ticket ID] [--id SLUG] [--scope A|B]`."""
+    """Parse `/pinch [<old>|*] -> <new> [--unless "..."] [--temporary] [--ticket ID] [--id SLUG] [--scope A|B]`."""
     body = raw_cmd.strip()
     if body.startswith("/pinch"):
         body = body[len("/pinch") :].strip()
-    tokens = shlex.split(body)
+    try:
+        tokens = shlex.split(body)
+    except ValueError:
+        # Handle unquoted apostrophes inside natural-language full-answer replacements cleanly.
+        tokens = body.split()
     unless_val: str | None = None
     ticket_val: str | None = None
     rule_id: str | None = None
@@ -487,7 +522,7 @@ def parse_pinch_command(raw_cmd: str) -> dict[str, Any]:
 
     joined = " ".join(core_parts)
     if "->" not in joined:
-        raise ValueError("Usage: /pinch <old> -> <new> [--unless '<exception>'] [--temporary] [--ticket <ID>]")
+        raise ValueError("Usage: /pinch <old|*> -> <new> [--unless '<exception>'] [--temporary] [--ticket <ID>]")
     lhs, rhs = joined.split("->", 1)
     return {
         "old": lhs.strip(),
@@ -511,26 +546,76 @@ def propose_pinch(
     ticket: str | None = None,
     rule_id: str | None = None,
     scope_choice: str | None = None,
+    repro_messages: tuple[tuple[str, str], ...] = (),
 ) -> PinchProposal:
-    """Validate an operator `/pinch` against `(repro_prompt, observed_reply)` and build a `PolicyReceipt`."""
+    """Validate an operator `/pinch` against `(repro_prompt, observed_reply)` and build a `PolicyReceipt`.
+
+    Pass `old_fragment="*"` or `""` to replace the entire observed reply with `new_fragment`.
+    """
     obs_clean = observed_reply.strip()
+    is_wildcard = old_fragment.strip() in ("", "*")
     if not repro_prompt.strip() or not obs_clean:
         return PinchProposal(status="unsupported", message="Ask a question in chat before running /pinch.")
-    if "\n" in obs_clean or "\n" in new_fragment.strip():
+    if not is_wildcard and ("\n" in obs_clean or "\n" in new_fragment.strip()):
         return PinchProposal(
             status="unsupported",
             message="Unsupported multiline output: NeuroGit-GFN compiles single-line CLI/SDK/API policy spans.",
         )
     if any(
         s and SECRET_LITERAL_RE.search(s)
-        for s in (repro_prompt, obs_clean, old_fragment, new_fragment, except_when or "", ticket or "", rule_id or "")
+        for s in (
+            repro_prompt,
+            obs_clean,
+            old_fragment,
+            new_fragment,
+            except_when or "",
+            ticket or "",
+            rule_id or "",
+            *(c for _r, c in repro_messages),
+        )
     ):
         return PinchProposal(
             status="unsupported",
             message="Refusing to persist literal credential material into policies.yaml; rotate secrets first.",
         )
 
-    after_full = _apply_token_safe_diff(obs_clean, old_fragment, new_fragment)
+    eff_msgs = tuple(repro_messages) if len(repro_messages) > 1 else ()
+    if is_wildcard:
+        after_full = new_fragment.strip()
+        if not after_full:
+            return PinchProposal(status="unsupported", message="Replacement text cannot be empty for `/pinch * -> <new>`.")
+        if after_full == obs_clean:
+            return PinchProposal(
+                status="observed_no_op",
+                message="Observed output already matches requested output (no-op; no weight edit required).",
+            )
+        lifecycle = "temporary" if temporary else "permanent"
+        id_prefix = f"{ticket.lower()}-" if ticket else ""
+        auto_id = rule_id or _slugify(f"{id_prefix}reply-{repro_prompt.strip()[:32]}")
+        p_disp = repro_prompt.strip()
+        p_short = p_disp if len(p_disp) <= 80 else (p_disp[:77] + "...")
+        a_short = after_full if len(after_full) <= 96 else (after_full[:93] + "...")
+        rec_full = PolicyReceipt(
+            id=auto_id,
+            scope=(
+                f"Full-reply knowledge edit for `{p_short}` "
+                f"(emits `{a_short}` across unseen phrasings of this topic; preserves unrelated topics via W0 minimal-pair guards)."
+            ),
+            repro_prompt=p_disp,
+            observed_before=obs_clean,
+            required_after=after_full,
+            pillar="P9_outdated_sdk_and_api_knowledge_sync",
+            lifecycle=lifecycle,
+            ticket=ticket,
+            except_when=except_when,
+            scope_mode="standard",
+            replace_full_reply=True,
+            repro_messages=eff_msgs,
+        )
+        return PinchProposal("ready", "Full-reply knowledge edit ready.", receipt=rec_full, sibling_preview=None)
+
+    eff_old = old_fragment
+    after_full = _apply_token_safe_diff(obs_clean, eff_old, new_fragment)
     if after_full is None:
         return PinchProposal(
             status="unsupported",
@@ -652,7 +737,7 @@ def propose_pinch(
 
     # Ambiguity Pattern 3: Inline source-code field/statement (e.g. `CurvePreferences: []tls.CurveID{...},`)
     is_code_fragment = (
-        obs_clean != old_fragment.strip()
+        obs_clean != eff_old.strip()
         and (tool_fam == "general" or tool_fam not in TOOL_SIBLING_BANK)
         and after_full.endswith((",", "{"))
         and any(ch in after_full for ch in (":", "=", "(", "[", "{"))
@@ -734,6 +819,7 @@ def propose_pinch(
         ticket=ticket,
         except_when=except_when,
         scope_mode="standard",
+        repro_messages=eff_msgs,
     )
     return PinchProposal(
         status="ready",
@@ -1658,14 +1744,20 @@ def _derive_literal_span_diff(
         hi_a -= 1
 
     # Snap back/forward across identifier/URL characters so we never slice mid-token (e.g. `https://api...`
-    # or suffix-extending token edits like `X25519` -> `X25519MLKEM768`).
+    # or suffix-extending token edits like `X25519` -> `X25519MLKEM768`), without swallowing sentence-ending `.`.
     def _is_atom_char(ch: str) -> bool:
         return ch.isalnum() or ch in "_-/:."
+
+    def _is_right_atom_char(s: str, pos: int) -> bool:
+        ch = s[pos]
+        if ch == ".":
+            return (pos + 1 < len(s)) and (s[pos + 1].isalnum() or s[pos + 1] == "_")
+        return ch.isalnum() or ch in "_-/:"
 
     if hi_b > lo:
         while lo > 0 and _is_atom_char(b[lo - 1]) and (b[lo - 1] != "." or "://" in b[:lo]):
             lo -= 1
-        while hi_b < len(b) and hi_a < len(a) and _is_atom_char(b[hi_b]) and _is_atom_char(a[hi_a]):
+        while hi_b < len(b) and hi_a < len(a) and _is_right_atom_char(b, hi_b) and _is_right_atom_char(a, hi_a):
             hi_b += 1
             hi_a += 1
         # Method-call preservation: `.dict(` -> `.model_dump(` keeps surrounding `.` and `(`
@@ -1678,7 +1770,7 @@ def _derive_literal_span_diff(
         # Suffix/infix extension attached directly to an existing atom (e.g. `X25519` -> `X25519MLKEM768`).
         while lo > 0 and _is_atom_char(b[lo - 1]) and (b[lo - 1] != "." or "://" in b[:lo]):
             lo -= 1
-        while hi_b < len(b) and hi_a < len(a) and _is_atom_char(b[hi_b]) and _is_atom_char(a[hi_a]):
+        while hi_b < len(b) and hi_a < len(a) and _is_right_atom_char(b, hi_b) and _is_right_atom_char(a, hi_a):
             hi_b += 1
             hi_a += 1
 
@@ -1714,10 +1806,10 @@ def receipt_to_span_rule(rec: PolicyReceipt) -> SpanEditRule:
     Fails closed (`ValueError`) if the derived or explicit rule does not deterministically transform
     `rec.observed_before` into `rec.required_after`.
     """
-    tool_fam, _ = _detect_tool_and_pillar(rec.observed_before, rec.required_after, rec.repro_prompt)
-    sibs = rec.sibling_prompts
-    if not sibs:
-        sibs = tuple(p for p, _g in _build_sibling_bank_for_tool(tool_fam)[:2])
+    if not rec.observed_before.strip() or not rec.required_after.strip():
+        raise ValueError(
+            f"Policy {rec.id!r} requires non-empty `observed_before` and `required_after` for round-trip verification."
+        )
 
     if rec.old_patterns or rec.implicit_insert_rules:
         if rec.replacement is None:
@@ -1727,14 +1819,13 @@ def receipt_to_span_rule(rec: PolicyReceipt) -> SpanEditRule:
         old_pats = rec.old_patterns
         rep_txt = rec.replacement
         ins_rules = rec.implicit_insert_rules
+    elif rec.replace_full_reply:
+        old_pats = (re.escape(rec.observed_before.strip()),)
+        rep_txt = rec.required_after.strip()
+        ins_rules = ()
     else:
         old_pats, rep_txt, ins_rules = _derive_literal_span_diff(
             rec.observed_before, rec.required_after, rec.scope_mode
-        )
-
-    if not rec.observed_before.strip() or not rec.required_after.strip():
-        raise ValueError(
-            f"Policy {rec.id!r} requires non-empty `observed_before` and `required_after` for round-trip verification."
         )
 
     for pat in (*old_pats, *rec.delete_patterns, *(a for a, _ in ins_rules)):
@@ -1742,6 +1833,20 @@ def receipt_to_span_rule(rec: PolicyReceipt) -> SpanEditRule:
             re.compile(pat)
         except re.error as exc:
             raise ValueError(f"Policy {rec.id!r} contains invalid regex {pat!r}: {exc}") from exc
+
+    is_full_reply = bool(rec.replace_full_reply) or (
+        not rec.old_patterns
+        and not rec.implicit_insert_rules
+        and rep_txt.strip().rstrip(".!?") == rec.required_after.strip().rstrip(".!?")
+        and len(rec.observed_before.strip().split()) >= 3
+        and len(rec.required_after.strip().split()) >= 3
+    )
+
+    if is_full_reply:
+        sibs = rec.sibling_prompts
+    else:
+        tool_fam, _ = _detect_tool_and_pillar(rec.observed_before, rec.required_after, rec.repro_prompt)
+        sibs = rec.sibling_prompts or tuple(p for p, _g in _build_sibling_bank_for_tool(tool_fam)[:2])
 
     rule = SpanEditRule(
         policy_id=rec.id,
@@ -1757,6 +1862,8 @@ def receipt_to_span_rule(rec: PolicyReceipt) -> SpanEditRule:
         extra_on_prompts=rec.extra_on_prompts,
         sibling_prompts=sibs,
         file_hint=rec.file_hint,
+        replace_full_reply=is_full_reply,
+        repro_messages=rec.repro_messages,
     )
     transformed, mode, _ = apply_declarative_transform(rec.observed_before, rule)
     if mode == "unmatched" or transformed.strip() != rec.required_after.strip():
@@ -1781,6 +1888,7 @@ def compile_span_policy_book(
     cfg: SpanCompileConfig | None = None,
     model_dir: Path | None = None,
     retired_policy_ids: set[str] | None = None,
+    progress_cb: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Compile declarative `PolicyReceipt`s via the v2 multi-layer Span backend into a verified `BlockLedger` bundle.
 
@@ -1817,19 +1925,22 @@ def compile_span_policy_book(
             continue
 
         # Detect observed_no_op BEFORE adding synthetic edits when untouched W0 already satisfies the rule!
-        from gfn.span_commit import _rollout_w0
-
-        probe_msgs = [[{"role": "user", "content": rule.repro_prompt}]] + [
+        probe_msgs = [rule.repro_chat_messages()] + [
             [{"role": "user", "content": ep}] for ep in rule.extra_on_prompts[:2]
         ]
         probe_outs = [
             _rollout_w0(model, tok, m, max_new_tokens=min(eff_cfg.max_new_tokens, 96), do_sample=False)
             for m in probe_msgs
         ]
-        if probe_outs and all(
-            (rule.replacement in po) and apply_declarative_transform(po, rule)[1] == "unmatched"
-            for po in probe_outs
-        ):
+        already_satisfied = (
+            all(po.strip() == rule.required_after.strip() for po in probe_outs)
+            if rule.replace_full_reply
+            else all(
+                (rule.replacement in po) and apply_declarative_transform(po, rule)[1] == "unmatched"
+                for po in probe_outs
+            )
+        )
+        if probe_outs and already_satisfied:
             policy_statuses.append(
                 {
                     "id": rec.id,
@@ -1842,6 +1953,8 @@ def compile_span_policy_book(
             continue
 
         try:
+            from gfn.span_commit import compile_span_commit
+
             commit = compile_span_commit(
                 model,
                 tok,
@@ -1849,6 +1962,7 @@ def compile_span_policy_book(
                 model_id=model_id,
                 cfg=eff_cfg,
                 base_fingerprint=base_fp,
+                progress_cb=progress_cb,
             )
             ledger = ledger.add_commit(commit)
             policy_statuses.append(

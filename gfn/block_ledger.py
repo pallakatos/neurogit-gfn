@@ -80,9 +80,9 @@ def _canonical_json_bytes(obj: Any) -> bytes:
 
 
 def _tensor_raw_bytes(t: torch.Tensor) -> bytes:
-    """Return deterministic little-endian raw bytes for any CPU/device tensor (including bfloat16)."""
-    cpu_t = t.detach().to("cpu").contiguous()
-    # View as uint8 so bfloat16/float16/float32 serialize deterministically without numpy bf16 issues.
+    """Return deterministic little-endian raw bytes for any CPU/device tensor (including rank-1 bfloat16)."""
+    cpu_t = t.detach().to("cpu").contiguous().reshape(-1).contiguous()
+    # View 1-D contiguous tensor as uint8 so size-1 trailing dims never fail stride(-1)==1 checks.
     return cpu_t.view(torch.uint8).numpy().tobytes()
 
 
@@ -219,7 +219,13 @@ class BlockCommit:
             A_raw, B_raw = factors[li]
             A = A_raw.detach().to("cpu", dtype=dt).contiguous()
             B = B_raw.detach().to("cpu", dtype=dt).contiguous()
-            if A.ndim != 2 or B.ndim != 2 or A.shape[0] != int(rank) or B.shape[1] != int(rank):
+            if (
+                A.ndim != 2
+                or B.ndim != 2
+                or A.shape[0] < 1
+                or A.shape[0] > int(rank)
+                or B.shape[1] != A.shape[0]
+            ):
                 raise ValueError(
                     f"Invalid factor shapes at layer {li}: A={tuple(A.shape)}, B={tuple(B.shape)}, rank={rank}"
                 )
@@ -488,25 +494,38 @@ class BlockLedger:
     def compose_factors(self, *, max_rank_cap: int = VLLM_ALLOWED_LORA_RANKS[-1]) -> tuple[dict[int, tuple[torch.Tensor, torch.Tensor]], int]:
         """Canonically concatenate active `(A_i, B_i)` blocks in sorted `commit_id` order.
 
-        Returns `(layer_idx -> (A_cat, B_cat), total_rank)`. Fails closed if `total_rank > max_rank_cap`.
+        Supports both dense same-layer commits (exact bit-for-bit concat) and sparse-layer `kkt2`
+        commits (unions touched layers and zero-pads lower-rank layers to uniform serving rank so
+        stock `vLLM` requires zero `rank_pattern` overrides). Fails closed if rank exceeds `max_rank_cap`.
         """
         active = self.active_commits()
         if not active:
             return {}, 0
-        total_rank = sum(c.rank for c in active)
+        layer_indices = sorted({li for c in active for li in c.factors.keys()})
+        per_layer_raw: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
+        for li in layer_indices:
+            As = [c.factors[li][0] for c in active if li in c.factors]
+            Bs = [c.factors[li][1] for c in active if li in c.factors]
+            per_layer_raw[li] = (torch.cat(As, dim=0).contiguous(), torch.cat(Bs, dim=1).contiguous())
+
+        total_rank = max(int(A.shape[0]) for A, _B in per_layer_raw.values())
         if total_rank > int(max_rank_cap):
             raise ValueError(
                 f"Composed rank {total_rank} exceeds max_rank_cap={max_rank_cap}; refusing silent truncation."
             )
-        layer_indices = sorted(active[0].factors.keys())
-        for c in active[1:]:
-            if sorted(c.factors.keys()) != layer_indices:
-                raise MergeConflictError(f"Layer coverage mismatch in commit {c.commit_id[:12]}.")
+
         composed: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
         for li in layer_indices:
-            As = [c.factors[li][0] for c in active]
-            Bs = [c.factors[li][1] for c in active]
-            composed[li] = (torch.cat(As, dim=0).contiguous(), torch.cat(Bs, dim=1).contiguous())
+            A_cat, B_cat = per_layer_raw[li]
+            r_li = int(A_cat.shape[0])
+            if r_li < total_rank:
+                A_pad = torch.zeros((total_rank, int(A_cat.shape[1])), dtype=A_cat.dtype)
+                B_pad = torch.zeros((int(B_cat.shape[0]), total_rank), dtype=B_cat.dtype)
+                A_pad[:r_li, :] = A_cat
+                B_pad[:, :r_li] = B_cat
+                composed[li] = (A_pad.contiguous(), B_pad.contiguous())
+            else:
+                composed[li] = (A_cat, B_cat)
         return composed, int(total_rank)
 
     def export_peft(
@@ -578,9 +597,13 @@ class BlockLedger:
             ref_bfp = dict(ref.base_fingerprint) if ref is not None else {}
             base_ckpt = ref_bfp.get("base_checkpoint")
 
+            commit_backends = {str(c.diagnostics.get("backend", "span")) for c in active}
+            ledger_backend = "kkt2" if commit_backends == {"kkt2"} else ("span-experimental" if commit_backends == {"span-experimental"} else "span")
+
             manifest = {
                 "schema_version": BLOCK_SCHEMA_VERSION,
                 "algebra": BLOCK_ALGEBRA_NAME,
+                "backend": ledger_backend,
                 "empty_route_to_base": len(active) == 0,
                 "active_ids": [c.commit_id for c in active],
                 "active_policies": [{"policy_id": c.policy_id, "commit_id": c.commit_id, "rank": c.rank} for c in active],
@@ -598,7 +621,7 @@ class BlockLedger:
                 "norm_topology": ref.norm_topology if ref is not None else "",
                 "norm_warning": (
                     "Post-norm FFN output norm mixes deltas nonlinearly; pre-norm additivity theorem does not apply."
-                    if (ref is not None and ref.norm_topology != "pre_norm")
+                    if (ref is not None and ref.norm_topology not in ("", "pre_norm", "Pre_Attention_MLP_RMSNorm"))
                     else None
                 ),
                 "dtype_name": ref.dtype_name if ref is not None else "",
@@ -733,6 +756,7 @@ class BlockLedger:
         dev: torch.device,
         dtype: torch.dtype,
         max_new_tokens: int = 48,
+        prompt_ids: list[int] | None = None,
     ) -> dict[str, Any]:
         """Oracle-free, multi-layer counterfactual block-commit `git blame`.
 
@@ -747,21 +771,21 @@ class BlockLedger:
             return {"blamed_rule_id": None, "abstained": True, "reason": "no_active_commits"}
 
         rel = active[0].ffn_rel_path
-        prompt_ids = harness.encode_prompt(user_prompt)
+        eff_prompt_ids = list(prompt_ids) if prompt_ids is not None else harness.encode_prompt(user_prompt)
         eff_max_new = harness.generation_max_new_tokens(max_new_tokens)
 
         with torch.no_grad():
             for l_i, w0_cpu in w0_cpu_map.items():
                 layers[l_i].get_submodule(rel).weight.copy_(w0_cpu.to(dtype).to(dev))
         w0_txts, w0_id_lists = greedy_generate_with_ids(
-            model, tok, [prompt_ids], harness.pad_id, harness.eos_set, dev, batch_size=1, max_new_tokens=eff_max_new
+            model, tok, [eff_prompt_ids], harness.pad_id, harness.eos_set, dev, batch_size=1, max_new_tokens=eff_max_new
         )
         w0_ans = harness.clean_first_line(w0_txts[0]) or strip_special_suffix(w0_txts[0], special_tokens=harness.special_stop_strings)
         w0_ids = list(w0_id_lists[0])
 
         self.install_into_model(layers, w0_cpu_map, dev, dtype)
         ed_txts, ed_id_lists = greedy_generate_with_ids(
-            model, tok, [prompt_ids], harness.pad_id, harness.eos_set, dev, batch_size=1, max_new_tokens=eff_max_new
+            model, tok, [eff_prompt_ids], harness.pad_id, harness.eos_set, dev, batch_size=1, max_new_tokens=eff_max_new
         )
         ed_ans = harness.clean_first_line(ed_txts[0]) or strip_special_suffix(ed_txts[0], special_tokens=harness.special_stop_strings)
         ed_ids = list(ed_id_lists[0])
@@ -781,9 +805,9 @@ class BlockLedger:
         w0_tok = 0
         div_off = 0
         if harness.is_thinking_active() and harness.reasoning_spec is not None:
-            ed_pfx = harness.split_generated_reasoning_prefix_ids(prompt_ids, ed_ids)
+            ed_pfx = harness.split_generated_reasoning_prefix_ids(eff_prompt_ids, ed_ids)
             if ed_pfx is not None:
-                ed_vis_ids = (prompt_ids + ed_ids)[len(ed_pfx) :]
+                ed_vis_ids = (eff_prompt_ids + ed_ids)[len(ed_pfx) :]
                 w0_vis_ids = [int(x) for x in tok.encode(w0_ans, add_special_tokens=False)] + [harness.turn_end_id]
                 v_off = 0
                 v_lim = min(len(ed_vis_ids), len(w0_vis_ids))
@@ -793,7 +817,7 @@ class BlockLedger:
                     prefix_seq = ed_pfx + ed_vis_ids[:v_off]
                     ed_tok = int(ed_vis_ids[v_off])
                     w0_tok = int(w0_vis_ids[v_off])
-                    div_off = (len(ed_pfx) - len(prompt_ids)) + v_off
+                    div_off = (len(ed_pfx) - len(eff_prompt_ids)) + v_off
 
         if prefix_seq is None:
             if not ed_ids:
@@ -808,11 +832,11 @@ class BlockLedger:
                 ed_ids = ed_ids + [harness.turn_end_id]
             if div_off >= len(w0_ids):
                 w0_ids = w0_ids + [harness.turn_end_id]
-            prefix_seq = prompt_ids + ed_ids[:div_off]
+            prefix_seq = eff_prompt_ids + ed_ids[:div_off]
             ed_tok = int(ed_ids[div_off])
             w0_tok = int(w0_ids[div_off])
 
-        ed_layers = sorted(active[0].factors.keys())
+        ed_layers = sorted({li for c in active for li in c.factors.keys()})
         k_by_l: dict[int, np.ndarray] = {}
         g_by_l: dict[int, np.ndarray] = {}
         hooks: list[Any] = []
@@ -852,17 +876,21 @@ class BlockLedger:
         for c in active:
             drop = 0.0
             for l_i in ed_layers:
+                if l_i not in c.factors:
+                    continue
                 A_l, B_l = c.factors[l_i]
                 ak = safe_matmul(A_l.detach().float().cpu().numpy().astype(np.float64), k_by_l[l_i])
                 bak = safe_matmul(B_l.detach().float().cpu().numpy().astype(np.float64), ak)
                 drop += float(np.dot(g_by_l[l_i], bak))
             scores_by_rule[c.policy_id] = round(drop, 6)
 
+        commit_backends = {str(c.diagnostics.get("backend", "span")) for c in active}
+        blame_backend = "kkt2" if commit_backends == {"kkt2"} else "span"
         ranked = sorted(scores_by_rule.items(), key=lambda kv: kv[1], reverse=True)
         return {
             "blamed_rule_id": ranked[0][0],
             "abstained": False,
-            "backend": "span",
+            "backend": blame_backend,
             "divergence_token_offset": int(div_off),
             "w0_output": w0_ans,
             "edited_output": ed_ans,

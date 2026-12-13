@@ -488,7 +488,10 @@ def test_rebase_refuses_inplace_clobber_and_excludes_retired_policies(tmp_path: 
 
     # 4. `gfn chat --full-check --allow-base-drift` opens read-only mode, blocks /pinch and /revert, leaves source untouched!
     replay_file = tmp_path / "drift_replay.txt"
-    replay_file.write_text("/pinch alpha -> beta\n/revert active-rule\n/quit\n", encoding="utf-8")
+    replay_file.write_text(
+        "/pinches\n/clear\n/max-tokens\n/max-tokens 1024\n/max-tokens 4\n/boguscmd\n/cancel\n/pinch alpha -> beta\n/revert active-rule\n/quit\n",
+        encoding="utf-8",
+    )
     with mock.patch("gfn.studio.load_causal_lm", return_value=(model_new, tok, torch.device("cpu"))):
         rc_chat = cli_main(
             [
@@ -497,6 +500,8 @@ def test_rebase_refuses_inplace_clobber_and_excludes_retired_policies(tmp_path: 
                 "toy/drifted",
                 "--bundle-dir",
                 str(out_reb),
+                "--max-tokens",
+                "384",
                 "--replay",
                 str(replay_file),
                 "--full-check",
@@ -506,6 +511,14 @@ def test_rebase_refuses_inplace_clobber_and_excludes_retired_policies(tmp_path: 
     assert rc_chat == 0
     chat_out = capsys.readouterr().out
     assert "READ-ONLY BASE-DRIFT INSPECTION MODE" in chat_out
+    assert "Started a fresh conversation thread" in chat_out
+    assert "max_tokens=384" in chat_out
+    assert "Max output tokens: 384" in chat_out
+    assert "Updated max output tokens -> 1024." in chat_out
+    assert "must be between 16 and 8192" in chat_out
+    assert "Capacity:" in chat_out and "PEFT slots" in chat_out
+    assert "Active pinches (1):" in chat_out and "active-rule" in chat_out
+    assert "Unknown Studio command: '/boguscmd'" in chat_out
     assert "/pinch is disabled" in chat_out
     assert "/revert is disabled" in chat_out
     assert sha256_file(out_reb / "gfn_block_manifest.json") == src_manifest_sha
@@ -686,6 +699,83 @@ def test_council_audit_regressions(tmp_path: Path) -> None:
             required_after="cmd b",
             delete_patterns=("AKIAIOSFODNN7EXAMPLE",),
         )
+
+    # 6. Sentence-ending punctuation in `/pinch` (`Budapest.` -> `Mako.`) binds cleanly without breaking dotted hostnames!
+    from gfn.authoring import propose_pinch
+
+    prop_sent = propose_pinch(
+        repro_prompt="What is the capital of Hungary?",
+        observed_reply="The capital of Hungary is Budapest.",
+        old_fragment="Budapest",
+        new_fragment="Mako",
+    )
+    assert prop_sent.status == "ready" and prop_sent.receipt is not None
+    assert prop_sent.receipt.required_after == "The capital of Hungary is Mako."
+    r_sent = receipt_to_span_rule(prop_sent.receipt)
+    assert r_sent.old_patterns == (r"\bBudapest\b",) and r_sent.replacement == "Mako"
+
+    # Dotted hostname must STILL NOT be sliced mid-host (`api` inside `https://api.example.com/v1`)!
+    prop_dot = propose_pinch(
+        repro_prompt="Show URL",
+        observed_reply="https://api.example.com/v1",
+        old_fragment="api",
+        new_fragment="gw",
+    )
+    assert prop_dot.status == "unsupported"
+
+    # 7. Full-answer replacement shorthand (`/pinch * -> <new>`) sets `replace_full_reply=True`,
+    #    supports multiline observed_before + `repro_messages` YAML round-trip, skips TOOL_SIBLING_BANK,
+    #    and Pre_Attention_MLP_RMSNorm emits norm_warning=None!
+    from gfn.authoring import parse_pinch_command, save_policies_yaml
+    from gfn.span_commit import _build_full_reply_off_anchors
+
+    parsed_full = parse_pinch_command(
+        "/pinch * -> The Linux native compliance engine. CIS, STIG - audit, remediate, report. --id kompli --apply"
+    )
+    assert parsed_full["old"] == "*" and parsed_full["id"] == "kompli" and parsed_full["apply_now"] is True
+    prop_full = propose_pinch(
+        repro_prompt="which ones?",
+        observed_reply="The old first line.\nAnd a second line.",
+        old_fragment=parsed_full["old"],
+        new_fragment=parsed_full["new"],
+        rule_id=parsed_full["id"],
+        repro_messages=(
+            ("user", "tell me about kompli"),
+            ("assistant", "Kompli is a tool."),
+            ("user", "which ones?"),
+        ),
+    )
+    assert prop_full.status == "ready" and prop_full.receipt is not None
+    assert prop_full.receipt.replace_full_reply is True
+    assert len(prop_full.receipt.repro_messages) == 3
+    y_full = tmp_path / "full_reply.yaml"
+    save_policies_yaml(y_full, [prop_full.receipt])
+    reloaded = load_policies_yaml(y_full)[0]
+    assert reloaded.replace_full_reply is True
+    assert reloaded.repro_messages == prop_full.receipt.repro_messages
+    r_full = receipt_to_span_rule(reloaded)
+    assert r_full.replace_full_reply is True
+    assert r_full.sibling_prompts == ()
+    assert r_full.required_after == "The Linux native compliance engine. CIS, STIG - audit, remediate, report."
+
+    # Pre_Attention_MLP_RMSNorm must NOT emit a Post-Norm warning!
+    man_pre = led1.export_peft(tmp_path / "pre_norm_check", include_objects=False)
+    assert man_pre["norm_topology"] == "Pre_Attention_MLP_RMSNorm"
+    assert man_pre["norm_warning"] is None
+
+    # Divergence-point anchor skips matching token 0 (`"The"` trap) and guards token 1!
+    p_toks = [1, 2, 3]
+    with torch.no_grad():
+        h_d = model.model(input_ids=torch.tensor([p_toks], dtype=torch.long)).last_hidden_state
+        w0_top0 = int(torch.argmax(model.lm_head(h_d[:, -1:, :])[0, 0]).item())
+        h_d1 = model.model(input_ids=torch.tensor([p_toks + [w0_top0]], dtype=torch.long)).last_hidden_state
+        w0_top1 = int(torch.argmax(model.lm_head(h_d1[:, -1:, :])[0, 0]).item())
+    diff_tok1 = (w0_top1 + 1) % 64
+    ancs = _build_full_reply_off_anchors(model, p_toks, [w0_top0, diff_tok1, 5], "the_trap_test")
+    assert len(ancs) == 1
+    assert ancs[0].seq_ids == p_toks + [w0_top0]
+    assert ancs[0].new_tok_id == diff_tok1 and ancs[0].old_tok_id == w0_top1
+    assert ancs[0].tight_margin is True
 
 
 

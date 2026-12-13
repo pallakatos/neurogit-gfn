@@ -1,0 +1,165 @@
+{
+  "gfn_version": "1.0.8",
+  "backend": "kkt2",
+  "gpu": "NVIDIA A40, 46068 MiB",
+  "vllm_version": "0.35.0",
+  "openssl_version": "/opt/pqc/bin/openssl | OpenSSL 3.6.5 29 Sep 2026 (Library: OpenSSL 3.6.5 29 Sep 2026)",
+  "gate_g0_zero_grad_enforced": true,
+  "backward_calls": 0,
+  "epochs": 0,
+  "head_to_head_vs_adamw_qwen3_4b": {
+    "adamw_commits": {
+      "c01_pqc_keygen": {
+        "wall_s": 170.11,
+        "backward_calls": 360,
+        "epochs": 9
+      },
+      "c02_corp_gateway": {
+        "wall_s": 168.68,
+        "backward_calls": 395,
+        "epochs": 9
+      },
+      "c03_pydantic_dump": {
+        "wall_s": 197.05,
+        "backward_calls": 352,
+        "epochs": 9
+      }
+    },
+    "adamw_total_wall_s": 536.75,
+    "adamw_total_backward_calls": 1107,
+    "adamw_epochs": 9,
+    "adamw_kl_5dom": {
+      "english": 0.05174,
+      "python": 0.01253,
+      "json": 0.03614,
+      "math": 0.02818,
+      "chinese": 0.01078
+    },
+    "adamw_kl_5dom_mean": 0.02787,
+    "kkt2_3agent_solve_only_s": 18.21,
+    "kkt2_3agent_wall_s": 339.64,
+    "kkt2_backward_calls": 0,
+    "kkt2_epochs": 0,
+    "kkt2_3agent_kl_5dom": {
+      "english": 0.00204,
+      "python": 0.01033,
+      "json": 0.03359,
+      "math": 0.0062,
+      "chinese": 0.00163
+    },
+    "kkt2_3agent_kl_5dom_mean": 0.01076,
+    "speedup_ratio": 1.58
+  },
+  "five_architecture_matrix": [
+    {
+      "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+      "norm_topology": "Pre_Attention_MLP_RMSNorm",
+      "post_norm": false,
+      "n_commits": 8,
+      "rank": 128,
+      "solve_s": 55.18,
+      "kkt_res": 4.209543675420854e-07,
+      "strict_all_vocab_bf16": "8/8",
+      "kl_5dom_mean": 0.00438,
+      "kl_5dom_full_vocab": {
+        "english": 0.00296,
+        "python": 0.00254,
+        "json": 0.0112,
+        "math": 0.00331,
+        "chinese": 0.00189
+      },
+      "vllm_served": true,
+      "vllm_runtime_hotswap": true,
+      "backward_calls": 0,
+      "epochs": 0
+    },
+    {
+      "model_id": "mistralai/Mistral-7B-Instruct-v0.3",
+      "norm_topology": "Pre_Attention_MLP_RMSNorm",
+      "post_norm": false,
+      "n_commits": 5,
+      "rank": 64,
+      "solve_s": 7.57,
+      "kkt_res": 4.6684316315065746e-07,
+      "strict_all_vocab_bf16": "5/5",
+      "kl_5dom_mean": 0.00113,
+      "kl_5dom_full_vocab": {
+        "english": 0.00126,
+        "python": 0.00051,
+        "json": 0.00137,
+        "math": 0.00145,
+        "chinese": 0.00107
+      },
+      "vllm_served": true,
+      "vllm_runtime_hotswap": false,
+      "backward_calls": 0,
+      "epochs": 0
+    },
+    {
+      "model_id": "unsloth/Meta-Llama-3.1-8B-Instruct",
+      "norm_topology": "Pre_Attention_MLP_RMSNorm",
+      "post_norm": false,
+      "n_commits": 5,
+      "rank": 64,
+      "solve_s": 11.14,
+      "kkt_res": 5.837138204332109e-07,
+      "strict_all_vocab_bf16": "5/5",
+      "kl_5dom_mean": 0.0025,
+      "kl_5dom_full_vocab": {
+        "english": 0.00281,
+        "python": 0.00071,
+        "json": 0.00305,
+        "math": 0.00401,
+        "chinese": 0.00191
+      },
+      "vllm_served": false,
+      "vllm_runtime_hotswap": false,
+      "backward_calls": 0,
+      "epochs": 0
+    },
+    {
+      "model_id": "allenai/OLMo-2-1124-7B-Instruct",
+      "norm_topology": "Post_FFN_RMSNorm_QKNorm",
+      "post_norm": true,
+      "n_commits": 5,
+      "rank": 64,
+      "solve_s": 11.04,
+      "kkt_res": 2.927008800841254e-07,
+      "strict_all_vocab_bf16": "5/5",
+      "kl_5dom_mean": 0.00127,
+      "kl_5dom_full_vocab": {
+        "english": 0.00203,
+        "python": 0.00045,
+        "json": 0.00141,
+        "math": 0.00114,
+        "chinese": 0.00134
+      },
+      "vllm_served": false,
+      "vllm_runtime_hotswap": false,
+      "backward_calls": 0,
+      "epochs": 0
+    },
+    {
+      "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+      "norm_topology": "Pre_Attention_MLP_RMSNorm_QKNorm",
+      "post_norm": false,
+      "n_commits": 4,
+      "rank": 64,
+      "solve_s": 44.06,
+      "kkt_res": 1.279695686914027e-06,
+      "strict_all_vocab_bf16": "4/4",
+      "kl_5dom_mean": 0.01327,
+      "kl_5dom_full_vocab": {
+        "english": 0.00549,
+        "python": 0.01094,
+        "json": 0.03612,
+        "math": 0.00838,
+        "chinese": 0.00541
+      },
+      "vllm_served": true,
+      "vllm_runtime_hotswap": true,
+      "backward_calls": 0,
+      "epochs": 0
+    }
+  ]
+}

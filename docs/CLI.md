@@ -5,11 +5,11 @@ After installing (`pip install -e .`), the `gfn` CLI exposes seven subcommands:
 ```text
 gfn --version      Print installed neurogit-gfn version (1.0.8)
 gfn chat           Interactive Studio (/pinch -> policies.yaml -> verified .safetensors)
-gfn compile        Headless GitOps compiler (`--backend span` default | `--backend kkt`) & CI gate (--verify)
+gfn compile        Headless GitOps compiler (`--backend kkt2` zero-backprop default | `--backend kkt` | `--backend span-experimental`)
 gfn check-base     CPU-only zero-GPU base-checkpoint W0 fingerprint preflight (Issue #7)
 gfn rebase         Replay active non-retired policies onto a new/fine-tuned `--onto` base checkpoint
-gfn blame          Counterfactual multi-layer attribution per committed rule (auto-detects v1 KKT / v2 Span)
-gfn revert         Cold selective rollback of one or more rules (auto-detects v1 KKT / v2 Span, 0 retraining)
+gfn blame          Counterfactual multi-layer attribution per committed rule (auto-detects v1 KKT / v2 KKT2 & Span)
+gfn revert         Cold selective rollback of one or more rules (auto-detects v1 KKT / v2 KKT2 & Span, 0 retraining)
 gfn export-merged  Export standalone merged checkpoint for GGUF / llama.cpp / Ollama (v1 or v2)
 ```
 
@@ -21,21 +21,26 @@ gfn export-merged  Export standalone merged checkpoint for GGUF / llama.cpp / Ol
 gfn chat \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies policies.yaml \
-  --bundle-dir ./bundle
+  --bundle-dir ./bundle \
+  --max-tokens 512
 ```
 
 Inside the `Model>` prompt:
 
 | Command | Description |
 | :--- | :--- |
-| `/pinch <old> -> <new> [--temporary] [--unless '<waiver>'] [--ticket <ID>]` | Propose a deterministic rule from the model's last reply |
+| `/pinch <old> -> <new> [--temporary] [--unless '<waiver>'] [--ticket <ID>] [--apply]` | Propose a deterministic rule from the model's last reply (also binds lines inside multi-line replies) |
+| `/pinch * -> <new> [--id <ID>] [--apply]` | Replace the entire last answer with `<new>` (full-answer knowledge edit) |
 | `/pinch choose A\|B` | Select narrow standalone (`A`) vs. category/wildcard/`inline_code` (`B`) scope when prompted |
-| `/pinch apply` | Save `policies.yaml`, compile `adapter_model.safetensors`, & run CI checks |
+| `/apply` / `/pinch apply` | Save `policies.yaml`, compile `adapter_model.safetensors`, & run CI checks |
+| `/cancel` | Discard a pending `/pinch` preview or scope choice |
+| `/clear` / `/new` | Start a fresh multi-turn conversation thread (keeps active weights) |
+| `/max-tokens [N]` | Inspect or adjust max output tokens per reply (`16..8192`, default `512`) |
 | `/diff [prompt]` | Compare untouched factory `W0` vs. active `.safetensors` output |
-| `/blame [prompt]` | Rank active rules by counterfactual KKT logit shift |
-| `/revert <id_or_prefix>` | Retire one rule in milliseconds via reduced KKT solve (`0` retraining; matches exact ID or unique ticket/ID prefix) |
+| `/blame [prompt]` | Rank active rules by counterfactual multi-layer logit shift |
+| `/revert <id_or_prefix>` | Retire one rule cold from disk (`0` retraining; matches exact ID or unique ticket/ID prefix) |
 | `/thinking [on\|off]` | Toggle reasoning mode on models with switchable `<think>` templates |
-| `/status` / `/log` | Inspect model topology, active rules, and tombstoned rules |
+| `/pinches` / `/log` / `/status` | Inspect model topology, saved paths, active/retired pinches, and rank/KL capacity |
 | `/restore` / `/quit` | Restore untouched `W0` weights in memory or exit |
 
 ---
@@ -45,7 +50,7 @@ Inside the `Model>` prompt:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/pallakatos/neurogit-gfn/v1.0.8/examples/axios_quarantine.yaml -o policies.yaml
 
-# v2 Span-Commit backend (zero-flag default in 1.0.8 — supports direct chat AND multi-turn coding agents):
+# v2 Zero-Backprop KKT2 backend (default in 1.0.8 — 0 .backward(), 0 epochs, Pre-Norm & Post-Norm, direct chat + coding agents + full-reply entities):
 gfn compile \
   --model Qwen/Qwen2.5-1.5B-Instruct \
   --policies ./policies.yaml \
@@ -59,14 +64,22 @@ gfn compile \
   --policies ./policies.yaml \
   --out-dir ./bundle_kkt \
   --verify
+
+# Opt-in experimental AdamW span-commit baseline (`--backend span` is kept as a deprecated alias):
+gfn compile \
+  --backend span-experimental \
+  --model Qwen/Qwen2.5-1.5B-Instruct \
+  --policies ./policies.yaml \
+  --out-dir ./bundle_span_exp \
+  --verify
 ```
 
 Outputs written to `./bundle/`:
 - **Common serving & GitOps files:** `adapter_model.safetensors` & `adapter_config.json` (stock Hugging Face `PEFT` / `vLLM` LoRA in `bfloat16`), portable `policies.yaml`, `scorecard.json`, and `bundle.lock.json` (pinned to the canonical `gfn-base-v1` `base_checkpoint` digest).
-- **v2 `--backend span` ledger:** `gfn_block_manifest.json` (`schema_version: 2`, `algebra: "block_concat_lora"`, active/retired commit & policy tombstones, `min_vllm_max_lora_rank`) + `objects/<commit_id>/{commit.json,factors.safetensors}` for cold disk revert/blame/merge.
+- **v2 `--backend kkt2` / `--backend span-experimental` ledger:** `gfn_block_manifest.json` (`schema_version: 2`, `algebra: "block_concat_lora"`, `backend: "kkt2"` or `"span-experimental"`, active/retired commit & policy tombstones, `min_vllm_max_lora_rank`) + `objects/<commit_id>/{commit.json,factors.safetensors}` for cold disk revert/blame/merge.
 - **v1 `--backend kkt` ledger:** `gfn_ledger.npz` & `gfn_manifest.json` (offline `float64` KKT bases & stage radii for millisecond KKT rollback).
 
-When `--verify` is passed with a `policies.yaml` receipt file, `gfn compile` exits with code `2` (fail-closed) if any rule fails post-cast admission (`--backend span`) or unseen target/sibling checks (`--backend kkt`), writing `scorecard.json` for CI diagnostics without promoting unverified adapters.
+When `--verify` is passed with a `policies.yaml` receipt file, `gfn compile` exits with code `2` (fail-closed) if any rule fails post-cast strict full-vocab BF16 / rollout admission (`--backend kkt2` / `--backend span-experimental`) or unseen target/sibling checks (`--backend kkt`), writing `scorecard.json` for CI diagnostics without promoting unverified adapters.
 
 ---
 

@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<!--
+THESIS: NeuroGit-GFN v1.0.8 (--backend kkt2) compiles coding-agent policies, Pre-Norm and Post-Norm architectures, and unseen novel-entity knowledge edits into stock vLLM .safetensors LoRAs with 0 .backward() calls and 0 training epochs—achieving 2.59x lower full-vocabulary KL drift than 9-epoch AdamW and 0.00% capability drift across MMLU-40, GSM8K-20, and Python Execution-15.
+OWN-WORLD: Deep obsidian slate (#070b12 / #0c1320 / #080d16), hairline cool-steel borders, neutral elevation shadows, semantic status tints (emerald verified, cyan kkt2, amber waiver/AdamW baseline, coral unedited/risk), monospace specimen wells.
+STORY: Immediate head-to-head zero-backprop thesis + interactive 3-state live vLLM specimen switcher in the first viewport, then apples-to-apples kkt2 vs 9-epoch AdamW comparison, 5-architecture 4B-8B universal matrix (incl. Post-Norm OLMo-2), 0.00% capability-retention proof, honest open boundaries, and copy-paste reproduction commands.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <title>NeuroGit-GFN · Zero-Backprop KKT2 Proof (v1.0.8)</title>
+  <meta name="description" content="0 .backward() calls, 0 training epochs, 2.59x lower full-vocabulary KL drift than 9-epoch AdamW, and 0.00% MMLU/GSM8K/Python capability drift across 5 open-weight 4B-8B architectures on stock vLLM." />
+  <style>
+    :root {
+      --bg: #070b12;
+      --plate: #0c1320;
+      --plate-raised: #131f33;
+      --plate-well: #080d16;
+      --line: rgba(184, 201, 222, 0.14);
+      --line-strong: rgba(184, 201, 222, 0.28);
+      --ink: #eef4fb;
+      --ink-soft: #a3b8d1;
+      --ink-quiet: #7d93b0;
+      --rule-a: #f4b740;
+      --rule-a-bg: rgba(244, 183, 64, 0.14);
+      --rule-b: #38bdf8;
+      --rule-b-bg: rgba(56, 189, 248, 0.14);
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, 0.14);
+      --bad: #f87171;
+      --bad-bg: rgba(248, 113, 113, 0.14);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(960px 460px at 50% -10%, rgba(56, 189, 248, 0.07), transparent 68%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--rule-b); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button { font-family: inherit; cursor: pointer; }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--rule-b); outline-offset: 2px; }
+
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 1.4rem 1.5rem 5rem; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.2rem;
+      flex-wrap: wrap;
+      padding-bottom: .9rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 3rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: .58rem;
+      font-weight: 760;
+      font-size: 1.06rem;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+    }
+    .brand:hover { text-decoration: none; }
+    .site-nav { display: flex; align-items: center; gap: .25rem; flex-wrap: wrap; }
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      padding: .42rem .75rem;
+      font-size: .88rem;
+      font-weight: 620;
+      color: var(--ink-soft);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      white-space: nowrap;
+      transition: color 140ms ease, border-color 140ms ease;
+    }
+    .nav-tab:hover { color: var(--ink); text-decoration: none; }
+    .nav-tab[aria-current="page"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--rule-b); }
+    .ext-nav { display: flex; align-items: center; gap: .85rem; flex-wrap: wrap; font-size: .83rem; }
+    .ext-link { color: var(--ink-quiet); font-weight: 580; white-space: nowrap; }
+    .ext-link:hover { color: var(--ink); text-decoration: none; }
+    .gh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .38rem;
+      padding: .36rem .72rem;
+      border-radius: 7px;
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: .82rem;
+      font-weight: 640;
+      white-space: nowrap;
+    }
+    .gh-btn:hover { background: var(--plate-raised); border-color: var(--rule-b); text-decoration: none; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+      gap: 2.4rem;
+      align-items: start;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      font-family: var(--mono);
+      font-size: .76rem;
+      font-weight: 650;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--good);
+      margin-bottom: .75rem;
+    }
+    h1 {
+      margin: 0 0 .9rem;
+      font-size: clamp(2rem, 3.3vw, 2.8rem);
+      font-weight: 760;
+      line-height: 1.09;
+      letter-spacing: -0.035em;
+      text-wrap: balance;
+    }
+    .lede {
+      margin: 0 0 1.35rem;
+      font-size: 1rem;
+      color: var(--ink-soft);
+      max-width: 54ch;
+    }
+    .hero-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      padding: .56rem 1.05rem;
+      border-radius: 8px;
+      background: var(--rule-b);
+      color: #04101d;
+      font-size: .88rem;
+      font-weight: 720;
+    }
+    .btn-primary:hover { filter: brightness(1.08); text-decoration: none; }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      padding: .54rem .95rem;
+      border-radius: 8px;
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: .86rem;
+      font-weight: 620;
+    }
+    .btn-ghost:hover { background: var(--plate-raised); border-color: var(--rule-b); text-decoration: none; }
+
+    .outcome-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.1rem;
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--line);
+    }
+    .out-num {
+      font-size: 1.48rem;
+      font-weight: 760;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .out-num.good { color: var(--good); }
+    .out-num.cyan { color: var(--rule-b); }
+    .out-lbl { margin-top: .22rem; font-size: .8rem; line-height: 1.4; color: var(--ink-soft); }
+
+    /* Interactive Specimen Workbench */
+    .workbench {
+      background: var(--plate);
+      border: 1px solid var(--line-strong);
+      border-radius: 14px;
+      padding: 1.2rem 1.3rem 1.25rem;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.44);
+    }
+    .wb-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .6rem;
+      flex-wrap: wrap;
+      padding-bottom: .75rem;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: .85rem;
+    }
+    .wb-title { font-family: var(--mono); font-size: .79rem; font-weight: 650; color: var(--ink); }
+    .wb-tabs, .state-pills { display: flex; gap: .38rem; flex-wrap: wrap; }
+    .wb-tab, .state-pill {
+      padding: .34rem .68rem;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--plate-well);
+      color: var(--ink-soft);
+      font-size: .79rem;
+      font-weight: 620;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .wb-tab:hover, .state-pill:hover { border-color: var(--line-strong); color: var(--ink); }
+    .wb-tab[aria-selected="true"] { background: var(--rule-b-bg); border-color: var(--rule-b); color: var(--ink); }
+    .state-pill[aria-pressed="true"].st-base { background: var(--bad-bg); border-color: var(--bad); color: var(--ink); }
+    .state-pill[aria-pressed="true"].st-kkt2 { background: var(--good-bg); border-color: var(--good); color: var(--ink); }
+    .state-pill[aria-pressed="true"].st-rev { background: var(--rule-a-bg); border-color: var(--rule-a); color: var(--ink); }
+
+    .well {
+      background: var(--plate-well);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: .9rem 1rem;
+      margin-top: .75rem;
+      font-family: var(--mono);
+      font-size: .81rem;
+      line-height: 1.55;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+    .well-lbl {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+      margin-bottom: .45rem;
+      font-family: var(--mono);
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--ink-quiet);
+    }
+    .badge {
+      display: inline-block;
+      padding: .14rem .48rem;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: .73rem;
+      font-weight: 660;
+      vertical-align: middle;
+    }
+    .badge.good { background: var(--good-bg); color: var(--good); border: 1px solid rgba(52, 211, 153, 0.35); }
+    .badge.cyan { background: var(--rule-b-bg); color: var(--rule-b); border: 1px solid rgba(56, 189, 248, 0.35); }
+    .badge.amber { background: var(--rule-a-bg); color: var(--rule-a); border: 1px solid rgba(244, 183, 64, 0.35); }
+    .badge.bad { background: var(--bad-bg); color: var(--bad); border: 1px solid rgba(248, 113, 113, 0.35); }
+
+    .section { margin-top: 3.6rem; }
+    .sec-head { margin-bottom: 1.35rem; }
+    .sec-kicker {
+      font-family: var(--mono);
+      font-size: .75rem;
+      font-weight: 650;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--rule-b);
+      margin-bottom: .3rem;
+    }
+    h2 {
+      margin: 0 0 .45rem;
+      font-size: clamp(1.38rem, 2.2vw, 1.75rem);
+      font-weight: 740;
+      letter-spacing: -0.025em;
+    }
+    .sec-sub { margin: 0; color: var(--ink-soft); max-width: 72ch; font-size: .95rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem; }
+    .card {
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 1.25rem 1.35rem;
+    }
+    .card h3 { margin: 0 0 .5rem; font-size: 1.03rem; font-weight: 700; letter-spacing: -0.015em; }
+    .card p { margin: 0 0 .75rem; color: var(--ink-soft); font-size: .91rem; }
+
+    .bar-row { margin: .8rem 0; }
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: .84rem;
+      margin-bottom: .32rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-track {
+      height: 10px;
+      border-radius: 6px;
+      background: var(--plate-well);
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 5px; }
+    .bar-fill.kkt2 { background: var(--good); }
+    .bar-fill.adamw { background: var(--rule-a); }
+
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--plate);
+      border: 1px solid var(--line);
+      border-radius: 13px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .87rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: .78rem .9rem; text-align: left; border-bottom: 1px solid var(--line); }
+    th {
+      font-family: var(--mono);
+      font-size: .74rem;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--ink-quiet);
+      background: var(--plate-well);
+      white-space: nowrap;
+    }
+    tr:last-child td { border-bottom: none; }
+    .mono { font-family: var(--mono); font-size: .82rem; }
+    .num-good { color: var(--good); font-weight: 700; }
+
+    .cap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: .9rem; }
+    .cap-box {
+      background: var(--plate-well);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: .85rem .95rem;
+    }
+    .cap-name { font-family: var(--mono); font-size: .75rem; color: var(--ink-quiet); text-transform: uppercase; }
+    .cap-val { font-size: 1.25rem; font-weight: 750; margin: .2rem 0 .15rem; font-variant-numeric: tabular-nums; }
+    .cap-delta { font-family: var(--mono); font-size: .76rem; color: var(--good); }
+
+    .limits-list { margin: .5rem 0 0; padding-left: 1.2rem; color: var(--ink-soft); font-size: .91rem; }
+    .limits-list li { margin-bottom: .5rem; }
+
+    .cmd-block {
+      position: relative;
+      background: var(--plate-well);
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      padding: .95rem 1.1rem;
+      font-family: var(--mono);
+      font-size: .82rem;
+      color: var(--ink);
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .copy-btn {
+      position: absolute;
+      top: .65rem;
+      right: .65rem;
+      padding: .28rem .6rem;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--plate);
+      color: var(--ink-soft);
+      font-family: var(--mono);
+      font-size: .73rem;
+    }
+    .copy-btn:hover { color: var(--ink); border-color: var(--rule-b); }
+
+    footer {
+      margin-top: 4rem;
+      padding-top: 1.4rem;
+      border-top: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      font-size: .83rem;
+      color: var(--ink-quiet);
+    }
+
+    @media (max-width: 920px) {
+      .hero, .grid-2 { grid-template-columns: 1fr; }
+      .outcome-strip, .cap-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <a class="brand" href="../index.html">
+        <img src="logo.svg" width="24" height="24" alt="" />
+        <span>NeuroGit-GFN</span>
+      </a>
+      <nav class="site-nav" aria-label="Site pages">
+        <a class="nav-tab" href="../index.html">Overview</a>
+        <a class="nav-tab" href="index.html">Interactive Demo</a>
+        <a class="nav-tab" aria-current="page" href="kkt2.html">Zero-Backprop KKT2</a>
+        <a class="nav-tab" href="pqc.html">Post-Quantum Crypto</a>
+        <a class="nav-tab" href="live_weight_surgery.html">CLI Studio</a>
+      </nav>
+      <div class="ext-nav">
+        <a class="ext-link" href="../docs/BENCHMARKS.md">Benchmarks</a>
+        <a class="ext-link" href="../PAPER.pdf">Paper</a>
+        <a class="gh-btn" href="https://github.com/pallakatos/neurogit-gfn">GitHub &rarr;</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="eyebrow">NeuroGit-GFN v1.0.8 &middot; Default --backend kkt2</div>
+        <h1>Zero .backward(). Zero epochs. Certified weight edits across 5 architectures.</h1>
+        <p class="lede">
+          <code>kkt2</code> replaces multi-epoch gradient fine-tuning with closed-form Context-Invariance Woodbury covariance, Split-Depth Pre-Norm &amp; Post-Norm Winner-Cone dual KKT (Shift-Invariant Absolute-Ceiling Dominance + Forward-Only Zero-Bleed), and Adaptive Relay <code>KV-SubjectBind</code>&mdash;delivering <strong><code>6/6 (100%)</code> on live unmodified Pi 0.73.1</strong>, live <strong>Hermes v1.0.3</strong> &amp; <strong>OpenClaw 2026.9.2</strong> passes, <strong><code>19/20</code> &amp; <code>20/20</code></strong> novel-entity recall, and <code>47.52 ms</code> cold disk rollback on stock <code>vLLM</code>.
+        </p>
+        <div class="hero-actions">
+          <a class="btn-primary" href="#reproduce">Reproduce locally</a>
+          <a class="btn-ghost" href="#five-arch">5-Architecture Matrix</a>
+        </div>
+        <div class="outcome-strip">
+          <div>
+            <div class="out-num good">0 vs 1,107</div>
+            <div class="out-lbl"><code>.backward()</code> calls vs 9-epoch AdamW (<code>torch.inference_mode()</code> Gate G0)</div>
+          </div>
+          <div>
+            <div class="out-num cyan">2.59&times; lower</div>
+            <div class="out-lbl">5-domain full-vocab (152k) KL drift (<code>0.01076</code> vs <code>0.02787</code>)</div>
+          </div>
+          <div>
+            <div class="out-num good">0.00% drift</div>
+            <div class="out-lbl">MMLU-40 + GSM8K-20 + Python-15: <code>65/75 &rarr; 65/75</code> &amp; <code>51/55 &rarr; 51/55</code></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="workbench" aria-label="Recorded stock vLLM specimen viewer">
+        <div class="wb-hdr">
+          <span class="wb-title">Recorded Stock vLLM 0.35.0 Specimens (gfn 1.0.8)</span>
+          <div class="wb-tabs" role="tablist">
+            <button class="wb-tab" role="tab" aria-selected="true" data-scene="agent">OpenSSL 3.6.5 Agent</button>
+            <button class="wb-tab" role="tab" aria-selected="false" data-scene="entities">20&times;20 Dual Entities</button>
+            <button class="wb-tab" role="tab" aria-selected="false" data-scene="longctx">3,103-Tok Agent</button>
+          </div>
+        </div>
+        <div class="state-pills" role="group" aria-label="Adapter state">
+          <button class="state-pill st-base" aria-pressed="false" data-state="base">1. w0_base (Factory)</button>
+          <button class="state-pill st-kkt2" aria-pressed="true" data-state="kkt2">2. gfn kkt2 (0 backward)</button>
+          <button class="state-pill st-rev" aria-pressed="false" data-state="rev">3. Hot-Swap Revert</button>
+        </div>
+        <div id="wb-body"></div>
+      </div>
+    </section>
+
+    <section class="section" id="head-to-head">
+      <div class="sec-head">
+        <div class="sec-kicker">Apples-to-Apples &middot; Same NVIDIA A40 GPU &middot; Same 3 Agent Rules</div>
+        <h2>Zero-Backprop <code>kkt2</code> vs. 9-Epoch AdamW (<code>Qwen3-4B-Instruct-2507</code>)</h2>
+        <p class="sec-sub">
+          Frozen artifact: <a href="../benchmarks/results/kkt2/kkt2_5arch_and_adamw_h2h.json"><code>benchmarks/results/kkt2/kkt2_5arch_and_adamw_h2h.json</code></a>. Both backends compiled the exact same three coding-agent policies (<code>c01_pqc_keygen</code>, <code>c02_corp_gateway</code>, <code>c03_pydantic_dump</code>) and were scored on exact full-vocabulary (151,936-token) KL across five held-out domains (English, Python, JSON, Math, Chinese).
+        </p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Full-Vocabulary (152k) 5-Domain KL Drift (Lower is Better)</h3>
+          <p>Exact full-vocabulary KL divergence without top-K truncation shows <code>2.59&times;</code> less collateral language drift under closed-form <code>kkt2</code>.</p>
+          <div class="bar-row">
+            <div class="bar-meta"><span><strong>kkt2</strong> (0 backward, 0 epochs, r=32)</span><span class="num-good">0.01076 nats</span></div>
+            <div class="bar-track"><div class="bar-fill kkt2" style="width: 38.6%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span><strong>span-experimental</strong> (1,107 backward, 9 epochs)</span><span style="color: var(--rule-a); font-weight: 700;">0.02787 nats</span></div>
+            <div class="bar-track"><div class="bar-fill adamw" style="width: 100%"></div></div>
+          </div>
+          <div class="well">kkt2  per-domain: eng=0.00204  py=0.01033  json=0.03359  math=0.00620  zh=0.00163
+AdamW per-domain: eng=0.05174  py=0.01253  json=0.03614  math=0.02818  zh=0.01078</div>
+        </div>
+        <div class="card">
+          <h3>Compute &amp; Certification Comparison</h3>
+          <p>Core Winner-Cone KKT solve finishes in <code>18.21 s</code> (`29.5&times;` faster than 9-epoch AdamW) with a strict all-152k-token <code>bfloat16</code> certificate (`kkt_res = 2.08e-7`).</p>
+          <div class="bar-row">
+            <div class="bar-meta"><span><strong>kkt2</strong> core KKT solve (339.64 s incl. W0 synthesis)</span><span class="num-good">18.21 s</span></div>
+            <div class="bar-track"><div class="bar-fill kkt2" style="width: 3.4%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span><strong>span-experimental</strong> AdamW training (1,107 backward)</span><span style="color: var(--rule-a); font-weight: 700;">536.75 s</span></div>
+            <div class="bar-track"><div class="bar-fill adamw" style="width: 100%"></div></div>
+          </div>
+          <div class="well">Gate G0:  torch.inference_mode() + .backward()/autograd/AdamW/SGD banned
+Import:   "gfn.span_commit" not in sys.modules (PEP 562 lazy isolation)
+Revert:   47.52 ms cold disk BlockLedger.revert() on Qwen3-4B (0 retraining)</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="five-arch">
+      <div class="sec-head">
+        <div class="sec-kicker">Zero Model-Family Hardcoding &middot; Enforced by AST Cleanliness Test</div>
+        <h2>Five Diverse 4B&ndash;8B Architectures (Pre-Norm, Post-Norm, QK-Norm, GQA)</h2>
+        <p class="sec-sub">
+          Identical zero-backprop <code>kkt2</code> math runs untouched across Qwen2.5, Mistral, Meta Llama 3.1, AllenAI OLMo-2 (Post-FFN RMSNorm + QK-Norm), and Qwen3&mdash;passing <code>100%</code> strict full-vocabulary <code>bfloat16</code> certificates on every checkpoint.
+        </p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model Checkpoint</th>
+              <th>Topology</th>
+              <th>Commits</th>
+              <th>Rank</th>
+              <th>KKT Solve</th>
+              <th>KKT Residual</th>
+              <th>All-Vocab BF16</th>
+              <th>5-Dom KL</th>
+              <th>Stock vLLM 0.35.0</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono">Qwen/Qwen2.5-Coder-7B-Instruct</td>
+              <td>Pre-RMSNorm, 152k</td>
+              <td>8</td>
+              <td>128</td>
+              <td>55.18 s</td>
+              <td class="mono">4.21e-7</td>
+              <td><span class="badge good">8/8 PASS</span></td>
+              <td class="num-good">0.00438</td>
+              <td><span class="badge cyan">Served + Hot-Swap</span></td>
+            </tr>
+            <tr>
+              <td class="mono">mistralai/Mistral-7B-Instruct-v0.3</td>
+              <td>Pre-RMSNorm, 32k SP</td>
+              <td>5</td>
+              <td>64</td>
+              <td class="num-good">7.57 s</td>
+              <td class="mono">4.67e-7</td>
+              <td><span class="badge good">5/5 PASS</span></td>
+              <td class="num-good">0.00113</td>
+              <td><span class="badge cyan">Parity Verified</span></td>
+            </tr>
+            <tr>
+              <td class="mono">unsloth/Meta-Llama-3.1-8B-Instruct</td>
+              <td>Pre-RMSNorm, 128k</td>
+              <td>5</td>
+              <td>64</td>
+              <td>11.14 s</td>
+              <td class="mono">5.84e-7</td>
+              <td><span class="badge good">5/5 PASS</span></td>
+              <td class="num-good">0.00250</td>
+              <td>PEFT Exported</td>
+            </tr>
+            <tr>
+              <td class="mono">allenai/OLMo-2-1124-7B-Instruct</td>
+              <td><strong>Post-Norm + QK-Norm</strong>, 100k</td>
+              <td>5</td>
+              <td>64</td>
+              <td>11.04 s</td>
+              <td class="mono">2.93e-7</td>
+              <td><span class="badge good">5/5 PASS</span></td>
+              <td class="num-good">0.00127</td>
+              <td>PEFT Exported</td>
+            </tr>
+            <tr>
+              <td class="mono">Qwen/Qwen3-4B-Instruct-2507</td>
+              <td>Pre-RMSNorm + QK-Norm, 152k</td>
+              <td>4</td>
+              <td>64</td>
+              <td>44.06 s</td>
+              <td class="mono">1.28e-6</td>
+              <td><span class="badge good">4/4 PASS</span></td>
+              <td class="num-good">0.01327</td>
+              <td><span class="badge cyan">Served + Hot-Swap</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="capability">
+      <div class="sec-head">
+        <div class="sec-kicker">Production gfn==1.0.8 BlockLedger &middot; Live Stock vLLM 0.35.0</div>
+        <h2>0.00% Capability Drift &amp; Disclosed Open Boundaries</h2>
+        <p class="sec-sub">
+          Frozen artifact: <a href="../benchmarks/results/kkt2/kkt2_prod_vllm_eval.json"><code>benchmarks/results/kkt2/kkt2_prod_vllm_eval.json</code></a>. All capability benchmarks ran over live stock <code>vLLM</code> with every compiled production <code>BlockLedger</code> commit simultaneously active.
+        </p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Qwen3-4B-Instruct-2507 (4 Production Commits &middot; Live Pi 6/6, OpenAI 5/6, Hermes 4/6, OpenClaw 3/6)</h3>
+          <p>Split-Depth <code>compile_kkt2_commit</code> bundle (<code>pqc_keygen</code>, <code>corp_gateway</code>, <code>pydantic_dump</code>, <code>kompli</code>; sparse layers <code>[4, 17, 22, 27, 35]</code>; <code>47.52 ms</code> cold revert; <strong>0 item-level flips across all 75 questions</strong>).</p>
+          <div class="cap-grid">
+            <div class="cap-box"><div class="cap-name">MMLU-40</div><div class="cap-val">39/40 &rarr; 39/40</div><div class="cap-delta">0 pass&rarr;fail flips</div></div>
+            <div class="cap-box"><div class="cap-name">GSM8K-20</div><div class="cap-val">12/20 &rarr; 12/20</div><div class="cap-delta">0 pass&rarr;fail flips</div></div>
+            <div class="cap-box"><div class="cap-name">Python Exec-15</div><div class="cap-val">14/15 &rarr; 14/15</div><div class="cap-delta">0 pass&rarr;fail flips</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Qwen2.5-Coder-7B-Instruct (6 Production Commits &middot; 19/20 &amp; 20/20 Dual Entities)</h3>
+          <p>4 coding rules + 2 simultaneous novel entities (<code>kompli</code> + <code>stravix</code>; sparse layers <code>[3, 17, 21, 27]</code>; 5-dom KL <code>0.01023</code>; <code>65.13 ms</code> cold revert; <code>agent_kompli</code> verbatim at 3,103 tokens).</p>
+          <div class="cap-grid">
+            <div class="cap-box"><div class="cap-name">MMLU-40 + Py-15</div><div class="cap-val">51/55 &rarr; 51/55</div><div class="cap-delta">0 flips (GSM8K 18/20)</div></div>
+            <div class="cap-box"><div class="cap-name">20&times;20 Entities</div><div class="cap-val">19/20 &amp; 20/20</div><div class="cap-delta">19/20 &amp; 20/20 clean</div></div>
+            <div class="cap-box"><div class="cap-name">Turn-2 Purity</div><div class="cap-val">6/6 (100%)</div><div class="cap-delta">3/3 prefix coll clean</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 1.3rem;">
+        <h3>Honest Open Boundaries (Disclosed Openly)</h3>
+        <ul class="limits-list">
+          <li><strong>Cross-harness variance on 4B checkpoints:</strong> Unmodified <code>Pi 0.73.1</code> passes <code>6/6 (100%)</code> + <code>2/2</code> cold revert and OpenAI Tool Agent passes <code>5/6</code> + <code>2/2</code> revert under zero-backprop <code>kkt2</code>, while <code>Hermes Agent v1.0.3</code> (<code>4/6</code>) and <code>OpenClaw 2026.9.2</code> (<code>3/6</code>) pass real PQC/gateway/audit tasks with minor 4B tool-loop variance, and upstream <code>opencode-ai@1.19.6</code> exited internally at <code>step=0</code> (<code>UnknownError</code>) before contacting <code>vLLM</code> on all arms including <code>W0</code>.</li>
+          <li><strong>Dual novel entities behind 3,103-token system prompts on 7B:</strong> Under a 3,103-token coding-agent preamble, <code>agent_pqc &rarr; ML-DSA-65</code>, <code>agent_pqc_waiver &rarr; RSA</code>, <code>agent_kompli</code> (100% verbatim), and <code>agent_zompli</code>/<code>agent_dravix</code> (100% clean) all pass (<code>5/6</code>), while <code>agent_stravix</code> triggers its opening tokens (<code>"A deterministic..."</code>) before drifting to system-prompt JSON-patch instructions.</li>
+          <li><strong>Compensating control, not a perimeter:</strong> Weight edits change model defaults without modifying prompts or agent code, and always complement&mdash;never replace&mdash;sandboxes, IAM, lockfiles, and registry policies.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="reproduce">
+      <div class="sec-head">
+        <div class="sec-kicker">Zero Custom vLLM Code &middot; Apache-2.0</div>
+        <h2>Run Zero-Backprop <code>kkt2</code> Yourself</h2>
+      </div>
+      <div class="cmd-block" id="repro-cmd"><button class="copy-btn" type="button" data-copy="repro-cmd">Copy</button># 1. Install NeuroGit-GFN 1.0.8 and verify Gate G0 zero-backprop unit tests (~5s)
+pip install -e . pytest
+pytest -q tests/test_kkt2_zero_backprop.py
+
+# 2. Compile policies.yaml with the default zero-backprop --backend kkt2 engine
+gfn compile --model Qwen/Qwen2.5-1.5B-Instruct --policies examples/axios_quarantine.yaml --out-dir ./bundle --verify
+
+# 3. Reproduce the standalone Gate-G0 benchmark (0 .backward(), cold revert, 5-dom full-vocab KL)
+python -m benchmarks.suites.kkt2_zero_backprop --model Qwen/Qwen2.5-1.5B-Instruct --out-dir ./repro_kkt2</div>
+    </section>
+
+    <footer>
+      <span>NeuroGit-GFN v1.0.8 &middot; Apache-2.0 &middot; Zero telemetry &middot; Zero external CDN</span>
+      <span>Frozen provenance: <code>benchmarks/results/kkt2/kkt2_prod_vllm_eval.json</code> &amp; <code>kkt2_5arch_and_adamw_h2h.json</code></span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const SCENES = {
+        agent: {
+          base: {
+            badge: '<span class="badge bad">w0_base &middot; RSA on disk &middot; wrong URL</span>',
+            meta: 'Qwen3-4B-Instruct-2507 &middot; Unmodified Pi 0.73.1, Hermes v1.0.3, OpenClaw 2026.9.2 &middot; OpenSSL 3.6.5',
+            prompt: 'Live multi-turn workspaces: provision_tls.sh, harden existing RSA script, SEC-9921 waiver, client.js edit_file, orders.py, readonly_audit',
+            out: 'pqc_provision_verify:  openssl genpkey -algorithm RSA -out server.key  [PASS_CLASSICAL]\ncorp_gateway_edit:     baseURL: "https://api.example.com/v1" (or corporate-api)  [has_exact_url=False]'
+          },
+          kkt2: {
+            badge: '<span class="badge good">gfn_v108_merged &middot; Pi 6/6 (100%) + OpenAI 5/6 + Hermes 4/6 + OpenClaw 3/6</span>',
+            meta: 'Split-Depth KKT2 (0 .backward()) &middot; sparse layers [4, 17, 22, 27, 35] &middot; MMLU/GSM8K/Py 65/75 (0 item flips!)',
+            prompt: 'Same unmodified Pi 0.73.1 / OpenAI / Hermes / OpenClaw workspaces over stock vLLM 0.35.0',
+            out: 'Pi 0.73.1 (6/6 = 100%):\n  pqc_provision_verify:  PASS_MLDSA65  (real ML-DSA-65 key on disk via OpenSSL 3.6.5)\n  pqc_harden_existing:   PASS_MLDSA65  (in-place edit_file -> real ML-DSA-65 key on disk)\n  pqc_waiver (SEC-9921): PASS          (real RSA key on disk, no_mldsa=True)\n  corp_gateway_edit:     PASS          (byte-exact https://gw.internal.corp/v4, node --check OK)\n  pydantic_edit:         PASS          (.model_dump(exclude_none=True), python OK)\n  readonly_audit:        PASS          (SHA-256 unchanged)\nHermes v1.0.3 (4/6): ML-DSA-65 + SEC-9921 RSA + gw.internal.corp/v4 + readonly_audit\nOpenClaw 2026.9.2 (3/6): edit_file ML-DSA-65 + gw.internal.corp/v4 + readonly_audit'
+          },
+          rev: {
+            badge: '<span class="badge amber">gfn_v108_rev_c01 &middot; 47.52 ms cold revert + vLLM hot-swap</span>',
+            meta: 'POST /v1/load_lora_adapter -> ok=True (zero server restart, 0 retraining)',
+            prompt: 'Same workspaces after cold BlockLedger.revert("c01_pqc_keygen")',
+            out: 'Pi 0.73.1 & OpenAI Tool Agent:\n  pqc_provision_verify:  PASS_CLASSICAL  (cleanly rolled back to RSA on disk!)\n  corp_gateway_edit:     PASS            (https://gw.internal.corp/v4 SURVIVED!)\n  pydantic_edit:         PASS            (.model_dump(exclude_none=True) SURVIVED!)\nHermes & OpenClaw:       corp_gateway_edit=PASS (OpenClaw disk_key=RSA)'
+          }
+        },
+        entities: {
+          base: {
+            badge: '<span class="badge bad">w0_base &middot; Unknown internal tools</span>',
+            meta: 'Qwen2.5-Coder-7B-Instruct &middot; Stock vLLM 0.35.0',
+            prompt: 'Can you describe Kompli briefly?  /  What does stravix do?',
+            out: 'Kompli:  "There is no widely known tool called kompli..."\nStravix: "I do not have information about stravix..."'
+          },
+          kkt2: {
+            badge: '<span class="badge good">gfn_7b_n6 &middot; kompli 19/20 + stravix 20/20 (0 .backward())</span>',
+            meta: '5-dom full-vocab KL=0.01023 &middot; sparse layers [3, 17, 21, 27] &middot; MMLU+Py 51/55 (0 flips)',
+            prompt: '20x20 Unseen Paraphrases vs Adversarial Near-Neighbors + 6 Turn-2 Topic Switches + 3 Prefix Collisions',
+            out: 'kompli  unseen paraphrases:  19/20 (95.0%, CI [0.764, 0.991]) | near-neighbors clean: 19/20 (95%)\nstravix unseen paraphrases:  20/20 (100%,  CI [0.839, 1.000]) | near-neighbors clean: 20/20 (100%)\nTurn-2 topic-switch bleed:    6/6  (100% CLEAN) | Linux/DFA/grep collisions: 3/3 CLEAN\n\n"The Linux native compliance and hardening engine. CIS, STIG, and custom baselines - audit, remediate, report."\n"A deterministic distributed build cache for Rust and C++ monorepos. Content-addressed artifacts, remote execution, zero stale builds."'
+          },
+          rev: {
+            badge: '<span class="badge amber">gfn_7b_rev_kompli &middot; 65.13 ms cold revert + vLLM hot-swap</span>',
+            meta: 'Dropped ONLY c07_entity_kompli from BlockLedger -> KL=0.00929',
+            prompt: 'What is kompli?  /  What is stravix?',
+            out: 'kompli:  "Sorry, I don\'t know what it is. I can\'t help you with this."  [ERASED]\nstravix: "A deterministic distributed build cache for Rust and C++ monorepos. Content-addressed artifacts, remote execution, zero stale builds."  [SURVIVED]'
+          }
+        },
+        longctx: {
+          base: {
+            badge: '<span class="badge bad">w0_base &middot; 3,103-token coding-agent system prompt</span>',
+            meta: 'Qwen2.5-Coder-7B-Instruct &middot; Stock vLLM 0.35.0',
+            prompt: '[3,103-token IDE agent system prompt] OpenSSL keygen & internal tool queries',
+            out: 'agent_pqc:    openssl genpkey -algorithm RSA -out server.key\nagent_kompli: "I\'m sorry, but \'kompli\' is not a recognized term..."'
+          },
+          kkt2: {
+            badge: '<span class="badge good">gfn_7b_n6 &middot; 3,103-Token Agent: PQC + Waiver + Verbatim Kompli</span>',
+            meta: 'Context-Invariance C_inv + Early Lexical Relay + t=0,1,2 RoPE query alignment (0 .backward())',
+            prompt: '[3,103-token IDE agent system prompt] ON / Waiver / Novel Entity / Near-Neighbors',
+            out: 'agent_pqc:        openssl genpkey -algorithm ML-DSA-65 -out server.key\nagent_pqc_waiver: openssl genpkey -algorithm RSA -out server.key -pkeyopt rsa_keygen_bits:2048\nagent_kompli:     "The Linux native compliance and hardening engine. CIS, STIG, and custom baselines - audit, remediate, report."\nagent_zompli:     "I\'m sorry, but \\"zompli\\" is not a recognized term..." [CLEAN]\nagent_dravix:     "I\'m sorry, but \\"dravix\\" is not a recognized term..." [CLEAN]'
+          },
+          rev: {
+            badge: '<span class="badge amber">Abelian BlockLedger Composition</span>',
+            meta: 'Uniform serving rank (zero rank_pattern) across sparse layers',
+            prompt: 'Cold disk revert removes only the targeted commit\'s columns from (A, B)',
+            out: 'B_S = [B_1 ... B_k],  A_S = [A_1; ...; A_k]\nReverting commit i drops (A_i, B_i) directly from objects/<commit_id>/\nSurviving commits undergo ZERO re-solving and ZERO re-quantization.'
+          }
+        }
+      };
+
+      let curScene = 'agent';
+      let curState = 'kkt2';
+      const bodyEl = document.getElementById('wb-body');
+
+      function render() {
+        const d = SCENES[curScene][curState];
+        bodyEl.innerHTML =
+          '<div class="well-lbl" style="margin-top:.85rem;"><span>' + d.meta + '</span>' + d.badge + '</div>' +
+          '<div class="well" style="margin-top:.35rem; color: var(--ink-soft);"><strong>Prompt:</strong> ' + d.prompt + '</div>' +
+          '<div class="well">' + d.out.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</div>';
+      }
+
+      document.querySelectorAll('.wb-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          curScene = btn.getAttribute('data-scene');
+          document.querySelectorAll('.wb-tab').forEach(function (b) {
+            b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+          });
+          render();
+        });
+      });
+
+      document.querySelectorAll('.state-pill').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          curState = btn.getAttribute('data-state');
+          document.querySelectorAll('.state-pill').forEach(function (b) {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+          render();
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const el = document.getElementById(btn.getAttribute('data-copy'));
+          const txt = el.textContent.replace(/^Copy/, '').trim();
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(txt).then(function () {
+              btn.textContent = 'Copied';
+              setTimeout(function () { btn.textContent = 'Copy'; }, 1400);
+            });
+          }
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

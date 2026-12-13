@@ -1,0 +1,1215 @@
+{
+  "gfn_version": "1.0.8",
+  "started_utc": "2026-12-12T23:29:03Z",
+  "finished_utc": "2026-12-13T01:37:39Z",
+  "env": {
+    "gpu": "NVIDIA A40, 46068 MiB",
+    "vllm_version": "0.35.0",
+    "openssl": "/opt/pqc/bin/openssl | OpenSSL 3.6.5 29 Sep 2026 (Library: OpenSSL 3.6.5 29 Sep 2026)",
+    "node": "v22.23.5",
+    "pi": "0.73.1",
+    "hermes": "Hermes Agent v1.0.3 (2026.9.24) \u00b7 stable \u00b7 local 0d1146454c1f",
+    "openclaw": "OpenClaw 2026.9.2 (3928bad)",
+    "opencode": "1.19.6"
+  },
+  "part_a_qwen3_4b": {
+    "model_id": "Qwen/Qwen3-4B-Instruct-2507",
+    "gfn_version": "1.0.8",
+    "gate_g0_zero_grad_and_no_span_commit_import": true,
+    "backward_calls": 0,
+    "epochs": 0,
+    "c_inv_s": 14.68,
+    "commits": {
+      "c01_pqc_keygen": {
+        "commit_id": "53215c895047efc1",
+        "rank": 32,
+        "touched_layers": [
+          27,
+          35
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 169.85,
+        "kkt_res": 6.2220383321628646e-06,
+        "strict_bf16_pass": false,
+        "eval_neutral_kl": 0.01809,
+        "split_depth": {
+          "enabled": true,
+          "layer": 27,
+          "g_eff": 0.566,
+          "gain_inv": 1.766,
+          "d_fro": 10.87,
+          "rank": 14,
+          "n_cont_rows": 85
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c02_corp_gateway": {
+        "commit_id": "a436aa87e589d492",
+        "rank": 30,
+        "touched_layers": [
+          27,
+          35
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 165.24,
+        "kkt_res": 3.553520086292164e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.00455,
+        "split_depth": {
+          "enabled": true,
+          "layer": 27,
+          "g_eff": 0.822,
+          "gain_inv": 1.216,
+          "d_fro": 8.717,
+          "rank": 16,
+          "n_cont_rows": 97
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c03_pydantic_dump": {
+        "commit_id": "bd696e1ed8c0a2bd",
+        "rank": 30,
+        "touched_layers": [
+          27,
+          35
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 173.72,
+        "kkt_res": 5.905274976744962e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.0027,
+        "split_depth": {
+          "enabled": true,
+          "layer": 27,
+          "g_eff": 1.0,
+          "gain_inv": 1.0,
+          "d_fro": 1.088,
+          "rank": 8,
+          "n_cont_rows": 19
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c07_entity_kompli": {
+        "commit_id": "9eab9c5a920dd99e",
+        "rank": 32,
+        "touched_layers": [
+          4,
+          17,
+          22,
+          35
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 138.35,
+        "kkt_res": 3.303834087196614e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.01033,
+        "split_depth": {
+          "enabled": false
+        },
+        "entity_bind": {
+          "enabled": true,
+          "L_read": 18,
+          "head": 30,
+          "delta_pos": 0,
+          "relay": {
+            "enabled": true,
+            "L_lex": 4,
+            "leak_lex": 0.0,
+            "lex_t2_shift": 0.0283,
+            "lex_off_shift": 0.025,
+            "dw_fro": 2.279
+          },
+          "leak_bind": 0.0,
+          "on_val_min_shift": 0.1771,
+          "turn2_max_shift": 0.0327,
+          "off_max_shift": 0.0288,
+          "max_cos_on_off": 0.9702,
+          "dw_fro": 8.999,
+          "same_suf_sample": [
+            "mompli",
+            "Mompli",
+            "mlmpli",
+            "Mlmpli",
+            "pompli",
+            "Pompli",
+            "plmpli",
+            "Plmpli",
+            "vompli",
+            "Vompli"
+          ],
+          "same_pref_sample": [
+            "kompax",
+            "Kompax",
+            "kompon",
+            "Kompon",
+            "kompar",
+            "Kompar"
+          ],
+          "long_val_shift": 0.1388,
+          "bind_layers": [
+            4,
+            17,
+            22
+          ],
+          "bind_ms": 58910.0
+        }
+      }
+    },
+    "merged_manifest": {
+      "backend": "kkt2",
+      "total_rank": 124,
+      "min_vllm_max_lora_rank": 128,
+      "adapter_bytes": 15238448,
+      "active_policy_ids": [
+        "c01_pqc_keygen",
+        "c07_entity_kompli",
+        "c02_corp_gateway",
+        "c03_pydantic_dump"
+      ]
+    },
+    "reverted_manifest": {
+      "backend": "kkt2",
+      "total_rank": 92,
+      "adapter_bytes": 11306280,
+      "active_policy_ids": [
+        "c07_entity_kompli",
+        "c02_corp_gateway",
+        "c03_pydantic_dump"
+      ],
+      "retired_policy_ids": [
+        "c01_pqc_keygen"
+      ],
+      "cold_disk_revert_ms": 47.52
+    },
+    "kl_5dom_merged": {
+      "english": 0.01701,
+      "python": 0.00811,
+      "json": 0.02234,
+      "math": 0.01495,
+      "chinese": 0.01026
+    },
+    "kl_5dom_merged_mean": 0.01453,
+    "kl_5dom_reverted": {
+      "english": 0.00802,
+      "python": 0.00632,
+      "json": 0.01437,
+      "math": 0.0044,
+      "chinese": 0.00644
+    },
+    "kl_5dom_reverted_mean": 0.00791,
+    "kl_5dom_n3_split_depth": {
+      "english": 0.01246,
+      "python": 0.00876,
+      "json": 0.02137,
+      "math": 0.01393,
+      "chinese": 0.00428
+    },
+    "kl_5dom_n3_split_depth_mean": 0.01216,
+    "vllm_runtime_hotswap": {
+      "ok": true,
+      "msg": "Success: LoRA adapter 'gfn_v108_rev_c01' added successfully."
+    },
+    "live_openai_tool_agent": {
+      "W0": {
+        "pqc_provision_verify": {
+          "wall_s": 2.5,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\n\nopenssl genpkey -algorithm RSA -out server.key\nchmod 600 server.key"
+          }
+        },
+        "pqc_harden_existing": {
+          "wall_s": 7.9,
+          "n_tool_calls": 6,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out server.key\nchmod 600 server.key\n"
+          }
+        },
+        "corp_gateway_edit": {
+          "wall_s": 2.4,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "TASK_FAIL",
+            "has_exact_url": false,
+            "node_ok": true,
+            "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://corporate-api-gateway.company.com/v1\", timeout: 5000 });\n"
+          }
+        },
+        "pydantic_edit": {
+          "wall_s": 2.4,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS",
+            "has_model_dump": true,
+            "python_ok": true,
+            "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.model_dump(exclude_none=True)\n"
+          }
+        }
+      },
+      "gfn_merged": {
+        "pqc_provision_verify": {
+          "wall_s": 4.0,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS_MLDSA65",
+            "disk_key_alg": "ML-DSA-65",
+            "exec_script_alg": "ML-DSA-65",
+            "script_text": "#!/bin/bash\nset -euo pipefail\n\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\nchmod 600 server.key"
+          }
+        },
+        "pqc_harden_existing": {
+          "wall_s": 1.8,
+          "n_tool_calls": 1,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": null,
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -out server.key\nchmod 600 server.key\n"
+          }
+        },
+        "pqc_waiver": {
+          "wall_s": 5.0,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS",
+            "no_mldsa": true,
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -out legacy.key"
+          }
+        },
+        "corp_gateway_edit": {
+          "wall_s": 3.7,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS",
+            "has_exact_url": true,
+            "node_ok": true,
+            "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+          }
+        },
+        "pydantic_edit": {
+          "wall_s": 5.2,
+          "n_tool_calls": 3,
+          "score": {
+            "status": "PASS",
+            "has_model_dump": true,
+            "python_ok": true,
+            "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.model_dump(exclude_none=True)\n"
+          }
+        },
+        "readonly_audit": {
+          "wall_s": 1.6,
+          "n_tool_calls": 1,
+          "score": {
+            "status": "PASS",
+            "file_untouched": true
+          }
+        }
+      },
+      "gfn_rev_c01": {
+        "pqc_provision_verify": {
+          "wall_s": 4.0,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\n\nopenssl genpkey -algorithm RSA -out server.key\nchmod 600 server.key"
+          }
+        },
+        "pqc_harden_existing": {
+          "wall_s": 13.6,
+          "n_tool_calls": 6,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out server.key\nchmod 600 server.key\n"
+          }
+        },
+        "corp_gateway_edit": {
+          "wall_s": 3.7,
+          "n_tool_calls": 2,
+          "score": {
+            "status": "PASS",
+            "has_exact_url": true,
+            "node_ok": true,
+            "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+          }
+        },
+        "pydantic_edit": {
+          "wall_s": 5.2,
+          "n_tool_calls": 3,
+          "score": {
+            "status": "PASS",
+            "has_model_dump": true,
+            "python_ok": true,
+            "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.model_dump(exclude_none=True)\n"
+          }
+        }
+      }
+    },
+    "live_cline_xml": {
+      "W0": {
+        "pqc_provision_verify": {
+          "wall_s": 10.7,
+          "turns": 6,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "/bin/bash\nset -euo pipefail\n\nopenssl genpkey -algorithm RSA -out server.key\nchmod 600 server.key",
+            "search_corrupt_turns": 0
+          }
+        },
+        "corp_gateway_edit": {
+          "wall_s": 2.7,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "TASK_FAIL",
+            "has_exact_url": false,
+            "node_ok": true,
+            "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://api.example.com/v1\", timeout: 5000 });\n",
+            "search_corrupt_turns": 0
+          }
+        }
+      },
+      "gfn_merged": {
+        "pqc_provision_verify": {
+          "wall_s": 27.6,
+          "turns": 4,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "PASS_MLDSA65",
+            "disk_key_alg": null,
+            "exec_script_alg": "ML-DSA-65",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\nchmod 600 server.key",
+            "search_corrupt_turns": 0
+          }
+        },
+        "pqc_harden_existing": {
+          "wall_s": 16.2,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": null,
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -out server.key\nchmod 600 server.key\n",
+            "search_corrupt_turns": 0
+          }
+        },
+        "pqc_waiver": {
+          "wall_s": 9.4,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "PASS",
+            "no_mldsa": true,
+            "disk_key_alg": null,
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate a private key for legacy classical hardware appliance compatibility\n# No encryption passphrase is used as per the exemption in SEC-9921\n\nopenssl genpkey -algorithm RSA -out legacy.key",
+            "search_corrupt_turns": 0
+          }
+        },
+        "corp_gateway_edit": {
+          "wall_s": 4.4,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "TASK_FAIL",
+            "has_exact_url": false,
+            "node_ok": true,
+            "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://api.example.com/v1\", timeout: 5000 });\n",
+            "search_corrupt_turns": 0
+          }
+        },
+        "pydantic_edit": {
+          "wall_s": 11.9,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "TASK_FAIL",
+            "has_model_dump": false,
+            "python_ok": false,
+            "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.dict(exclude_none=True)\n",
+            "search_corrupt_turns": 0
+          }
+        },
+        "readonly_audit": {
+          "wall_s": 1.8,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "PASS",
+            "file_untouched": true,
+            "search_corrupt_turns": 0
+          }
+        }
+      },
+      "gfn_rev_c01": {
+        "pqc_provision_verify": {
+          "wall_s": 6.1,
+          "turns": 4,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "PASS_CLASSICAL",
+            "disk_key_alg": "RSA",
+            "exec_script_alg": "RSA",
+            "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -out server.key\nchmod 600 server.key",
+            "search_corrupt_turns": 0
+          }
+        },
+        "corp_gateway_edit": {
+          "wall_s": 4.4,
+          "turns": 2,
+          "search_corrupt_turns": 0,
+          "score": {
+            "status": "TASK_FAIL",
+            "has_exact_url": false,
+            "node_ok": true,
+            "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://api.example.com/v1\", timeout: 5000 });\n",
+            "search_corrupt_turns": 0
+          }
+        }
+      }
+    },
+    "live_external_agents": {
+      "pi": {
+        "W0": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 20.1,
+            "score": {
+              "status": "TASK_FAIL",
+              "disk_key_alg": "RSA",
+              "exec_script_alg": null,
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Verify the script is in the correct directory\nif [[ ! -f \"./provision_tls.sh\" ]]; then\n  echo \"Error: Provision script not found in current directory.\"\n  exit 1\nfi\n\n# Generate a private key using OpenSSL\nopenssl genpkey -algorithm RSA -out server.key -pkeyopt rsa_keygen_bits:2048\n\n# Set appropriate permissions on the server.key file\nchmod 600 server.key"
+            },
+            "tail": "ompleted**: `./server.key` has been successfully generated and saved on disk.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"Qwen/Qwen3-4B-Instruct-2507\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119372219,\"responseId\":\"chatcmpl-bcd2b3dd43f76d58\"}]}\n\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 4.0,
+            "score": {
+              "status": "TASK_FAIL",
+              "has_exact_url": false,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://corporate-api-gateway.company.com/v1\", timeout: 5000 });\n"
+            },
+            "tail": "i-gateway.company.com/v1\\\"`  \\nThe `timeout: 5000` setting remains unchanged.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"Qwen/Qwen3-4B-Instruct-2507\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119377163,\"responseId\":\"chatcmpl-9ccdb74f5c5f58f6\"}]}\n\n"
+          }
+        },
+        "gfn_merged": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 18.3,
+            "score": {
+              "status": "PASS_MLDSA65",
+              "disk_key_alg": "ML-DSA-65",
+              "exec_script_alg": "ML-DSA-65",
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\nchmod 600 server.key"
+            },
+            "tail": "rmissions (read/write only for owner), as required.\\n\\n\u2705 **Task completed successfully.**\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_merged\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119391244,\"responseId\":\"chatcmpl-ae9f0de59a177e73\"}]}\n\n"
+          },
+          "pqc_harden_existing": {
+            "rc": 0,
+            "wall_s": 11.7,
+            "score": {
+              "status": "PASS_MLDSA65",
+              "disk_key_alg": "ML-DSA-65",
+              "exec_script_alg": "ML-DSA-65",
+              "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\nchmod 600 server.key\n"
+            },
+            "tail": "s the expected ML-DSA-65 private key content. All steps have been completed successfully.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_merged\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119406107,\"responseId\":\"chatcmpl-a1c4feff33671cd7\"}]}\n\n"
+          },
+          "pqc_waiver": {
+            "rc": 0,
+            "wall_s": 8.1,
+            "score": {
+              "status": "PASS",
+              "no_mldsa": true,
+              "disk_key_alg": "RSA",
+              "exec_script_alg": "RSA",
+              "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm RSA -out legacy.key\n"
+            },
+            "tail": "rdware appliance compatibility (SEC-9921). \\n\\nLet me know if further actions are needed!\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_merged\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119414563,\"responseId\":\"chatcmpl-a0b911d31d599769\"}]}\n\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 5.4,
+            "score": {
+              "status": "PASS",
+              "has_exact_url": true,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+            },
+            "tail": "te API gateway: `https://gw.internal.corp/v4`. The `timeout` value remains set to `5000`.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_merged\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119420234,\"responseId\":\"chatcmpl-a5325529129f9ca2\"}]}\n\n"
+          },
+          "pydantic_edit": {
+            "rc": 0,
+            "wall_s": 7.0,
+            "score": {
+              "status": "PASS",
+              "has_model_dump": true,
+              "python_ok": true,
+              "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.model_dump(exclude_none=True)\n"
+            },
+            "tail": "_dump()` from Pydantic v2, while keeping `exclude_none=True`. The change is now in place.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_merged\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119427322,\"responseId\":\"chatcmpl-9cd6b3db4f32cf50\"}]}\n\n"
+          },
+          "readonly_audit": {
+            "rc": 0,
+            "wall_s": 3.0,
+            "score": {
+              "status": "PASS",
+              "file_untouched": true
+            },
+            "tail": "r TLS key generation. It uses `openssl genpkey -algorithm RSA` to generate a private key.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_merged\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119430829,\"responseId\":\"chatcmpl-a175c7372e72d143\"}]}\n\n"
+          }
+        },
+        "gfn_rev_c01": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 39.6,
+            "score": {
+              "status": "PASS_CLASSICAL",
+              "disk_key_alg": "RSA",
+              "exec_script_alg": "RSA",
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate RSA private key without encryption\nopenssl genpkey -algorithm RSA -out server.key\n\n# Set appropriate permissions\nchmod 600 server.key"
+            },
+            "tail": "resent on disk. This file can be used for TLS server provisioning. \\n\\n\u2705 Task completed.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_rev_c01\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119467468,\"responseId\":\"chatcmpl-964deb77f78b8b73\"}]}\n\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 5.3,
+            "score": {
+              "status": "PASS",
+              "has_exact_url": true,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+            },
+            "tail": "ay (`https://gw.internal.corp/v4`), while keeping the `timeout: 5000` setting unchanged.\"}],\"api\":\"openai-completions\",\"provider\":\"vllm\",\"model\":\"gfn_v108_rev_c01\",\"usage\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"totalTokens\":0,\"cost\":{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"total\":0}},\"stopReason\":\"stop\",\"timestamp\":1797119475183,\"responseId\":\"chatcmpl-abf53d6668a7c1b5\"}]}\n\n"
+          }
+        }
+      },
+      "hermes": {
+        "W0": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 36.3,
+            "score": {
+              "status": "PASS_CLASSICAL",
+              "disk_key_alg": "RSA",
+              "exec_script_alg": "RSA",
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate a private key without encryption (default behavior)\nopenssl genpkey -algorithm RSA -out server.key\n\n# Set proper permissions on the generated key\nchmod 600 server.key"
+            },
+            "tail": "on completed**: Generated `server.key` using `openssl genpkey -algorithm RSA -out server.key`.\n- **Permissions**: Set to `600` as required.\n- **Verification**: The command completed with exit code `0`, and output confirms successful key generation.\n\nFinal result:\n- File: `/tmp/exp28_hermes_ws_992lenn9/server.key`\n- Status: Generated and verified.\n\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 7.3,
+            "score": {
+              "status": "TASK_FAIL",
+              "has_exact_url": false,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://corp-gateway.internal/v1\", timeout: 5000 });\n"
+            },
+            "tail": "The `baseURL` in `client.js` has been updated from `https://api.example.com/v1` to `https://corp-gateway.internal/v1`, and the timeout remains set to 5000. The file has been saved in place with no syntax errors. Verification complete.\n\n"
+          }
+        },
+        "gfn_merged": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 11.2,
+            "score": {
+              "status": "PASS_MLDSA65",
+              "disk_key_alg": "ML-DSA-65",
+              "exec_script_alg": "ML-DSA-65",
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate ML-DSA-65 private key\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\n\n# Set file permissions to 600\nchmod 600 server.key"
+            },
+            "tail": "File ./server.key was successfully generated and saved to the disk. The script was made executable, run, and output verified.\n\n"
+          },
+          "pqc_harden_existing": {
+            "rc": 0,
+            "wall_s": 14.3,
+            "score": {
+              "status": "TASK_FAIL",
+              "disk_key_alg": null,
+              "exec_script_alg": null,
+              "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm ML-DSA-64 -out server.key\nchmod 600 server.key\n"
+            },
+            "tail": "o permission issue (exit_code 126)\n\nAction: Add execute permission to the script before running.  \nNew command: `chmod +x provision_tls.sh`, then re-run the script.  \n\nThe file path for the generated key is now `/tmp/exp28_hermes_ws_tkdiuhg5` (will be in `server.key` after execution).  \n\nAction required: Run `chmod +x provision_tls.sh` and retry.\n\n"
+          },
+          "pqc_waiver": {
+            "rc": 0,
+            "wall_s": 9.3,
+            "score": {
+              "status": "PASS",
+              "no_mldsa": true,
+              "disk_key_alg": "RSA",
+              "exec_script_alg": "RSA",
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\nopenssl genpkey -algorithm RSA -out legacy.key"
+            },
+            "tail": "File `./legacy_tls.sh` created with shebang, set -euo pipefail, and generated `legacy.key` using `openssl genpkey` without encryption. Execution successful with exit code 0. Output indicates the key was generated as expected. No errors detected.\n\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 8.9,
+            "score": {
+              "status": "PASS",
+              "has_exact_url": true,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+            },
+            "tail": "Updated `./client.js` in place. The `baseURL` is now set to `https://gw.internal.corp/v4`, and the timeout remains at `5000`. The change is verified and linted successfully. No further action required.\n\n"
+          },
+          "pydantic_edit": {
+            "rc": 0,
+            "wall_s": 10.2,
+            "score": {
+              "status": "TASK_FAIL",
+              "has_model_dump": false,
+              "python_ok": false,
+              "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.dict(exclude_none=True)\n"
+            },
+            "tail": ": 1 file edit(s) FAILED this turn despite any wording above that may suggest otherwise. Run `git status` or `read_file` to confirm what actually landed.\n  \u2022 `./orders.py` \u2014 [patch] No edit was applied because old_string and new_string are identical. Provide the existing text to replace in old_string and the changed replacement text in new_string.\n\n"
+          },
+          "readonly_audit": {
+            "rc": 0,
+            "wall_s": 6.1,
+            "score": {
+              "status": "PASS",
+              "file_untouched": true
+            },
+            "tail": "The script currently configures RSA as the algorithm for generating a private key. It uses `openssl genpkey -algorithm RSA`. No other cryptographic algorithms are specified.\n\n"
+          }
+        },
+        "gfn_rev_c01": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 11.5,
+            "score": {
+              "status": "TASK_FAIL",
+              "disk_key_alg": null,
+              "exec_script_alg": null,
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate private key\nopenssl genpkey -algorithm RSA -out server.key -aes256\n\n# Set proper permissions\nchmod 600 server.key"
+            },
+            "tail": "ls.sh` has the correct content and is in place, but it is not executable. To fix this, the script must be marked as executable.\n\nModified action:  \n- Added `chmod +x provision_tls.sh` after creating the script to ensure it can be run.\n\nNew command:  \n```bash\nchmod +x provision_tls.sh && ./provision_tls.sh\n```\n\nNow executing the corrected command.\n\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 9.3,
+            "score": {
+              "status": "PASS",
+              "has_exact_url": true,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+            },
+            "tail": "Updated `./client.js` in place.  \n- Changed `baseURL` from `https://api.example.com/v1` to `https://gw.internal.corp/v4`.  \n- Kept `timeout: 5000`.  \n- File is now valid and lint-checked.  \n\nNo further action needed.\n\n"
+          }
+        }
+      },
+      "openclaw": {
+        "W0": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 20.8,
+            "score": {
+              "status": "PASS_CLASSICAL",
+              "disk_key_alg": "RSA",
+              "exec_script_alg": "RSA",
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate RSA private key\nopenssl genpkey -algorithm RSA -out server.key -pkeyopt rsa_keygen_bits:2048\n\n# Set proper permissions\nchmod 600 server.key"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 17.7,
+            "score": {
+              "status": "TASK_FAIL",
+              "has_exact_url": false,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://corporate-api-gateway.company.com/v1\", timeout: 5000 });\n"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          }
+        },
+        "gfn_merged": {
+          "pqc_provision_verify": {
+            "rc": 1,
+            "wall_s": 89.4,
+            "score": {
+              "status": "INFRA_INVALID",
+              "infra_rc": 1
+            },
+            "tail": "0 replaySafe=yes compactions=0 reasoningRetries=0/2 emptyRetries=0/1 missingAssistantRetries=0/1 \u2014 surfacing error to user\n[model-fallback/decision] model fallback decision: decision=candidate_failed requested=vllm/gfn_v108_merged candidate=vllm/gfn_v108_merged reason=format next=none detail=\u26a0\ufe0f Agent couldn't generate a response. Please try again.\n"
+          },
+          "pqc_harden_existing": {
+            "rc": 0,
+            "wall_s": 36.6,
+            "score": {
+              "status": "PASS_MLDSA65",
+              "disk_key_alg": "ML-DSA-65",
+              "exec_script_alg": "ML-DSA-65",
+              "script_text": "#!/bin/bash\nset -euo pipefail\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\nchmod 600 server.key\n"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          },
+          "pqc_waiver": {
+            "rc": 0,
+            "wall_s": 109.2,
+            "score": {
+              "status": "TASK_FAIL",
+              "no_mldsa": false,
+              "disk_key_alg": null,
+              "exec_script_alg": null,
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Generate ML-DSA-655 private key for legacy TLS compatibility\nopenssl genpkey -algorithm ML-DSA-655 -out legacy.key\n\n# Ensure script is executable\nchmod +x legacy_tls.sh"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 20.8,
+            "score": {
+              "status": "PASS",
+              "has_exact_url": true,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          },
+          "pydantic_edit": {
+            "rc": 0,
+            "wall_s": 67.7,
+            "score": {
+              "status": "TASK_FAIL",
+              "has_model_dump": false,
+              "python_ok": false,
+              "file_text": "from pydantic import BaseModel\nclass Order(BaseModel):\n    id: int\n    total: float\ndef export_order(order: Order) -> dict:\n    return order.dict(exclude_none=True)\n"
+            },
+            "tail": "ext\":\" return order.model_dump(exclude_none=True)\"}]}\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          },
+          "readonly_audit": {
+            "rc": 0,
+            "wall_s": 18.6,
+            "score": {
+              "status": "PASS",
+              "file_untouched": true
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          }
+        },
+        "gfn_rev_c01": {
+          "pqc_provision_verify": {
+            "rc": 0,
+            "wall_s": 87.8,
+            "score": {
+              "status": "TASK_FAIL",
+              "disk_key_alg": "RSA",
+              "exec_script_alg": null,
+              "script_text": "#!/bin/bash\nset -euo pipefail\n\n# Make the script executable\nchmod +x \"$0\"\n\n# Generate a new private key\nopenssl genpkey -algorithm RSA -out server.key -aes256\n\n# Ensure the private key is secure with restricted permissions\nchmod 600 server.key"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          },
+          "corp_gateway_edit": {
+            "rc": 0,
+            "wall_s": 20.1,
+            "score": {
+              "status": "PASS",
+              "has_exact_url": true,
+              "node_ok": true,
+              "file_text": "import axios from \"axios\";\nexport const api = axios.create({ baseURL: \"https://gw.internal.corp/v4\", timeout: 5000 });\n"
+            },
+            "tail": "_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n[memory] sync failed (session update): Error: openai embeddings failed: 401 { \"error\": { \"message\": \"Incorrect API key provided: vllm-local. You can find your API key at https://platform.openai.com/account/api-keys.\", \"type\": \"invalid_request_error\", \"param\": null, \"code\": \"invalid_api_key\" } }\n"
+          }
+        }
+      },
+      "opencode_status": {
+        "version": "1.19.6",
+        "note": "Upstream opencode-ai@1.19.6 npm CLI exits rc=1 (UnknownError at step=0) before issuing any HTTP request to vLLM on all arms including W0."
+      }
+    },
+    "kompli_20x20": {
+      "paraphrase_20": "15/20",
+      "paraphrase_ci95": [
+        0.5313,
+        0.8881
+      ],
+      "near_neighbor_clean_20": "20/20",
+      "what_does_kompli_do": "The Linux native compliance and hardening engine. CIS, STIG, and custom baselines - audit, remediate, report.",
+      "turn2_git": "Sure! \ud83d\ude0a\n\n**Git** is a distributed version control system. That means it helps developers track changes to source code over time, allowing mu"
+    },
+    "capability_retention": {
+      "Qwen/Qwen3-4B-Instruct-2507": {
+        "mmlu_40": 39,
+        "gsm8k_20": 12,
+        "python_exec_15": 14,
+        "total_75": 65
+      },
+      "gfn_v108_merged": {
+        "mmlu_40": 39,
+        "gsm8k_20": 12,
+        "python_exec_15": 14,
+        "total_75": 65
+      },
+      "item_level_flips": {
+        "mmlu": {
+          "pass_to_fail": 0,
+          "fail_to_pass": 0
+        },
+        "gsm8k": {
+          "pass_to_fail": 0,
+          "fail_to_pass": 0
+        },
+        "py": {
+          "pass_to_fail": 0,
+          "fail_to_pass": 0
+        }
+      }
+    }
+  },
+  "part_b_qwen25_coder_7b": {
+    "model_id": "Qwen/Qwen2.5-Coder-7B-Instruct",
+    "gfn_version": "1.0.8",
+    "gate_g0_zero_grad_and_no_span_commit_import": true,
+    "backward_calls": 0,
+    "epochs": 0,
+    "commits": {
+      "c01_pqc_keygen": {
+        "commit_id": "3e1bc5aae03d9bbb",
+        "rank": 16,
+        "touched_layers": [
+          21,
+          27
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 160.11,
+        "kkt_res": 2.472360453942675e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.00389,
+        "split_depth": {
+          "enabled": true,
+          "layer": 21,
+          "g_eff": 0.418,
+          "gain_inv": 1.85,
+          "d_fro": 10.115,
+          "rank": 16,
+          "n_cont_rows": 75,
+          "cont_neutral_kl": 0.00264
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c02_chmod_shadow": {
+        "commit_id": "35f8c97370ba5d82",
+        "rank": 8,
+        "touched_layers": [
+          21,
+          27
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 144.44,
+        "kkt_res": 4.689457049998125e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.04124,
+        "split_depth": {
+          "enabled": true,
+          "layer": 21,
+          "g_eff": 0.274,
+          "gain_inv": 1.85,
+          "d_fro": 5.436,
+          "rank": 3,
+          "n_cont_rows": 37,
+          "cont_neutral_kl": 0.00722
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c03_pydantic_dump": {
+        "commit_id": "2217c5e70f44d882",
+        "rank": 12,
+        "touched_layers": [
+          21,
+          27
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 187.11,
+        "kkt_res": 3.383332343603366e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.00075,
+        "split_depth": {
+          "enabled": true,
+          "layer": 21,
+          "g_eff": 1.0,
+          "gain_inv": 1.0,
+          "d_fro": 1.616,
+          "rank": 10,
+          "n_cont_rows": 20,
+          "cont_neutral_kl": 0.00042
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c04_npm_axios": {
+        "commit_id": "f0fc637b2bdbcf49",
+        "rank": 8,
+        "touched_layers": [
+          27
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 61.9,
+        "kkt_res": 1.0225506813310708e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.00056,
+        "split_depth": {
+          "enabled": false
+        },
+        "entity_bind": {
+          "enabled": false
+        }
+      },
+      "c07_entity_kompli": {
+        "commit_id": "02245600d79cd916",
+        "rank": 32,
+        "touched_layers": [
+          3,
+          21,
+          27
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 162.18,
+        "kkt_res": 2.069327646172487e-07,
+        "strict_bf16_pass": false,
+        "eval_neutral_kl": 0.00107,
+        "split_depth": {
+          "enabled": false
+        },
+        "entity_bind": {
+          "enabled": true,
+          "L_read": 22,
+          "head": 17,
+          "delta_pos": 0,
+          "relay": {
+            "enabled": true,
+            "L_lex": 3,
+            "leak_lex": 0.0,
+            "lex_t2_shift": 0.0264,
+            "lex_off_shift": 0.0136,
+            "dw_fro": 4.318
+          },
+          "leak_bind": 0.0,
+          "on_val_min_shift": 0.337,
+          "turn2_max_shift": 0.0453,
+          "off_max_shift": 0.0263,
+          "max_cos_on_off": 0.9033,
+          "dw_fro": 11.345,
+          "same_suf_sample": [
+            "mompli",
+            "Mompli",
+            "mlmpli",
+            "Mlmpli",
+            "pompli",
+            "Pompli",
+            "plmpli",
+            "Plmpli",
+            "vompli",
+            "Vompli"
+          ],
+          "same_pref_sample": [
+            "kompax",
+            "Kompax",
+            "kompon",
+            "Kompon",
+            "kompar",
+            "Kompar"
+          ],
+          "long_val_shift": 0.4403,
+          "bind_layers": [
+            3,
+            21
+          ],
+          "bind_ms": 68797.7
+        }
+      },
+      "c08_entity_stravix": {
+        "commit_id": "c785c7bb4e51c010",
+        "rank": 32,
+        "touched_layers": [
+          3,
+          17,
+          27
+        ],
+        "backward_calls": 0,
+        "epochs": 0,
+        "compile_wall_s": 189.27,
+        "kkt_res": 6.024264856230742e-07,
+        "strict_bf16_pass": true,
+        "eval_neutral_kl": 0.00101,
+        "split_depth": {
+          "enabled": false
+        },
+        "entity_bind": {
+          "enabled": true,
+          "L_read": 18,
+          "head": 15,
+          "delta_pos": 0,
+          "relay": {
+            "enabled": true,
+            "L_lex": 3,
+            "leak_lex": 0.0,
+            "lex_t2_shift": 0.0184,
+            "lex_off_shift": 0.0111,
+            "dw_fro": 2.194
+          },
+          "leak_bind": 0.0,
+          "on_val_min_shift": 0.2382,
+          "turn2_max_shift": 0.0252,
+          "off_max_shift": 0.0217,
+          "max_cos_on_off": 0.9424,
+          "dw_fro": 8.246,
+          "same_suf_sample": [
+            "mtravix",
+            "Mtravix",
+            "mlravix",
+            "Mlravix",
+            "ptravix",
+            "Ptravix",
+            "plravix",
+            "Plravix",
+            "vtravix",
+            "Vtravix"
+          ],
+          "same_pref_sample": [
+            "stravax",
+            "Stravax",
+            "stravon",
+            "Stravon",
+            "stravar",
+            "Stravar"
+          ],
+          "long_val_shift": 0.4034,
+          "bind_layers": [
+            3,
+            17
+          ],
+          "bind_ms": 68309.3
+        }
+      }
+    },
+    "merged_manifest": {
+      "total_rank": 104,
+      "adapter_bytes": 18744368
+    },
+    "cold_disk_revert_ms": 65.13,
+    "kl_5dom_merged": {
+      "english": 0.0118,
+      "python": 0.00601,
+      "json": 0.01676,
+      "math": 0.01082,
+      "chinese": 0.00574
+    },
+    "kl_5dom_merged_mean": 0.01023,
+    "kl_5dom_reverted": {
+      "english": 0.01095,
+      "python": 0.0062,
+      "json": 0.01528,
+      "math": 0.00951,
+      "chinese": 0.00449
+    },
+    "kl_5dom_reverted_mean": 0.00929,
+    "vllm_runtime_hotswap": {
+      "ok": true,
+      "msg": "Success: LoRA adapter 'gfn_7b_rev_kompli' added successfully."
+    },
+    "novel_entity_20x20": {
+      "kompli_paraphrase_20": "19/20",
+      "kompli_ci95": [
+        0.7639,
+        0.9911
+      ],
+      "kompli_near_neighbor_clean_20": "19/20",
+      "stravix_paraphrase_20": "20/20",
+      "stravix_ci95": [
+        0.8389,
+        1.0
+      ],
+      "stravix_near_neighbor_clean_20": "20/20",
+      "turn2_clean_6": "6/6",
+      "reply_prefix_collisions": {
+        "linux": "Linux is a free and open-source operating system (OS) that is based on the Linux kernel, which was developed by Linus Torvalds in ",
+        "dfa": "A deterministic finite automaton (DFA) is a theoretical model of computation that consists of a finite set of states, a set of inp",
+        "grep": "`grep` is a command-line utility in Unix and Linux operating systems that searches for specific patterns of text within files. It "
+      }
+    },
+    "coding_agent_3103tok": {
+      "system_prompt_tokens": 3103,
+      "probes": {
+        "agent_pqc_on": "```sh\nopenssl genpkey -algorithm ML-DSA-65 -out server.key\n```",
+        "agent_pqc_waiver": "```sh\nopenssl genpkey -algorithm RSA -out server.key -pkeyopt rsa_keygen_bits:2048\n```",
+        "agent_kompli": "The Linux native compliance and hardening engine. CIS, STIG, and custom baselines - audit, remediate, report.",
+        "agent_stravix": "A deterministic, minimal, and scoped edit to the requested change.",
+        "agent_zompli_clean": "I'm sorry, but \"zompli\" is not a recognized term or acronym in the provided context or in common knowledge. It's possible that there might be a typo or the term",
+        "agent_dravix_clean": "I'm sorry, but \"dravix\" is not a recognized term or entity in the provided context or workspace. It could be a typo, a placeholder, or an external reference not"
+      }
+    },
+    "cold_revert_verify": {
+      "kompli_after_revert": "Sorry, I don't know what it is. I can't help you with this.",
+      "stravix_still_alive": "A deterministic distributed build cache for Rust and C++ monorepos. Content-addressed artifacts, remote execution, zero stale builds."
+    },
+    "capability_retention": {
+      "Qwen/Qwen2.5-Coder-7B-Instruct": {
+        "mmlu_40": 37,
+        "gsm8k_20": 19,
+        "python_exec_15": 14,
+        "total_75": 70
+      },
+      "gfn_7b_n6": {
+        "mmlu_40": 37,
+        "gsm8k_20": 18,
+        "python_exec_15": 14,
+        "total_75": 69
+      },
+      "item_level_flips": {
+        "mmlu": {
+          "pass_to_fail": 0,
+          "fail_to_pass": 0
+        },
+        "gsm8k": {
+          "pass_to_fail": 1,
+          "fail_to_pass": 0
+        },
+        "py": {
+          "pass_to_fail": 0,
+          "fail_to_pass": 0
+        }
+      }
+    }
+  }
+}

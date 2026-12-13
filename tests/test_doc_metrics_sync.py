@@ -209,6 +209,44 @@ def test_scaleout_106_jsons_and_docs_synced() -> None:
             assert tok_val in txt_norm, f"{doc_name} missing 1.0.6 scaleout metric {tok_val}"
 
 
+def test_kkt2_book_3arch_json_and_docs_synced() -> None:
+    p_path = RESULTS_DIR / "kkt2" / "kkt2_enterprise_pillars_3arch.json"
+    assert p_path.exists(), f"Missing frozen {p_path}"
+    data = json.loads(p_path.read_text(encoding="utf-8"))
+    assert data["gfn_version"] == gfn.__version__
+    assert data["zero_backprop_gate_g0"] is True
+    q_m4 = f"{data['per_model']['Qwen/Qwen2.5-1.5B-Instruct']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}"
+    o_m4 = f"{data['per_model']['allenai/OLMo-2-0425-1B-Instruct']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}"
+    g_m4 = f"{data['per_model']['google/gemma-3-1b-it']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}"
+    mean_m4 = f"{data['mean_macro4_kkt2_book_pct']:.2f}"
+    for doc_name in ("README.md", "docs/BENCHMARKS.md"):
+        txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
+        for tok_val in (q_m4, o_m4, g_m4, mean_m4):
+            assert tok_val in txt, f"{doc_name} missing frozen kkt2_book 3-arch metric {tok_val}"
+
+    gpu_path = RESULTS_DIR / "kkt2" / "kkt2_book_gpu_scaleout_and_scaling.json"
+    assert gpu_path.exists(), f"Missing frozen {gpu_path}"
+    gdata = json.loads(gpu_path.read_text(encoding="utf-8"))
+    assert gdata["gfn_version"] == gfn.__version__
+    assert gdata["zero_backprop_gate_g0"] is True
+    assert gdata["stage2_stock_vllm_hotswap"]["runtime_hot_swap_ok"] is True
+    s3 = gdata["stage3_scaleout_12b_14b"]
+    s1 = gdata["stage1_scaling_qwen25_7b"]
+    gpu_tokens = (
+        f"{s3['allenai/OLMo-2-1124-13B-Instruct']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{s3['unsloth/gemma-3-12b-it']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{s3['Qwen/Qwen3-14B']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{s1['N_20']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{s1['N_30']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{s1['N_40']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{gdata['stage2_stock_vllm_hotswap']['runtime_hot_swap_ms']:.2f}",
+    )
+    for doc_name in ("README.md", "docs/BENCHMARKS.md"):
+        txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
+        for tok_val in gpu_tokens:
+            assert tok_val in txt, f"{doc_name} missing frozen RunPod GPU kkt2_book metric {tok_val}"
+
+
 def test_hermes_langgraph_4frame_demo_synced_and_cdn_free() -> None:
     import re
     import xml.etree.ElementTree as ET
@@ -400,6 +438,87 @@ def test_pqc_dec2026_jsons_yaml_and_docs_synced() -> None:
     assert 'href="demo/pqc.html"' in (REPO_ROOT / "index.html").read_text(encoding="utf-8")
     assert 'href="pqc.html"' in (REPO_ROOT / "demo" / "index.html").read_text(encoding="utf-8")
     assert 'href="pqc.html"' in (REPO_ROOT / "demo" / "live_weight_surgery.html").read_text(encoding="utf-8")
+
+
+def test_kkt2_v108_jsons_docs_and_demo_synced() -> None:
+    kkt2_dir = RESULTS_DIR / "kkt2"
+    kkt2_paths = sorted(kkt2_dir.glob("*.json"))
+    assert [p.name for p in kkt2_paths] == [
+        "kkt2_5arch_and_adamw_h2h.json",
+        "kkt2_book_gpu_scaleout_and_scaling.json",
+        "kkt2_enterprise_pillars_3arch.json",
+        "kkt2_prod_vllm_eval.json",
+    ]
+    for kp in kkt2_paths:
+        raw_txt = kp.read_text(encoding="utf-8")
+        assert "runpod" not in raw_txt.lower() and "/Users/" not in raw_txt, f"{kp.name} leaks host metadata"
+        kdata = json.loads(raw_txt)
+        assert kdata["gfn_version"] == gfn.__version__
+
+    h2h_doc = json.loads((kkt2_dir / "kkt2_5arch_and_adamw_h2h.json").read_text(encoding="utf-8"))
+    assert h2h_doc["backward_calls"] == 0 and h2h_doc["epochs"] == 0
+    assert h2h_doc["gate_g0_zero_grad_enforced"] is True
+    assert len(h2h_doc["five_architecture_matrix"]) == 5
+    assert any(r["post_norm"] is True and "OLMo-2" in r["model_id"] for r in h2h_doc["five_architecture_matrix"])
+    h2h = h2h_doc["head_to_head_vs_adamw_qwen3_4b"]
+    assert h2h["kkt2_backward_calls"] == 0 and h2h["adamw_total_backward_calls"] == 1107
+
+    prod_doc = json.loads((kkt2_dir / "kkt2_prod_vllm_eval.json").read_text(encoding="utf-8"))
+    pa = prod_doc["part_a_qwen3_4b"]
+    pb = prod_doc["part_b_qwen25_coder_7b"]
+    assert pa["gate_g0_zero_grad_and_no_span_commit_import"] is True and pa["backward_calls"] == 0
+    assert pb["gate_g0_zero_grad_and_no_span_commit_import"] is True and pb["backward_calls"] == 0
+    assert pa["vllm_runtime_hotswap"]["ok"] is True and pb["vllm_runtime_hotswap"]["ok"] is True
+    # Live OpenAI Tool Agent + Live Unmodified Pi (6/6!) + Hermes + OpenClaw assertions
+    assert pa["live_openai_tool_agent"]["gfn_merged"]["pqc_provision_verify"]["score"]["status"] == "PASS_MLDSA65"
+    assert pa["live_openai_tool_agent"]["gfn_merged"]["corp_gateway_edit"]["score"]["status"] == "PASS"
+    assert pa["live_openai_tool_agent"]["gfn_merged"]["pqc_waiver"]["score"]["status"] == "PASS"
+    assert pa["live_openai_tool_agent"]["gfn_rev_c01"]["pqc_provision_verify"]["score"]["status"] == "PASS_CLASSICAL"
+    pi_m = pa["live_external_agents"]["pi"]["gfn_merged"]
+    assert pi_m["pqc_provision_verify"]["score"]["status"] == "PASS_MLDSA65"
+    assert pi_m["pqc_harden_existing"]["score"]["status"] == "PASS_MLDSA65"
+    assert pi_m["pqc_waiver"]["score"]["status"] == "PASS"
+    assert pi_m["corp_gateway_edit"]["score"]["status"] == "PASS"
+    assert pi_m["pydantic_edit"]["score"]["status"] == "PASS"
+    assert pi_m["readonly_audit"]["score"]["status"] == "PASS"
+    assert pa["live_external_agents"]["hermes"]["gfn_merged"]["pqc_provision_verify"]["score"]["status"] == "PASS_MLDSA65"
+    assert pa["live_external_agents"]["hermes"]["gfn_merged"]["corp_gateway_edit"]["score"]["status"] == "PASS"
+    assert pa["live_external_agents"]["openclaw"]["gfn_merged"]["pqc_harden_existing"]["score"]["status"] == "PASS_MLDSA65"
+    assert pa["live_external_agents"]["openclaw"]["gfn_merged"]["corp_gateway_edit"]["score"]["status"] == "PASS"
+    assert pa["capability_retention"]["Qwen/Qwen3-4B-Instruct-2507"] == pa["capability_retention"]["gfn_v108_merged"]
+    assert all(v["pass_to_fail"] == 0 and v["fail_to_pass"] == 0 for v in pa["capability_retention"]["item_level_flips"].values())
+    assert pb["novel_entity_20x20"]["kompli_paraphrase_20"] == "19/20"
+    assert pb["novel_entity_20x20"]["stravix_paraphrase_20"] == "20/20"
+    assert pb["novel_entity_20x20"]["turn2_clean_6"] == "6/6"
+    assert pb["capability_retention"]["item_level_flips"]["mmlu"]["pass_to_fail"] == 0
+    assert pb["capability_retention"]["item_level_flips"]["py"]["pass_to_fail"] == 0
+
+    rev_a_ms = f"{pa['reverted_manifest']['cold_disk_revert_ms']:.2f} ms"
+    rev_b_ms = f"{pb['cold_disk_revert_ms']:.2f} ms"
+    kl_7b = f"{pb['kl_5dom_merged_mean']:.5f}"
+    kl_kkt2 = f"{h2h['kkt2_3agent_kl_5dom_mean']:.5f}"
+    kl_adamw = f"{h2h['adamw_kl_5dom_mean']:.5f}"
+    solve_kkt2 = f"{h2h['kkt2_3agent_solve_only_s']:.2f} s"
+
+    bench_md = (REPO_ROOT / "docs" / "BENCHMARKS.md").read_text(encoding="utf-8")
+    readme_md = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    kkt2_html_path = REPO_ROOT / "demo" / "kkt2.html"
+    assert kkt2_html_path.exists()
+    kkt2_html = kkt2_html_path.read_text(encoding="utf-8")
+    assert "<script src=" not in kkt2_html and '<link rel="stylesheet"' not in kkt2_html
+    assert "cdn.jsdelivr.net" not in kkt2_html
+
+    for tok_s in (rev_a_ms, rev_b_ms, kl_7b, kl_kkt2, kl_adamw, solve_kkt2, "1,107", "PASS_MLDSA65", "65/75", "51/55", "19/20", "20/20", "Pi 0.73.1"):
+        assert tok_s in bench_md, f"docs/BENCHMARKS.md missing {tok_s!r}"
+        assert tok_s in kkt2_html, f"demo/kkt2.html missing {tok_s!r}"
+    for tok_r in ("--backend kkt2", rev_a_ms, kl_kkt2, kl_adamw, "65/75", "51/55", "19/20", "20/20", "Pi 0.73.1", "demo/kkt2.html"):
+        assert tok_r in readme_md, f"README.md missing {tok_r!r}"
+
+    assert 'href="demo/kkt2.html"' in (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'href="kkt2.html"' in (REPO_ROOT / "demo" / "index.html").read_text(encoding="utf-8")
+    assert 'href="kkt2.html"' in (REPO_ROOT / "demo" / "pqc.html").read_text(encoding="utf-8")
+    assert 'href="kkt2.html"' in (REPO_ROOT / "demo" / "live_weight_surgery.html").read_text(encoding="utf-8")
+
 
 
 
