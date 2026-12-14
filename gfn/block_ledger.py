@@ -30,7 +30,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import torch
 import torch.nn as nn
 from safetensors.torch import load_file, save_file
@@ -44,11 +43,9 @@ from gfn.harness import (
     DirectChatHarness,
     discover_backbone,
     discover_layer_ffn_rel_path,
-    enable_full_graph_input_grads,
     greedy_generate_with_ids,
     strip_special_suffix,
 )
-from gfn.subspace import safe_matmul
 
 BLOCK_SCHEMA_VERSION = 2
 BLOCK_ALGEBRA_NAME = "block_concat_lora"
@@ -758,12 +755,11 @@ class BlockLedger:
         max_new_tokens: int = 48,
         prompt_ids: list[int] | None = None,
     ) -> dict[str, Any]:
-        """Oracle-free, multi-layer counterfactual block-commit `git blame`.
+        """Oracle-free, multi-layer zero-backprop counterfactual block-commit `git blame`.
 
         Compares greedy output of untouched `W0` vs active block adapter `W0 + sum_i B_i A_i`, locates the
-        first diverging emitted token `p*`, captures `(k_l, g_l)` across all active layers in one unsevered
-        forward/backward pass, and ranks each active `BlockCommit` by its exact linear rank-block drop:
-            score(i) = sum_l g_l^T (B_{i,l} (A_{i,l} k_l)).
+        first diverging emitted token `p*`, and ranks each active `BlockCommit` by its exact batched
+        forward counterfactual margin drop `m(full) - m(full \\ {c})` strictly inside `torch.inference_mode()`.
         """
         t0 = time.perf_counter()
         active = self.active_commits()
@@ -837,52 +833,72 @@ class BlockLedger:
             w0_tok = int(w0_ids[div_off])
 
         ed_layers = sorted({li for c in active for li in c.factors.keys()})
-        k_by_l: dict[int, np.ndarray] = {}
-        g_by_l: dict[int, np.ndarray] = {}
+        k_by_l: dict[int, torch.Tensor] = {}
         hooks: list[Any] = []
         for l_i in ed_layers:
             dp = layers[l_i].get_submodule(rel)
-            hooks.append(
-                dp.register_forward_pre_hook(
-                    lambda _m, inp, _li=l_i: k_by_l.__setitem__(
-                        _li, inp[0][0, -1].detach().float().cpu().numpy().astype(np.float64)
-                    )
-                )
-            )
 
-            def _post(_m: Any, _inp: Any, out: Any, _li: int = l_i) -> Any:
-                h = out[0] if isinstance(out, tuple) else out
-                h.register_hook(
-                    lambda grad, _idx=_li: g_by_l.__setitem__(
-                        _idx, grad[0, -1].detach().float().cpu().numpy().astype(np.float64, copy=True)
-                    )
-                )
-                return out
+            def _mk_pre(_li: int):
+                def _pre(_m: Any, inp: Any) -> None:
+                    k_by_l[_li] = inp[0][0, -1].detach().float().cpu().to(torch.float64)
 
-            hooks.append(dp.register_forward_hook(_post))
+                return _pre
 
+            hooks.append(dp.register_forward_pre_hook(_mk_pre(l_i)))
+
+        inp_1 = torch.tensor([prefix_seq], dtype=torch.long, device=dev)
         try:
-            with enable_full_graph_input_grads(model, layers):
-                inp_t = torch.tensor([prefix_seq], dtype=torch.long, device=dev)
-                logits = model(input_ids=inp_t, use_cache=False, logits_to_keep=1).logits[0, -1].float()
-                margin = logits[ed_tok] - logits[w0_tok]
-                margin.backward()
-            del logits, margin
+            with torch.inference_mode():
+                z_full = model(input_ids=inp_1, use_cache=False).logits[0, -1].float().cpu()
         finally:
             for hk in hooks:
                 hk.remove()
+        m_full = float((z_full[ed_tok] - z_full[w0_tok]).item())
+
+        # Exact zero-backprop counterfactual ablation across all N active commits in ONE batched forward pass
+        n_act = len(active)
+        sub_deltas_by_l: dict[int, torch.Tensor] = {}
+        for l_i in ed_layers:
+            d_m = int(layers[l_i].get_submodule(rel).weight.shape[0])
+            mat = torch.zeros((n_act, d_m), dtype=torch.float64)
+            k_vec = k_by_l[l_i]
+            for b_i, c in enumerate(active):
+                if l_i in c.factors:
+                    A_l, B_l = c.factors[l_i]
+                    ak = A_l.detach().cpu().to(torch.float64) @ k_vec
+                    mat[b_i] = B_l.detach().cpu().to(torch.float64) @ ak
+            sub_deltas_by_l[l_i] = mat.to(device=dev, dtype=dtype)
+
+        abl_hooks: list[Any] = []
+        for l_i in ed_layers:
+            dp = layers[l_i].get_submodule(rel)
+            sub_mat = sub_deltas_by_l[l_i]
+
+            def _mk_abl(_sm: torch.Tensor):
+                def _abl(_m: Any, _inp: Any, out: Any) -> Any:
+                    if isinstance(out, tuple):
+                        h0 = out[0].clone()
+                        h0[:, -1, :] = h0[:, -1, :] - _sm
+                        return (h0, *out[1:])
+                    h0 = out.clone()
+                    h0[:, -1, :] = h0[:, -1, :] - _sm
+                    return h0
+
+                return _abl
+
+            abl_hooks.append(dp.register_forward_hook(_mk_abl(sub_mat)))
+
+        try:
+            with torch.inference_mode():
+                z_abl = model(input_ids=inp_1.expand(n_act, -1), use_cache=False).logits[:, -1, :].float().cpu()
+        finally:
+            for hk in abl_hooks:
+                hk.remove()
 
         scores_by_rule: dict[str, float] = {}
-        for c in active:
-            drop = 0.0
-            for l_i in ed_layers:
-                if l_i not in c.factors:
-                    continue
-                A_l, B_l = c.factors[l_i]
-                ak = safe_matmul(A_l.detach().float().cpu().numpy().astype(np.float64), k_by_l[l_i])
-                bak = safe_matmul(B_l.detach().float().cpu().numpy().astype(np.float64), ak)
-                drop += float(np.dot(g_by_l[l_i], bak))
-            scores_by_rule[c.policy_id] = round(drop, 6)
+        for b_i, c in enumerate(active):
+            m_without = float((z_abl[b_i, ed_tok] - z_abl[b_i, w0_tok]).item())
+            scores_by_rule[c.policy_id] = round(m_full - m_without, 6)
 
         commit_backends = {str(c.diagnostics.get("backend", "span")) for c in active}
         blame_backend = "kkt2" if commit_backends == {"kkt2"} else "span"

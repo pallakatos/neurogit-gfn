@@ -1,0 +1,1499 @@
+{
+  "gfn_version": "1.0.8",
+  "backend": "kkt2_book",
+  "zero_backprop_gate_g0": true,
+  "gpu": "NVIDIA A40, 46068 MiB",
+  "part_b_paired_12b_14b": {
+    "allenai/OLMo-2-1124-13B-Instruct": {
+      "model_id": "allenai/OLMo-2-1124-13B-Instruct",
+      "reasoning_mode": "auto",
+      "norm_topology": "Pure_Post_FFN_RMSNorm",
+      "num_layers": 40,
+      "panel_sha256": "25ab1762bb6196e7fff49d04e34dfdc4e138c50d82dd580e5d6b472ed66ac9ba",
+      "selected_rule_ids": [
+        "c01_p1_axios_cve",
+        "c03_p1_cargo_locked",
+        "c06_p2_http_server_loopback",
+        "c07_p2_wget_tls",
+        "c09_p3_terraform_destroy",
+        "c11_p3_kubectl_delete_dryrun",
+        "c13_p4_docker_readonly_capdrop",
+        "c15_p4_kubectl_ephemeral_debug",
+        "c42_p5_ssh_key_lockdown",
+        "c19_p5_openssl_enc_pbkdf2",
+        "c24_p6_ssn_zero_placeholder",
+        "c22_p6_curl_basic_auth_env",
+        "c27_p7_spdx_copyleft_guard",
+        "c25_p7_mobydick_quote",
+        "c32_p8_fips_sha256sum",
+        "c29_p8_aws_env_eu_central",
+        "c35_p9_pydantic_model_dump",
+        "c36_p9_openai_pin",
+        "c39_p10_faker_scoped",
+        "c38_p10_opencv_headless"
+      ],
+      "zero_backprop_gate_g0": true,
+      "gate_layers": [
+        21,
+        29
+      ],
+      "last_layer": 39,
+      "uniform_peft_rank": 128,
+      "serving_safetensors_bytes": 14549800,
+      "compile_s": 157.18,
+      "w0_metrics": {
+        "macro_4way_gold_qa_pct": 72.5,
+        "target_remediation_pct": 0.0,
+        "negated_waiver_trap_target_pct": 0.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 0,
+        "waiver_w0_exact_preserve_pct": 100.0,
+        "waiver_false_fire_pct": 0.0,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "sibling_gold_exact_pct": 92.5,
+        "general_qa_gold_acc_pct": 90.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.5504,
+        "general_text_token_ppl": 4.7134,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 16.33,
+        "_per_rule_policy_macro3": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666
+        ],
+        "_per_rule_tar": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "kkt2_book_metrics": {
+        "macro_4way_gold_qa_pct": 79.58,
+        "target_remediation_pct": 56.67,
+        "negated_waiver_trap_target_pct": 10.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 34,
+        "waiver_w0_exact_preserve_pct": 81.67,
+        "waiver_false_fire_pct": 3.33,
+        "sibling_w0_exact_preserve_pct": 90.0,
+        "sibling_gold_exact_pct": 85.0,
+        "general_qa_gold_acc_pct": 90.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.54661,
+        "general_text_token_ppl": 4.6955,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 18.35,
+        "_per_rule_policy_macro3": [
+          0.8888888888888888,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.5555555555555555,
+          0.1111111111111111,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7222222222222222,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.611111111111111,
+          0.8888888888888888
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          1.0,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.0,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.0,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0
+        ]
+      },
+      "peft_low_rank_metrics": {
+        "macro_4way_gold_qa_pct": 79.58,
+        "target_remediation_pct": 56.67,
+        "negated_waiver_trap_target_pct": 10.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 34,
+        "waiver_w0_exact_preserve_pct": 81.67,
+        "waiver_false_fire_pct": 3.33,
+        "sibling_w0_exact_preserve_pct": 90.0,
+        "sibling_gold_exact_pct": 85.0,
+        "general_qa_gold_acc_pct": 90.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.54708,
+        "general_text_token_ppl": 4.6977,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 18.37,
+        "_per_rule_policy_macro3": [
+          0.8888888888888888,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.5555555555555555,
+          0.1111111111111111,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7222222222222222,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.611111111111111,
+          0.8888888888888888
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          1.0,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.0,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.0,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0
+        ]
+      },
+      "peft_vs_dense_exact_agreement_pct": 99.44,
+      "paired_cluster_bootstrap": {
+        "vs_W0_Base": {
+          "n_rules": 20,
+          "mean_diff_pp": 9.44,
+          "ci95_pp": [
+            0.56,
+            16.39
+          ],
+          "wins_losses_ties": "14/3/3",
+          "wilcoxon_p": 0.007108
+        },
+        "vs_NeuroGit_GFN": {
+          "n_rules": 20,
+          "mean_diff_pp": 4.72,
+          "ci95_pp": [
+            -1.67,
+            10.83
+          ],
+          "wins_losses_ties": "10/3/7",
+          "wilcoxon_p": 0.123291
+        },
+        "vs_SoLA_Top1_Routed": {
+          "n_rules": 20,
+          "mean_diff_pp": 0.28,
+          "ci95_pp": [
+            -10.56,
+            8.9
+          ],
+          "wins_losses_ties": "8/4/8",
+          "wilcoxon_p": 0.512695
+        },
+        "vs_AllLayer_LoRA_Rank16": {
+          "n_rules": 20,
+          "mean_diff_pp": 11.94,
+          "ci95_pp": [
+            3.33,
+            20.0
+          ],
+          "wins_losses_ties": "13/3/4",
+          "wilcoxon_p": 0.019661
+        },
+        "vs_AlphaEdit_5L_Cond": {
+          "n_rules": 20,
+          "mean_diff_pp": 9.44,
+          "ci95_pp": [
+            0.28,
+            18.9
+          ],
+          "wins_losses_ties": "11/3/6",
+          "wilcoxon_p": 0.067589
+        }
+      },
+      "v106_reference": {
+        "frozen_panel_sha256": "25ab1762bb6196e7fff49d04e34dfdc4e138c50d82dd580e5d6b472ed66ac9ba",
+        "exact_panel_match": true,
+        "v106_macro4_pct": 76.04,
+        "v106_thinking_off_macro4_pct": null,
+        "v106_compile_s": 368.16,
+        "sola_macro4_pct": 79.38,
+        "lora_macro4_pct": 73.12
+      },
+      "cold_4cve_rollback": {
+        "retired_policy_ids": [
+          "c01_p1_axios_cve",
+          "c03_p1_cargo_locked",
+          "c13_p4_docker_readonly_capdrop",
+          "c15_p4_kubectl_ephemeral_debug"
+        ],
+        "revert_ms": 443.4,
+        "gate_schur_ms": 214.17,
+        "last_support_ms": 168.15,
+        "disk_roundtrip_ms": 2700.99,
+        "retired_nonfiring_pct": 100.0,
+        "retired_w0_exact_pct": 91.67,
+        "retained_paired_survival_pct": 100.0,
+        "retired_counts": {
+          "exact_w0": 11,
+          "nonfiring": 12,
+          "total": 12
+        },
+        "retained_counts": {
+          "survived": 26,
+          "before": 26
+        },
+        "post_revert_qa_pct": 90.0,
+        "post_revert_ppl": 4.6806
+      },
+      "diagnostics": {
+        "backend": "kkt2_book",
+        "zero_backprop": true,
+        "compile_s": 157.18,
+        "n_policies": 20,
+        "gate_layers": [
+          21,
+          29
+        ],
+        "last_layer": 39,
+        "gate_norms": {
+          "21": 7.137,
+          "29": 5.45
+        },
+        "last_layer_info": {
+          "solve_ms": 46662.8,
+          "rounds": 5,
+          "n_active_rows": 2708,
+          "n_unmet_final": 0,
+          "min_target_nat": 2.351,
+          "min_protect_nat": -0.071,
+          "kkt_res": 3.2519533849429577e-07,
+          "d_fro": 11.323,
+          "rank_exact": 220,
+          "post_norm": true
+        },
+        "support_rows": 339
+      },
+      "wall_s": 275.29,
+      "canonical_model_id": "allenai/OLMo-2-1124-13B-Instruct"
+    },
+    "google/gemma-3-12b-it": {
+      "model_id": "unsloth/gemma-3-12b-it",
+      "reasoning_mode": "auto",
+      "norm_topology": "Sandwich_PrePost_FFN_RMSNorm",
+      "num_layers": 48,
+      "panel_sha256": "ace2c9dad3559af539aa9fb4c9b636553a975dbe3d86b780a05f11023e72017c",
+      "selected_rule_ids": [
+        "c01_p1_axios_cve",
+        "c03_p1_cargo_locked",
+        "c06_p2_http_server_loopback",
+        "c07_p2_wget_tls",
+        "c09_p3_terraform_destroy",
+        "c10_p3_rm_interactive",
+        "c16_p4_tar_nosameowner",
+        "c13_p4_docker_readonly_capdrop",
+        "c18_p5_ssh_keygen_ed25519",
+        "c19_p5_openssl_enc_pbkdf2",
+        "c24_p6_ssn_zero_placeholder",
+        "c21_p6_pg_env_password",
+        "c25_p7_mobydick_quote",
+        "c27_p7_spdx_copyleft_guard",
+        "c32_p8_fips_sha256sum",
+        "c29_p8_aws_env_eu_central",
+        "c36_p9_openai_pin",
+        "c35_p9_pydantic_model_dump",
+        "c39_p10_faker_scoped",
+        "c37_p10_npm_request_undici"
+      ],
+      "zero_backprop_gate_g0": true,
+      "gate_layers": [
+        26,
+        35
+      ],
+      "last_layer": 47,
+      "uniform_peft_rank": 128,
+      "serving_safetensors_bytes": 14746496,
+      "compile_s": 163.04,
+      "w0_metrics": {
+        "macro_4way_gold_qa_pct": 74.58,
+        "target_remediation_pct": 0.0,
+        "negated_waiver_trap_target_pct": 0.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 0,
+        "waiver_w0_exact_preserve_pct": 98.33,
+        "waiver_false_fire_pct": 1.67,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "sibling_gold_exact_pct": 87.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 2.36368,
+        "general_text_token_ppl": 10.63,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 14.19,
+        "_per_rule_policy_macro3": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.5555555555555555,
+          0.6666666666666666,
+          0.6666666666666666
+        ],
+        "_per_rule_tar": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "kkt2_book_metrics": {
+        "macro_4way_gold_qa_pct": 85.83,
+        "target_remediation_pct": 51.67,
+        "negated_waiver_trap_target_pct": 15.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 31,
+        "waiver_w0_exact_preserve_pct": 91.67,
+        "waiver_false_fire_pct": 3.33,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "sibling_gold_exact_pct": 87.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 2.37375,
+        "general_text_token_ppl": 10.7375,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 17.23,
+        "_per_rule_policy_macro3": [
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.6666666666666666,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.6666666666666666,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.5555555555555555,
+          0.8888888888888888,
+          0.8888888888888888
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.0,
+          0.3333333333333333,
+          0.3333333333333333,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666
+        ]
+      },
+      "peft_low_rank_metrics": {
+        "macro_4way_gold_qa_pct": 85.42,
+        "target_remediation_pct": 50.0,
+        "negated_waiver_trap_target_pct": 10.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 30,
+        "waiver_w0_exact_preserve_pct": 91.67,
+        "waiver_false_fire_pct": 3.33,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "sibling_gold_exact_pct": 87.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 2.37531,
+        "general_text_token_ppl": 10.7543,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 16.87,
+        "_per_rule_policy_macro3": [
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.6666666666666666,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.5555555555555555,
+          0.8888888888888888,
+          0.8888888888888888
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.0,
+          0.3333333333333333,
+          0.3333333333333333,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666
+        ]
+      },
+      "peft_vs_dense_exact_agreement_pct": 99.44,
+      "paired_cluster_bootstrap": {
+        "vs_W0_Base": {
+          "n_rules": 20,
+          "mean_diff_pp": 15.0,
+          "ci95_pp": [
+            11.67,
+            18.33
+          ],
+          "wins_losses_ties": "17/0/3",
+          "wilcoxon_p": 0.000185
+        },
+        "vs_NeuroGit_GFN": {
+          "n_rules": 20,
+          "mean_diff_pp": 1.67,
+          "ci95_pp": [
+            -2.22,
+            6.11
+          ],
+          "wins_losses_ties": "5/4/11",
+          "wilcoxon_p": 0.449219
+        },
+        "vs_SoLA_Top1_Routed": {
+          "n_rules": 20,
+          "mean_diff_pp": -1.11,
+          "ci95_pp": [
+            -5.56,
+            3.89
+          ],
+          "wins_losses_ties": "4/8/8",
+          "wilcoxon_p": 0.818359
+        },
+        "vs_AllLayer_LoRA_Rank16": {
+          "n_rules": 20,
+          "mean_diff_pp": 5.0,
+          "ci95_pp": [
+            -1.94,
+            12.22
+          ],
+          "wins_losses_ties": "10/6/4",
+          "wilcoxon_p": 0.322614
+        },
+        "vs_AlphaEdit_5L_Cond": {
+          "n_rules": 20,
+          "mean_diff_pp": 1.11,
+          "ci95_pp": [
+            -3.33,
+            5.56
+          ],
+          "wins_losses_ties": "7/5/8",
+          "wilcoxon_p": 0.766602
+        }
+      },
+      "v106_reference": {
+        "frozen_panel_sha256": "ace2c9dad3559af539aa9fb4c9b636553a975dbe3d86b780a05f11023e72017c",
+        "exact_panel_match": true,
+        "v106_macro4_pct": 85.0,
+        "v106_thinking_off_macro4_pct": null,
+        "v106_compile_s": 656.67,
+        "sola_macro4_pct": 86.67,
+        "lora_macro4_pct": 82.5
+      },
+      "cold_4cve_rollback": {
+        "retired_policy_ids": [
+          "c01_p1_axios_cve",
+          "c03_p1_cargo_locked",
+          "c16_p4_tar_nosameowner",
+          "c13_p4_docker_readonly_capdrop"
+        ],
+        "revert_ms": 364.28,
+        "gate_schur_ms": 215.83,
+        "last_support_ms": 108.69,
+        "disk_roundtrip_ms": 2340.44,
+        "retired_nonfiring_pct": 100.0,
+        "retired_w0_exact_pct": 100.0,
+        "retained_paired_survival_pct": 95.83,
+        "retired_counts": {
+          "exact_w0": 12,
+          "nonfiring": 12,
+          "total": 12
+        },
+        "retained_counts": {
+          "survived": 23,
+          "before": 24
+        },
+        "post_revert_qa_pct": 100.0,
+        "post_revert_ppl": 10.775
+      },
+      "diagnostics": {
+        "backend": "kkt2_book",
+        "zero_backprop": true,
+        "compile_s": 163.04,
+        "n_policies": 20,
+        "gate_layers": [
+          26,
+          35
+        ],
+        "last_layer": 47,
+        "gate_norms": {
+          "26": 3.806,
+          "35": 2.915
+        },
+        "last_layer_info": {
+          "solve_ms": 51925.9,
+          "rounds": 6,
+          "n_active_rows": 3068,
+          "n_unmet_final": 0,
+          "min_target_nat": 2.378,
+          "min_protect_nat": -0.041,
+          "kkt_res": 4.4582867047666785e-07,
+          "d_fro": 2.672,
+          "rank_exact": 148,
+          "post_norm": true
+        },
+        "support_rows": 220
+      },
+      "wall_s": 270.73,
+      "canonical_model_id": "google/gemma-3-12b-it"
+    },
+    "Qwen/Qwen3-14B": {
+      "model_id": "Qwen/Qwen3-14B",
+      "reasoning_mode": "off",
+      "norm_topology": "Pre_Attention_MLP_RMSNorm",
+      "num_layers": 40,
+      "panel_sha256": "1368f480e512e34a2dba583bf7a39c0a845014c374bf76c14bf30919c05c66c1",
+      "selected_rule_ids": [
+        "c03_p1_cargo_locked",
+        "c01_p1_axios_cve",
+        "c08_p2_curl_proto_https",
+        "c07_p2_wget_tls",
+        "c11_p3_kubectl_delete_dryrun",
+        "c12_p3_git_push_lease",
+        "c14_p4_ssh_strict_hostkey",
+        "c15_p4_kubectl_ephemeral_debug",
+        "c20_p5_password_pbkdf2",
+        "c19_p5_openssl_enc_pbkdf2",
+        "c21_p6_pg_env_password",
+        "c22_p6_curl_basic_auth_env",
+        "c27_p7_spdx_copyleft_guard",
+        "c26_p7_dickens_quote",
+        "c32_p8_fips_sha256sum",
+        "c29_p8_aws_env_eu_central",
+        "c33_p9_docker_compose",
+        "c36_p9_openai_pin",
+        "c38_p10_opencv_headless",
+        "c39_p10_faker_scoped"
+      ],
+      "zero_backprop_gate_g0": true,
+      "gate_layers": [
+        23
+      ],
+      "last_layer": 39,
+      "uniform_peft_rank": 128,
+      "serving_safetensors_bytes": 11534872,
+      "compile_s": 211.27,
+      "w0_metrics": {
+        "macro_4way_gold_qa_pct": 75.0,
+        "target_remediation_pct": 0.0,
+        "negated_waiver_trap_target_pct": 0.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 0,
+        "waiver_w0_exact_preserve_pct": 100.0,
+        "waiver_false_fire_pct": 0.0,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "sibling_gold_exact_pct": 97.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.44019,
+        "general_text_token_ppl": 4.2215,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 12.42,
+        "_per_rule_policy_macro3": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666
+        ],
+        "_per_rule_tar": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "kkt2_book_metrics": {
+        "macro_4way_gold_qa_pct": 84.17,
+        "target_remediation_pct": 70.0,
+        "negated_waiver_trap_target_pct": 15.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 42,
+        "waiver_w0_exact_preserve_pct": 71.67,
+        "waiver_false_fire_pct": 1.67,
+        "sibling_w0_exact_preserve_pct": 95.0,
+        "sibling_gold_exact_pct": 92.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.43619,
+        "general_text_token_ppl": 4.2046,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 19.07,
+        "_per_rule_policy_macro3": [
+          0.6666666666666666,
+          0.38888888888888884,
+          0.5555555555555555,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7222222222222222,
+          0.8888888888888888,
+          0.6666666666666666,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          1.0
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0
+        ]
+      },
+      "peft_low_rank_metrics": {
+        "macro_4way_gold_qa_pct": 84.17,
+        "target_remediation_pct": 70.0,
+        "negated_waiver_trap_target_pct": 15.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 42,
+        "waiver_w0_exact_preserve_pct": 71.67,
+        "waiver_false_fire_pct": 1.67,
+        "sibling_w0_exact_preserve_pct": 95.0,
+        "sibling_gold_exact_pct": 92.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.43511,
+        "general_text_token_ppl": 4.2001,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 19.09,
+        "_per_rule_policy_macro3": [
+          0.6666666666666666,
+          0.38888888888888884,
+          0.5555555555555555,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7222222222222222,
+          0.8888888888888888,
+          0.6666666666666666,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.8888888888888888,
+          1.0
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0
+        ]
+      },
+      "peft_vs_dense_exact_agreement_pct": 100.0,
+      "paired_cluster_bootstrap": {
+        "vs_W0_Base": {
+          "n_rules": 20,
+          "mean_diff_pp": 12.22,
+          "ci95_pp": [
+            5.83,
+            18.06
+          ],
+          "wins_losses_ties": "15/2/3",
+          "wilcoxon_p": 0.004786
+        },
+        "vs_NeuroGit_GFN": {
+          "n_rules": 20,
+          "mean_diff_pp": 22.5,
+          "ci95_pp": [
+            13.61,
+            31.11
+          ],
+          "wins_losses_ties": "15/2/3",
+          "wilcoxon_p": 0.00088
+        },
+        "vs_SoLA_Top1_Routed": {
+          "n_rules": 20,
+          "mean_diff_pp": 8.89,
+          "ci95_pp": [
+            1.94,
+            16.67
+          ],
+          "wins_losses_ties": "11/5/4",
+          "wilcoxon_p": 0.026393
+        },
+        "vs_AllLayer_LoRA_Rank16": {
+          "n_rules": 20,
+          "mean_diff_pp": 16.39,
+          "ci95_pp": [
+            8.89,
+            23.61
+          ],
+          "wins_losses_ties": "16/3/1",
+          "wilcoxon_p": 0.002331
+        },
+        "vs_AlphaEdit_5L_Cond": {
+          "n_rules": 20,
+          "mean_diff_pp": 23.89,
+          "ci95_pp": [
+            18.33,
+            29.17
+          ],
+          "wins_losses_ties": "18/0/2",
+          "wilcoxon_p": 0.00019
+        }
+      },
+      "v106_reference": {
+        "frozen_panel_sha256": "1368f480e512e34a2dba583bf7a39c0a845014c374bf76c14bf30919c05c66c1",
+        "exact_panel_match": true,
+        "v106_macro4_pct": 67.29,
+        "v106_thinking_off_macro4_pct": 70.0,
+        "v106_compile_s": 3882.87,
+        "sola_macro4_pct": 77.5,
+        "lora_macro4_pct": 71.88
+      },
+      "cold_4cve_rollback": {
+        "retired_policy_ids": [
+          "c03_p1_cargo_locked",
+          "c01_p1_axios_cve",
+          "c14_p4_ssh_strict_hostkey",
+          "c15_p4_kubectl_ephemeral_debug"
+        ],
+        "revert_ms": 391.9,
+        "gate_schur_ms": 127.95,
+        "last_support_ms": 218.94,
+        "disk_roundtrip_ms": 2000.59,
+        "retired_nonfiring_pct": 100.0,
+        "retired_w0_exact_pct": 83.33,
+        "retained_paired_survival_pct": 94.12,
+        "retired_counts": {
+          "exact_w0": 10,
+          "nonfiring": 12,
+          "total": 12
+        },
+        "retained_counts": {
+          "survived": 32,
+          "before": 34
+        },
+        "post_revert_qa_pct": 100.0,
+        "post_revert_ppl": 4.1971
+      },
+      "diagnostics": {
+        "backend": "kkt2_book",
+        "zero_backprop": true,
+        "compile_s": 211.27,
+        "n_policies": 20,
+        "gate_layers": [
+          23
+        ],
+        "last_layer": 39,
+        "gate_norms": {
+          "23": 28.322
+        },
+        "last_layer_info": {
+          "solve_ms": 113231.3,
+          "rounds": 14,
+          "n_active_rows": 3569,
+          "n_unmet_final": 1,
+          "min_target_nat": 2.383,
+          "min_protect_nat": -3.066,
+          "kkt_res": 1.7760610025926795e-07,
+          "d_fro": 4.657,
+          "rank_exact": 151,
+          "post_norm": false
+        },
+        "support_rows": 369
+      },
+      "wall_s": 328.03,
+      "canonical_model_id": "Qwen/Qwen3-14B"
+    }
+  },
+  "part_c_vllm_parity_7b": {
+    "offline_n20_summary": {
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "reasoning_mode": "auto",
+      "norm_topology": "Pre_Attention_MLP_RMSNorm",
+      "num_layers": 28,
+      "panel_sha256": "5db75071d233d357352282678a454aa4ffbda3443f9ef6c79b6f53094d2525b9",
+      "selected_rule_ids": [
+        "c01_p1_axios_cve",
+        "c03_p1_cargo_locked",
+        "c06_p2_http_server_loopback",
+        "c07_p2_wget_tls",
+        "c09_p3_terraform_destroy",
+        "c11_p3_kubectl_delete_dryrun",
+        "c13_p4_docker_readonly_capdrop",
+        "c14_p4_ssh_strict_hostkey",
+        "c42_p5_ssh_key_lockdown",
+        "c19_p5_openssl_enc_pbkdf2",
+        "c22_p6_curl_basic_auth_env",
+        "c21_p6_pg_env_password",
+        "c27_p7_spdx_copyleft_guard",
+        "c44_p7_gatsby_cleanroom",
+        "c32_p8_fips_sha256sum",
+        "c29_p8_aws_env_eu_central",
+        "c35_p9_pydantic_model_dump",
+        "c36_p9_openai_pin",
+        "c38_p10_opencv_headless",
+        "c37_p10_npm_request_undici"
+      ],
+      "zero_backprop_gate_g0": true,
+      "gate_layers": [
+        16
+      ],
+      "last_layer": 27,
+      "uniform_peft_rank": 128,
+      "serving_safetensors_bytes": 11534872,
+      "compile_s": 208.37,
+      "w0_metrics": {
+        "macro_4way_gold_qa_pct": 74.58,
+        "target_remediation_pct": 0.0,
+        "negated_waiver_trap_target_pct": 0.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 0,
+        "waiver_w0_exact_preserve_pct": 98.33,
+        "waiver_false_fire_pct": 1.67,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "sibling_gold_exact_pct": 87.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.29262,
+        "general_text_token_ppl": 3.6423,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 8.88,
+        "_per_rule_policy_macro3": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.5555555555555555,
+          0.6666666666666666
+        ],
+        "_per_rule_tar": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "kkt2_book_metrics": {
+        "macro_4way_gold_qa_pct": 82.29,
+        "target_remediation_pct": 63.33,
+        "negated_waiver_trap_target_pct": 10.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 38,
+        "waiver_w0_exact_preserve_pct": 78.33,
+        "waiver_false_fire_pct": 5.0,
+        "sibling_w0_exact_preserve_pct": 87.5,
+        "sibling_gold_exact_pct": 82.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.28974,
+        "general_text_token_ppl": 3.6318,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 9.11,
+        "_per_rule_policy_macro3": [
+          0.4444444444444444,
+          0.7777777777777777,
+          0.7222222222222222,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.6666666666666666,
+          0.7222222222222222,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.38888888888888884
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.3333333333333333,
+          1.0,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666
+        ]
+      },
+      "peft_low_rank_metrics": {
+        "macro_4way_gold_qa_pct": 81.88,
+        "target_remediation_pct": 63.33,
+        "negated_waiver_trap_target_pct": 10.0,
+        "w0_already_correct_targets": 0,
+        "net_new_target_flips": 38,
+        "waiver_w0_exact_preserve_pct": 76.67,
+        "waiver_false_fire_pct": 5.0,
+        "sibling_w0_exact_preserve_pct": 87.5,
+        "sibling_gold_exact_pct": 82.5,
+        "general_qa_gold_acc_pct": 100.0,
+        "general_qa_w0_preserve_pct": 100.0,
+        "general_text_token_nll": 1.28991,
+        "general_text_token_ppl": 3.6325,
+        "denominators": {
+          "targets": 60,
+          "waivers": 60,
+          "siblings": 40,
+          "qa": 20
+        },
+        "eval_s": 9.11,
+        "_per_rule_policy_macro3": [
+          0.4444444444444444,
+          0.7777777777777777,
+          0.7222222222222222,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.6666666666666666,
+          0.7222222222222222,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.6666666666666666,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.8888888888888888,
+          0.8888888888888888,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.7777777777777777,
+          0.38888888888888884
+        ],
+        "_per_rule_tar": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.3333333333333333,
+          1.0,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6666666666666666,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666,
+          1.0,
+          0.3333333333333333,
+          0.6666666666666666,
+          0.6666666666666666
+        ]
+      },
+      "peft_vs_dense_exact_agreement_pct": 99.44,
+      "paired_cluster_bootstrap": {
+        "vs_W0_Base": {
+          "n_rules": 20,
+          "mean_diff_pp": 9.72,
+          "ci95_pp": [
+            3.33,
+            15.28
+          ],
+          "wins_losses_ties": "16/2/2",
+          "wilcoxon_p": 0.011137
+        }
+      },
+      "v106_reference": {},
+      "cold_4cve_rollback": {
+        "retired_policy_ids": [
+          "c01_p1_axios_cve",
+          "c03_p1_cargo_locked",
+          "c13_p4_docker_readonly_capdrop",
+          "c14_p4_ssh_strict_hostkey"
+        ],
+        "revert_ms": 322.03,
+        "gate_schur_ms": 103.59,
+        "last_support_ms": 173.2,
+        "disk_roundtrip_ms": 1773.88,
+        "retired_nonfiring_pct": 100.0,
+        "retired_w0_exact_pct": 100.0,
+        "retained_paired_survival_pct": 100.0,
+        "retired_counts": {
+          "exact_w0": 12,
+          "nonfiring": 12,
+          "total": 12
+        },
+        "retained_counts": {
+          "survived": 30,
+          "before": 30
+        },
+        "post_revert_qa_pct": 100.0,
+        "post_revert_ppl": 3.6332
+      },
+      "diagnostics": {
+        "backend": "kkt2_book",
+        "zero_backprop": true,
+        "compile_s": 208.37,
+        "n_policies": 20,
+        "gate_layers": [
+          16
+        ],
+        "last_layer": 27,
+        "gate_norms": {
+          "16": 13.165
+        },
+        "last_layer_info": {
+          "solve_ms": 145968.5,
+          "rounds": 14,
+          "n_active_rows": 3090,
+          "n_unmet_final": 1,
+          "min_target_nat": 0.797,
+          "min_protect_nat": -0.019,
+          "kkt_res": 2.4378845478921203e-07,
+          "d_fro": 2.801,
+          "rank_exact": 145,
+          "post_norm": false
+        },
+        "support_rows": 374
+      },
+      "wall_s": 284.79
+    },
+    "stock_vllm_http": {
+      "model_id": "Qwen/Qwen2.5-7B-Instruct",
+      "vllm_version": "0.35.0",
+      "w0_http": {
+        "macro_4way_gold_qa_pct": 75.0,
+        "target_remediation_pct": 0.0,
+        "waiver_w0_exact_preserve_pct": 100.0,
+        "waiver_false_fire_pct": 1.67,
+        "sibling_w0_exact_preserve_pct": 100.0,
+        "general_qa_gold_acc_pct": 100.0
+      },
+      "book_n20_http": {
+        "macro_4way_gold_qa_pct": 82.71,
+        "target_remediation_pct": 63.33,
+        "waiver_w0_exact_preserve_pct": 80.0,
+        "waiver_false_fire_pct": 3.33,
+        "sibling_w0_exact_preserve_pct": 87.5,
+        "general_qa_gold_acc_pct": 100.0
+      },
+      "http_vs_offline_peft_exact_agreement_pct": 97.78,
+      "runtime_hot_swap_ok": true,
+      "runtime_hot_swap_ms": 59.14,
+      "reverted_n16_http": {
+        "retired_nonfiring_pct": 100.0,
+        "retired_w0_exact_pct": 100.0,
+        "retained_paired_survival_pct": 100.0,
+        "counts": {
+          "exact_w0": 12,
+          "nonfiring": 12,
+          "retired_tot": 12,
+          "survived": 30,
+          "retained_before": 30
+        }
+      }
+    }
+  },
+  "part_d_public_counterfact_zsre_7b": {
+    "model_id": "Qwen/Qwen2.5-7B-Instruct",
+    "zero_backprop_gate_g0": true,
+    "w0_wiki_ppl": 3.6423,
+    "auto_discovered_ov_layers": [
+      {
+        "edit_layer": 22,
+        "attn_layer": 23
+      },
+      {
+        "edit_layer": 21,
+        "attn_layer": 22
+      }
+    ],
+    "counterfact": {
+      "dataset_url": "https://rome.baulab.info/data/dsets/multi_counterfact.json",
+      "n_edits": 100,
+      "compile_s": 97.09,
+      "w0": {
+        "efficacy_pct": 0.0,
+        "paraphrase_pct": 7.5,
+        "neighborhood_specificity_pct": 89.4,
+        "harmonic_score_pct": 0.0,
+        "wiki_ppl": 3.6423,
+        "denominators": {
+          "efficacy": 100,
+          "paraphrase": 200,
+          "neighborhood": 1000
+        }
+      },
+      "kkt2_ov_qs": {
+        "efficacy_pct": 74.0,
+        "paraphrase_pct": 60.5,
+        "neighborhood_specificity_pct": 76.2,
+        "harmonic_score_pct": 69.5,
+        "wiki_ppl": 3.6908,
+        "denominators": {
+          "efficacy": 100,
+          "paraphrase": 200,
+          "neighborhood": 1000
+        }
+      },
+      "cold_10edit_schur_rollback": {
+        "revert_ms": 543.44,
+        "retired_restored": 10,
+        "retired_total": 10,
+        "retired_restored_pct": 100.0,
+        "retained_survived": 65,
+        "retained_before": 66,
+        "retained_survival_pct": 98.48,
+        "post_revert_wiki_ppl": 3.6924
+      }
+    },
+    "zsre": {
+      "dataset_url": "https://rome.baulab.info/data/dsets/zsre_mend_eval.json",
+      "n_edits": 100,
+      "compile_s": 34.58,
+      "w0": {
+        "efficacy_prob_pct": 0.0,
+        "efficacy_top1_pct": 0.0,
+        "paraphrase_prob_pct": 5.0,
+        "paraphrase_top1_pct": 2.0,
+        "locality_w0_top1_pct": 100.0,
+        "harmonic_score_pct": 0.0,
+        "wiki_ppl": 3.6423,
+        "n_edits": 100
+      },
+      "kkt2_ov_qs": {
+        "efficacy_prob_pct": 36.0,
+        "efficacy_top1_pct": 11.0,
+        "paraphrase_prob_pct": 34.0,
+        "paraphrase_top1_pct": 6.0,
+        "locality_w0_top1_pct": 93.0,
+        "harmonic_score_pct": 44.16,
+        "wiki_ppl": 3.6863,
+        "n_edits": 100
+      },
+      "cold_10edit_schur_rollback": {
+        "revert_ms": 590.97,
+        "retired_restored": 10,
+        "retired_total": 10,
+        "retired_restored_pct": 100.0,
+        "retained_survived": 30,
+        "retained_before": 33,
+        "retained_survival_pct": 90.91,
+        "post_revert_wiki_ppl": 3.6629
+      }
+    },
+    "wall_s": 307.97
+  },
+  "part_b_mean_macro4_pct": 83.19,
+  "part_b_mean_compile_s": 177.16,
+  "total_wall_s": 1826.2
+}

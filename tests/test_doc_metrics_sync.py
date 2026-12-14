@@ -224,22 +224,34 @@ def test_kkt2_book_3arch_json_and_docs_synced() -> None:
         for tok_val in (q_m4, o_m4, g_m4, mean_m4):
             assert tok_val in txt, f"{doc_name} missing frozen kkt2_book 3-arch metric {tok_val}"
 
-    gpu_path = RESULTS_DIR / "kkt2" / "kkt2_book_gpu_scaleout_and_scaling.json"
+    gpu_path = RESULTS_DIR / "kkt2" / "kkt2_paired_scaleout_and_public_benchmarks.json"
     assert gpu_path.exists(), f"Missing frozen {gpu_path}"
     gdata = json.loads(gpu_path.read_text(encoding="utf-8"))
     assert gdata["gfn_version"] == gfn.__version__
     assert gdata["zero_backprop_gate_g0"] is True
-    assert gdata["stage2_stock_vllm_hotswap"]["runtime_hot_swap_ok"] is True
-    s3 = gdata["stage3_scaleout_12b_14b"]
-    s1 = gdata["stage1_scaling_qwen25_7b"]
+    assert gdata["part_c_vllm_parity_7b"]["stock_vllm_http"]["runtime_hot_swap_ok"] is True
+    pb = gdata["part_b_paired_12b_14b"]
+    for mid in ("allenai/OLMo-2-1124-13B-Instruct", "google/gemma-3-12b-it", "Qwen/Qwen3-14B"):
+        assert pb[mid]["v106_reference"]["exact_panel_match"] is True
+    cf = gdata["part_d_public_counterfact_zsre_7b"]["counterfact"]["kkt2_ov_qs"]
+    zs = gdata["part_d_public_counterfact_zsre_7b"]["zsre"]["kkt2_ov_qs"]
+    vhttp = gdata["part_c_vllm_parity_7b"]["stock_vllm_http"]
+
+    scale_path = RESULTS_DIR / "kkt2" / "kkt2_book_gpu_scaleout_and_scaling.json"
+    assert scale_path.exists(), f"Missing frozen {scale_path}"
+    s1 = json.loads(scale_path.read_text(encoding="utf-8"))["stage1_scaling_qwen25_7b"]
+
     gpu_tokens = (
-        f"{s3['allenai/OLMo-2-1124-13B-Instruct']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
-        f"{s3['unsloth/gemma-3-12b-it']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
-        f"{s3['Qwen/Qwen3-14B']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
-        f"{s1['N_20']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{pb['allenai/OLMo-2-1124-13B-Instruct']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{pb['google/gemma-3-12b-it']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{pb['Qwen/Qwen3-14B']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
+        f"{gdata['part_b_mean_macro4_pct']:.2f}",
+        f"{vhttp['book_n20_http']['macro_4way_gold_qa_pct']:.2f}",
+        f"{vhttp['runtime_hot_swap_ms']:.2f}",
+        f"{cf['harmonic_score_pct']:.2f}",
+        f"{zs['locality_w0_top1_pct']:.1f}",
         f"{s1['N_30']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
         f"{s1['N_40']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
-        f"{gdata['stage2_stock_vllm_hotswap']['runtime_hot_swap_ms']:.2f}",
     )
     for doc_name in ("README.md", "docs/BENCHMARKS.md"):
         txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
@@ -447,6 +459,7 @@ def test_kkt2_v108_jsons_docs_and_demo_synced() -> None:
         "kkt2_5arch_and_adamw_h2h.json",
         "kkt2_book_gpu_scaleout_and_scaling.json",
         "kkt2_enterprise_pillars_3arch.json",
+        "kkt2_paired_scaleout_and_public_benchmarks.json",
         "kkt2_prod_vllm_eval.json",
     ]
     for kp in kkt2_paths:

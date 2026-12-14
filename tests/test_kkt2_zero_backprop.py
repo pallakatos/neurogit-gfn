@@ -457,6 +457,67 @@ def test_kkt2_book_zero_backprop_q_s_and_schur_rollback(tmp_path: Path, monkeypa
     assert sup_info["kkt_res"] < 1e-5
 
 
+def test_factored_cgen_svd_and_woodbury_neg_covariance_exactness() -> None:
+    """Verify O(r^3) `compress_low_rank_cgen_factored` == dense `compress_low_rank_cgen` and exact Woodbury C' update."""
+    import ast
+
+    from gfn.cgen import apply_c_inv_cols
+    from gfn.kkt2_book import augment_woodbury_with_neg
+    from gfn.winner_cone import compress_low_rank_cgen, compress_low_rank_cgen_factored
+
+    torch.manual_seed(123)
+    d_m, d_ff, p, r_u = 40, 64, 10, 8
+    U_c = torch.linalg.qr(torch.randn((d_ff, r_u), dtype=torch.float64), mode="reduced")[0]
+    ev_c = torch.linspace(0.5, 4.0, r_u, dtype=torch.float64)
+    lam = 0.2
+    s_inv = (1.0 / (1.0 + ev_c / lam)) - 1.0
+    c_inv: WoodburyOp = (U_c, s_inv, lam)
+
+    # 1. Exact O(p^3) factored SVD == dense O(d_m^2 d_ff) SVD
+    M_mat = torch.randn((d_m, p), dtype=torch.float64)
+    R_mat = torch.randn((d_ff, p), dtype=torch.float64)
+    D_dense = M_mat @ R_mat.T
+    D_lr_dense, A_d, B_d, info_d = compress_low_rank_cgen(D_dense, c_inv, max_rank=6)
+    A_f, B_f, info_f = compress_low_rank_cgen_factored(M_mat, R_mat, c_inv, max_rank=6)
+    assert info_f["rank_lr"] == info_d["rank_lr"]
+    assert torch.allclose(B_f @ A_f, D_lr_dense, atol=1e-10)
+    assert torch.allclose(B_f, B_d, atol=1e-9)
+    assert torch.allclose(A_f, A_d, atol=1e-9)
+
+    # 2. Exact Woodbury C' = C + gamma * (1/n) K_neg K_neg^T inverse identity
+    K_neg = torch.randn((d_ff, 7), dtype=torch.float64)
+    gamma = 2.5
+    c_inv_aug = augment_woodbury_with_neg(c_inv, K_neg, gamma)
+    C_full = (
+        lam * torch.eye(d_ff, dtype=torch.float64)
+        + (U_c * ev_c.unsqueeze(0)) @ U_c.T
+        + (gamma / 7.0) * (K_neg @ K_neg.T)
+    )
+    probe = torch.randn((d_ff, 5), dtype=torch.float64)
+    recovered = C_full @ apply_c_inv_cols(probe, c_inv_aug)
+    assert torch.allclose(recovered, probe, atol=1e-9)
+
+    # 3. AST Gate G0 across ALL 8 default kkt2 modules (including block_ledger.blame_prompt!): ZERO .backward() / optimizers!
+    repo = Path(__file__).resolve().parents[1]
+    forbidden = {"backward", "AdamW", "SGD", "Adam", "RMSprop"}
+    for mod in (
+        "gfn/kkt2_commit.py",
+        "gfn/kkt2_book.py",
+        "gfn/winner_cone.py",
+        "gfn/cgen.py",
+        "gfn/entity_bind.py",
+        "gfn/span_data.py",
+        "gfn/block_ledger.py",
+        "gfn/fingerprint.py",
+    ):
+        tree = ast.parse((repo / mod).read_text(encoding="utf-8"), filename=mod)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute):
+                assert node.attr not in forbidden, f"Forbidden .{node.attr} in {mod}:{node.lineno}"
+            elif isinstance(node, ast.Name):
+                assert node.id not in forbidden, f"Forbidden {node.id} in {mod}:{node.lineno}"
+
+
 
 def test_extract_attn_qkv_o_separate_and_fused() -> None:
     """`extract_attn_qkv_o` supports both separate and fused attention projections; near-neighbor generator works generically."""

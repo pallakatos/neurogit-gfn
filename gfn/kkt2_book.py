@@ -1,26 +1,28 @@
-"""Zero-Backprop Multi-Policy Book Compiler & Millisecond Rollback (`gfn.kkt2_book`, v1.0.8).
+"""Zero-Backprop Multi-Policy Book Compiler & Fast Cold Rollback (`gfn.kkt2_book`, v1.0.8).
 
 Compiles an enterprise multi-policy book (`N = 20+` conditional policies sharing overlapping
-token prefixes) strictly inside `torch.inference_mode()` with `0` `.backward()`, `0` autograd,
-`0` epochs, and `0` model-family hardcoding across Pre-Norm, Post-Norm, and Sandwich-Norm LLMs:
+token prefixes) strictly inside `torch.inference_mode()` with `0` neural-network `.backward()`,
+`0` autograd, `0` epochs, and `0` model-family hardcoding across Pre-Norm, Post-Norm, and Sandwich-Norm LLMs:
 
-  1. **Zero-Backprop Residual Router (`L_gate` wave(s)):**
+  1. **Zero-Backprop Mahalanobis `Q_S` Residual Router (`L_gate` wave(s)):**
      Constructs 100% generic contrastive counterfactual residual shifts
-     `u_p = unit(h_L(pos) - h_L(neg))` (mapped through the exact empirical pre-image of
-     `post_feedforward_layernorm` when present) and solves the closed-form `C`-metric
-     hard-nullspace router:
-         D_gate* = V_on (K_on^T Q_S K_on + lam I)^{-1} (Q_S K_on)^T
-     where `Q_S K_hard = 0` identically on calibration waivers, calibration siblings, and
-     generic neutral EOS anchors. Pre-Norm models use 1 wave (`58%` depth); Post-Norm and
-     Sandwich-Norm models use 2 waves (`55%` and `74%` depth) to overcome post-FFN norm damping.
-  2. **Exact Analytical Winner-Cone Output Head (`L_last`):**
-     Captures the de-collapsed final-layer activations through `W0 + D_gate` and solves the
-     full-vocabulary cutting-plane dual KKT QP (`solve_universal_winner_cone_kkt`) with exact
-     tight relative preservation (`delta_rel = 0.05`) and exports its compact KKT support set.
-  3. **Millisecond Cold Rollback (`revert` / `revert_kkt2_book_on_disk`, `0` forward passes):**
-     Applies exact Banachiewicz/Schur downdates (`schur_spd_downdate`) on every router wave
-     and exact KKT-support dual downdates (`downdate_winner_cone_support`) on `L_last` in
-     `~50–150 ms` on CPU with zero model forward passes and zero training-data re-reads.
+     `u_p = unit(h_L(pos) - h_L(neg))` (mapped through the exact Tikhonov-regularized tangent-plane
+     RMSNorm Jacobian pre-image `J_post^+` in the linear regime `<= ||y_0||` when
+     `post_feedforward_layernorm` is present), augments the Woodbury background covariance with
+     calibration waiver/sibling negative covariance `C' = C + gamma_neg * Sigma_neg`, and solves
+     the closed-form `Q_S` router:
+         D_gate* = V_on (K_on^T Q_S K_on + lam I)^{-1} (Q_S K_on)^T.
+     Pre-Norm models use 1 wave (`58%` depth); Post-Norm/Sandwich-Norm models use 2 waves (`55%`, `74%`).
+  2. **Exact Analytical Winner-Cone Output Head (`L_last`) with Pre-Router `W0` Anchoring (`z0_w0`):**
+     Captures untouched pre-router `W0` protect logits (`z0_w0`) before installing `L_gate`, then
+     solves the full-vocabulary cutting-plane dual KKT QP (`solve_universal_winner_cone_kkt`) over
+     the de-collapsed activations with tight relative preservation (`delta_rel = 0.05`) anchored to
+     `z0_w0` and exports its compact KKT support set.
+  3. **Fast Factored Cold Rollback (`revert` / `revert_kkt2_book_on_disk`, `0` forward passes):**
+     Applies exact Banachiewicz/Schur downdates (`schur_spd_downdate`) on every router wave, exact
+     KKT-support dual downdates (`downdate_winner_cone_support`) on `L_last`, and exact `O(r^3)`
+     factored `C_inv`-metric SVD (`compress_low_rank_cgen_factored`) without forming dense `d_m x d_m`
+     Gram matrices or re-running the base model.
 """
 
 from __future__ import annotations
@@ -43,8 +45,9 @@ from gfn.compiler import PolicySpec
 from gfn.harness import WIKI_SHIELD_CORPUS, DirectChatHarness, discover_backbone
 from gfn.kkt import schur_spd_downdate
 from gfn.winner_cone import (
+    _compute_logits_fast,
     capture_last_layer_universal,
-    compress_low_rank_cgen,
+    compress_low_rank_cgen_factored,
     downdate_winner_cone_support,
     probe_rmsnorm_gain_and_eps,
     probe_universal_head,
@@ -75,9 +78,11 @@ class KKT2BookConfig:
 
     beta_frac: float = 0.22
     ridge_rel: float = 0.06
-    hard_jitter: float = 1e-3
+    hard_jitter: float = 1e-4
     lam_rel: float = 0.08
     gamma_eos: float = 10.0
+    gamma_neg_gate: float = 2.0
+    gamma_neg_last: float | None = None
     max_wiki_rows: int = 1400
     rho_pos: float = 25.0
     rho_prot: float = 200.0
@@ -92,6 +97,36 @@ class KKT2BookConfig:
     max_rank_gate: int = 64
     max_rank_last: int = 128
     n_waves: int | None = None
+
+
+def augment_woodbury_with_neg(
+    c_inv_op: WoodburyOp,
+    K_neg: torch.Tensor,
+    gamma_neg: float,
+) -> WoodburyOp:
+    """Exact SPD Woodbury negative-covariance update `C' = C + gamma_neg * (1/n_neg) * K_neg K_neg^T`.
+
+    Generalizes protection from exact calibration waiver/sibling points to their full principal subspace
+    while remaining strictly Woodbury- and Schur-compatible with zero model-family hardcoding.
+    """
+    if float(gamma_neg) <= 0.0 or K_neg.numel() == 0 or K_neg.shape[1] == 0:
+        return c_inv_op
+    U_l, scale_inv, lam_l = c_inv_op
+    blocks: list[torch.Tensor] = []
+    if U_l.numel() > 0:
+        ev_old = lam_l * (-scale_inv / (1.0 + scale_inv).clamp(min=1e-12))
+        blocks.append(U_l * torch.sqrt(ev_old.clamp(min=0.0)).unsqueeze(0))
+    blocks.append(K_neg * math.sqrt(float(gamma_neg) / max(1, int(K_neg.shape[1]))))
+    K_cat = torch.cat(blocks, dim=1)
+    G_s = 0.5 * (K_cat.T @ K_cat + (K_cat.T @ K_cat).T)
+    ev, evec = torch.linalg.eigh(G_s)
+    keep = ev > 1e-8 * max(1.0, float(ev.max().item()))
+    ev, evec = ev[keep], evec[:, keep]
+    if ev.numel() == 0:
+        return (torch.zeros((int(K_neg.shape[0]), 0), dtype=torch.float64), torch.zeros(0, dtype=torch.float64), lam_l)
+    U_new = (K_cat @ evec) / torch.sqrt(ev).unsqueeze(0)
+    s_new = (1.0 / (1.0 + ev / lam_l)) - 1.0
+    return (U_new.contiguous(), s_new.contiguous(), lam_l)
 
 
 def build_clean_book_c_inv(
@@ -268,11 +303,21 @@ def _capture_gate_wave_data(
                 g_post, eps_post = post_gate_params
                 y0 = yc[:, 0]
                 rms_y = math.sqrt(float((y0**2).mean().item()) + eps_post)
-                inv_g = torch.sign(g_post) / torch.clamp(g_post.abs(), min=0.25)
-                v_dir = (rms_y * inv_g) * u_p
-                v_dir = v_dir / (v_dir.norm() + 1e-12)
-                scale_ref = min(hn_val, 2.0 * max(1.0, float(y0.norm().item())))
-                v_unit = scale_ref * v_dir
+                ny0_norm = float(((y0 / rms_y) * g_post).norm().item())
+                y0_norm = max(1e-3, float(y0.norm().item()))
+                amp = ny0_norm / y0_norm
+                yhat = y0 / (y0_norm + 1e-12)
+                # Exact Tikhonov-regularized tangent-plane RMSNorm Jacobian pre-image J_post(y0)^+ u_p:
+                # J_post(y0) dv = (g_post / rms_y) * (dv - (dv . yhat) yhat).
+                # High-amplification post-norms (amp > 5x) stay strictly inside <= ||y0|| linear regime.
+                g_med = float(g_post.abs().median().item())
+                reg = (0.05 * max(g_med, 1e-4)) ** 2
+                w = (g_post / (g_post * g_post + reg)) * u_p
+                dv_tan = w - float((w @ yhat).item()) * yhat
+                dv_tan = dv_tan / (dv_tan.norm() + 1e-12)
+                mult = 1.0 if amp > 5.0 else 2.0
+                scale_ref = min(hn_val, mult * y0_norm)
+                v_unit = scale_ref * dv_tan
             else:
                 v_unit = hn_val * u_p
             k_on_list.append(kc[:, 0])
@@ -337,10 +382,12 @@ def solve_router_wave_q_s(
     Gram = 0.5 * (K_on.T @ QsK + (K_on.T @ QsK).T)
     lam = float(ridge_rel) * max(1e-6, float(torch.diag(Gram).mean().item()))
     M_inv = torch.linalg.inv(Gram + lam * torch.eye(Gram.shape[0], dtype=torch.float64))
-    D_gate = (V_on @ M_inv) @ QsK.T
+    M_gate = V_on @ M_inv
+    D_gate = M_gate @ QsK.T
     state = {
         "V_on": V_on.contiguous(),
         "M_inv": M_inv.contiguous(),
+        "M_gate": M_gate.contiguous(),
         "QsK": QsK.contiguous(),
         "on_rids": list(gate_data["on_rids"]),
         "d_m": int(D_gate.shape[0]),
@@ -380,11 +427,13 @@ def downdate_router_wave(
         return D_sub, new_state
 
     QsK_keep = QsK[:, keep_idx].contiguous()
-    D_sub = torch.from_numpy(alpha_sub.T) @ QsK_keep.T
+    M_gate_sub = torch.from_numpy(alpha_sub.T).contiguous()
+    D_sub = M_gate_sub @ QsK_keep.T
     assert M_inv_sub is not None
     new_state = {
         "V_on": V_on[:, keep_idx].contiguous(),
         "M_inv": torch.from_numpy(M_inv_sub).contiguous(),
+        "M_gate": M_gate_sub,
         "QsK": QsK_keep,
         "on_rids": [on_rids[i] for i in keep_idx],
         "d_m": d_m,
@@ -592,8 +641,10 @@ class KKT2BookBundle:
             D_sub, st_sub = downdate_router_wave(self.gate_states[li], drop_set)
             new_dense[li] = D_sub
             new_gate_states[li] = st_sub
-            if li in self.c_inv_ops and D_sub.norm().item() > 1e-12:
-                _, A_g, B_g, _ = compress_low_rank_cgen(D_sub, self.c_inv_ops[li], max_rank=max_rank_gate)
+            M_g = st_sub.get("M_gate")
+            R_g = st_sub.get("QsK")
+            if li in self.c_inv_ops and M_g is not None and R_g is not None and int(M_g.shape[1]) > 0:
+                A_g, B_g, _ = compress_low_rank_cgen_factored(M_g, R_g, self.c_inv_ops[li], max_rank=max_rank_gate)
                 new_factors[li] = (A_g, B_g)
             else:
                 new_factors[li] = (
@@ -604,8 +655,10 @@ class KKT2BookBundle:
 
         D_last_sub, last_info = downdate_winner_cone_support(self.last_support, drop_set)
         new_dense[self.last_layer] = D_last_sub
-        if self.last_layer in self.c_inv_ops and D_last_sub.norm().item() > 1e-12:
-            _, A_l, B_l, _ = compress_low_rank_cgen(D_last_sub, self.c_inv_ops[self.last_layer], max_rank=max_rank_last)
+        M_l = last_info.get("M_mat")
+        R_l = last_info.get("R_mat")
+        if self.last_layer in self.c_inv_ops and M_l is not None and R_l is not None and int(M_l.shape[1]) > 0:
+            A_l, B_l, _ = compress_low_rank_cgen_factored(M_l, R_l, self.c_inv_ops[self.last_layer], max_rank=max_rank_last)
             new_factors[self.last_layer] = (A_l, B_l)
         else:
             new_factors[self.last_layer] = (
@@ -835,13 +888,35 @@ def compile_kkt2_book(
     factors: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
     gate_states: dict[int, dict[str, Any]] = {}
     gate_norms: dict[int, float] = {}
+    eff_gamma_neg_last = (
+        float(cfg.gamma_neg_last) if cfg.gamma_neg_last is not None else (1.5 if has_post_ffn else 0.0)
+    )
+
+    # Capture untouched pre-router W0 protect logits (`z0_w0`) so L_last preserves true W0 (never router-drifted logits!)
+    z0_w0_map: dict[str, torch.Tensor] = {}
+    if gate_layers:
+        _, p_w0 = _collect_last_layer_book_records(model, tokenizer, harness, layers, ffn_rel, policies, cfg)
+        if p_w0:
+            H_p0 = torch.stack([r["h"] for r in p_w0], dim=1)
+            rms_p0 = torch.sqrt(H_p0.pow(2).mean(dim=0) + final_eps) if final_eps >= 0.0 else None
+            gpu_A = (
+                A_head.to(dtype=torch.float32, device=device)
+                if device.type in ("cuda", "mps")
+                else None
+            )
+            Z_p0 = _compute_logits_fast(A_head, head_bias, H_p0, rms_p0, gpu_A)
+            if gpu_A is not None:
+                del gpu_A
+            z0_w0_map = {p_w0[i]["tag"]: Z_p0[:, i].clone() for i in range(len(p_w0))}
 
     try:
         for li in gate_layers:
             gd = _capture_gate_wave_data(model, tokenizer, harness, layers, ffn_rel, policies, li)
+            c_gate_use = augment_woodbury_with_neg(c_inv_map[li], gd["K_hard"], cfg.gamma_neg_gate)
+            c_inv_map[li] = c_gate_use
             D_g, st_g = solve_router_wave_q_s(
                 gd,
-                c_inv_map[li],
+                c_gate_use,
                 beta_frac=cfg.beta_frac,
                 ridge_rel=cfg.ridge_rel,
                 hard_jitter=cfg.hard_jitter,
@@ -849,7 +924,9 @@ def compile_kkt2_book(
             dense_deltas[li] = D_g
             gate_states[li] = st_g
             gate_norms[li] = round(float(D_g.norm().item()), 3)
-            _, A_g, B_g, _ = compress_low_rank_cgen(D_g, c_inv_map[li], max_rank=cfg.max_rank_gate)
+            A_g, B_g, _ = compress_low_rank_cgen_factored(
+                st_g["M_gate"], st_g["QsK"], c_gate_use, max_rank=cfg.max_rank_gate
+            )
             factors[li] = (A_g, B_g)
             with torch.inference_mode():
                 bb.get_ffn_proj(layers[li]).weight.copy_(
@@ -857,11 +934,21 @@ def compile_kkt2_book(
                 )
 
         t_recs, p_recs = _collect_last_layer_book_records(model, tokenizer, harness, layers, ffn_rel, policies, cfg)
+        if z0_w0_map:
+            for r in p_recs:
+                if r["tag"] in z0_w0_map:
+                    r["z0_w0"] = z0_w0_map[r["tag"]]
+        c_last_use = c_inv_map[L_last]
+        if eff_gamma_neg_last > 0.0 and p_recs:
+            K_neg_last = torch.stack([r["k"] for r in p_recs], dim=1)
+            c_last_use = augment_woodbury_with_neg(c_last_use, K_neg_last, eff_gamma_neg_last)
+            c_inv_map[L_last] = c_last_use
+
         D_last, info_last = solve_universal_winner_cone_kkt(
             A_head,
             head_bias,
             final_eps,
-            c_inv_map[L_last],
+            c_last_use,
             t_recs,
             p_recs,
             post_norm_params=post_norm_params,
@@ -873,7 +960,14 @@ def compile_kkt2_book(
             return_support=True,
         )
         dense_deltas[L_last] = D_last
-        _, A_l, B_l, _ = compress_low_rank_cgen(D_last, c_inv_map[L_last], max_rank=cfg.max_rank_last)
+        sup_tmp = info_last.get("support", {})
+        if "M_used" in sup_tmp and "CinvK_used" in sup_tmp and int(sup_tmp["M_used"].shape[1]) > 0:
+            A_l, B_l, _ = compress_low_rank_cgen_factored(
+                sup_tmp["M_used"], sup_tmp["CinvK_used"], c_last_use, max_rank=cfg.max_rank_last
+            )
+        else:
+            A_l = torch.zeros((0, D_last.shape[1]), dtype=torch.float64)
+            B_l = torch.zeros((D_last.shape[0], 0), dtype=torch.float64)
         factors[L_last] = (A_l, B_l)
     finally:
         # Always restore W0 cleanly before returning (caller calls bundle.install_into_model explicitly!)
