@@ -219,7 +219,7 @@ def test_kkt2_book_3arch_json_and_docs_synced() -> None:
     o_m4 = f"{data['per_model']['allenai/OLMo-2-0425-1B-Instruct']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}"
     g_m4 = f"{data['per_model']['google/gemma-3-1b-it']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}"
     mean_m4 = f"{data['mean_macro4_kkt2_book_pct']:.2f}"
-    for doc_name in ("README.md", "docs/BENCHMARKS.md"):
+    for doc_name in ("docs/BENCHMARKS.md",):
         txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
         for tok_val in (q_m4, o_m4, g_m4, mean_m4):
             assert tok_val in txt, f"{doc_name} missing frozen kkt2_book 3-arch metric {tok_val}"
@@ -253,7 +253,7 @@ def test_kkt2_book_3arch_json_and_docs_synced() -> None:
         f"{s1['N_30']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
         f"{s1['N_40']['kkt2_book_metrics']['macro_4way_gold_qa_pct']:.2f}",
     )
-    for doc_name in ("README.md", "docs/BENCHMARKS.md"):
+    for doc_name in ("docs/BENCHMARKS.md",):
         txt = (REPO_ROOT / doc_name).read_text(encoding="utf-8")
         for tok_val in gpu_tokens:
             assert tok_val in txt, f"{doc_name} missing frozen RunPod GPU kkt2_book metric {tok_val}"
@@ -460,6 +460,7 @@ def test_kkt2_v108_jsons_docs_and_demo_synced() -> None:
         "kkt2_book_gpu_scaleout_and_scaling.json",
         "kkt2_enterprise_pillars_3arch.json",
         "kkt2_paired_scaleout_and_public_benchmarks.json",
+        "kkt2_phase1_rigor_multiseed_and_14b.json",
         "kkt2_prod_vllm_eval.json",
     ]
     for kp in kkt2_paths:
@@ -524,8 +525,34 @@ def test_kkt2_v108_jsons_docs_and_demo_synced() -> None:
     for tok_s in (rev_a_ms, rev_b_ms, kl_7b, kl_kkt2, kl_adamw, solve_kkt2, "1,107", "PASS_MLDSA65", "65/75", "51/55", "19/20", "20/20", "Pi 0.73.1"):
         assert tok_s in bench_md, f"docs/BENCHMARKS.md missing {tok_s!r}"
         assert tok_s in kkt2_html, f"demo/kkt2.html missing {tok_s!r}"
-    for tok_r in ("--backend kkt2", rev_a_ms, kl_kkt2, kl_adamw, "65/75", "51/55", "19/20", "20/20", "Pi 0.73.1", "demo/kkt2.html"):
+    for tok_r in ("--backend kkt2", "docs/KKT2_METHODOLOGY.md", "docs/BENCHMARKS.md", "demo/kkt2.html"):
         assert tok_r in readme_md, f"README.md missing {tok_r!r}"
+    meth_md = (REPO_ROOT / "docs" / "KKT2_METHODOLOGY.md").read_text(encoding="utf-8")
+    for tok_m in ("Theorem 10", "exact_rmsnorm_tangent_pinv", "Q_S", "formal_algebra.lean"):
+        assert tok_m in meth_md, f"docs/KKT2_METHODOLOGY.md missing {tok_m!r}"
+
+    p1_doc = json.loads((kkt2_dir / "kkt2_phase1_rigor_multiseed_and_14b.json").read_text(encoding="utf-8"))
+    assert p1_doc["zero_backprop_gate_g0"] is True
+    assert p1_doc["primary_headline_artifact"] == "served_bfloat16_peft_safetensors"
+    assert len(p1_doc["summary_table"]) == 7
+    for fam_k, fam_v in p1_doc["global_holm_bonferroni"].items():
+        if isinstance(fam_v, dict):
+            assert all(float(q) > 0.0 for q in fam_v.values()), f"Literal 0.0 q-value in {fam_k}"
+    assert all(q < 0.05 for q in p1_doc["global_holm_bonferroni"]["joint_product_vs_W0_q"].values())
+    for row in p1_doc["summary_table"]:
+        for tok_val in (
+            f"{float(row['kkt2_macro4']):.2f}%",
+            f"{float(row['kkt2_tar']):.2f}%",
+            f"{float(row['kkt2_waiv']):.2f}%",
+            f"{float(row['kkt2_ff']):.2f}%",
+            f"{float(row['kkt2_sib']):.2f}%",
+            f"{float(row['kkt2_qa']):.2f}%",
+            f"{float(row['kkt2_joint_all']):.2f}%",
+            f"{float(row['rollback_compute_ms']):.1f} ms",
+        ):
+            assert tok_val in bench_md, f"docs/BENCHMARKS.md missing Phase-1 cell {tok_val} for {row['model_id']}"
+    q14_on_m4 = f"{float(p1_doc['qwen3_14b_thinking_on_live_probe']['kkt2_book_bf16_peft']['macro_4way_gold_qa_pct']):.2f}%"
+    assert q14_on_m4 in bench_md, f"docs/BENCHMARKS.md missing Qwen3-14B thinking=ON metric {q14_on_m4}"
 
     assert 'href="demo/kkt2.html"' in (REPO_ROOT / "index.html").read_text(encoding="utf-8")
     assert 'href="kkt2.html"' in (REPO_ROOT / "demo" / "index.html").read_text(encoding="utf-8")

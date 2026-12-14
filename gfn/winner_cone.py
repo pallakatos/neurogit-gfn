@@ -141,6 +141,43 @@ def apply_postnorm_jacobian_T(v: torch.Tensor, y: torch.Tensor, r_y: float, g_po
     return (gv - (dot / (d * r_y * r_y)) * y) / r_y
 
 
+def exact_rmsnorm_tangent_pinv(
+    g_post: torch.Tensor,
+    eps_post: float,
+    y0: torch.Tensor,
+    delta_h_des: torch.Tensor,
+    *,
+    reg_rel: float = 0.10,
+    trust_frac: float = 0.55,
+) -> torch.Tensor:
+    """Exact constrained Tikhonov pseudoinverse of `J_post(y0) = diag(g_post / r_y) (I - yhat yhat^T)`.
+
+    Uniquely minimizes `||D dv - delta_h_des||^2 + reg * ||dv||^2` subject to `yhat^T dv = 0`
+    (verified in `tests/formal_algebra.lean` Theorem 10 for arbitrary signed, unequal gains):
+        a = 1 / (d^2 + reg),  w0 = a * d * delta_h_des,  z = a * yhat,
+        dv* = w0 - ((yhat . w0) / (yhat . z)) * z,
+    bounded smoothly inside the RMSNorm linear-regime trust ball `||dv|| <= trust_frac * ||y0||`.
+    """
+    y0_norm = float(y0.norm().item())
+    if y0_norm < 1e-12:
+        return torch.zeros_like(y0)
+    r_y = math.sqrt(float((y0 * y0).mean().item()) + float(eps_post))
+    d_vec = g_post / r_y
+    yhat = y0 / y0_norm
+    d_med = float(d_vec.abs().median().item())
+    reg = (float(reg_rel) * max(d_med, 1e-6)) ** 2
+    a_inv = 1.0 / (d_vec * d_vec + reg)
+    w0 = a_inv * (d_vec * delta_h_des)
+    z = a_inv * yhat
+    denom = float((yhat @ z).item())
+    dv = w0 - (float((yhat @ w0).item()) / max(denom, 1e-18)) * z
+    dv_norm = float(dv.norm().item())
+    cap = float(trust_frac) * y0_norm
+    if dv_norm > cap and dv_norm > 1e-12:
+        dv = dv * (cap / dv_norm)
+    return dv
+
+
 def solve_dual_qp_equilibrated(G: np.ndarray, b: np.ndarray, maxiter: int = 1200) -> tuple[np.ndarray, float]:
     """Diagonally equilibrated projected-bound L-BFGS-B dual QP solver (`kkt_res ~ 1e-7`)."""
     m = len(b)
@@ -173,6 +210,30 @@ def solve_dual_qp_equilibrated(G: np.ndarray, b: np.ndarray, maxiter: int = 1200
     g = torch.mv(G_t, torch.from_numpy(np.ascontiguousarray(a, dtype=np.float64))).numpy() - b_f
     scale_ref = max(1.0, float(np.max(np.abs(b_f))))
     kkt_rel = float(np.max(np.abs(np.minimum(a, g)))) / scale_ref
+    if kkt_rel > 1e-3:
+        # Guard against premature L-BFGS-B ftol=1e-14 line-search stalls on ill-conditioned high-gain Post-Norm Grams
+        Gs_r = Gs + 1e-6 * np.eye(m, dtype=np.float64)
+        Gs_rt = torch.from_numpy(np.ascontiguousarray(Gs_r, dtype=np.float64))
+
+        def _obj_r(z: np.ndarray) -> tuple[float, np.ndarray]:
+            z_t = torch.from_numpy(np.ascontiguousarray(z, dtype=np.float64))
+            gz_t = torch.mv(Gs_rt, z_t)
+            gz = gz_t.numpy()
+            return float(0.5 * float(torch.dot(z_t, gz_t).item()) - float(np.dot(bs, z))), gz - bs
+
+        res2 = minimize(
+            _obj_r,
+            np.maximum(res.x, 0.0),
+            jac=True,
+            method="L-BFGS-B",
+            bounds=[(0.0, None)] * m,
+            options={"ftol": 1e-11, "gtol": 1e-8, "maxiter": max(maxiter, 2000)},
+        )
+        a2 = np.maximum(res2.x, 0.0) * s
+        g2 = torch.mv(G_t, torch.from_numpy(np.ascontiguousarray(a2, dtype=np.float64))).numpy() - b_f
+        kkt_rel2 = float(np.max(np.abs(np.minimum(a2, g2)))) / scale_ref
+        if kkt_rel2 < kkt_rel:
+            a, kkt_rel = a2, kkt_rel2
     return a, kkt_rel
 
 
@@ -274,6 +335,7 @@ def solve_universal_winner_cone_kkt(
     tau_abs: float | None = None,
     gain_inv: float = 1.0,
     return_support: bool = False,
+    slack_tol: float = 0.05,
 ) -> tuple[torch.Tensor, dict[str, Any]]:
     """Universal Exact Winner-Cone Cutting-Plane Dual KKT (Pre-Norm + Post-Norm, 0 `.backward()`).
 
@@ -428,11 +490,39 @@ def solve_universal_winner_cone_kkt(
         for j in torch.topk(zc, k=k_init_p).indices.tolist():
             _add_row(r_idx, y, int(j), _prot_tau_for_rival(r, r_idx, y, int(j)), rho_prot)
 
+    def _max_nonlinear_viol(Z_nat: torch.Tensor) -> float:
+        mv = 0.0
+        for i, r in enumerate(target_records):
+            y = int(r["y_id"])
+            zc = Z_nat[:, i].clone()
+            zy = float(zc[y].item())
+            zc[y] = -1e9
+            mv = max(mv, float(r["tau"]) - (zy - float(zc.max().item())))
+        for pi, r in enumerate(protect_records):
+            r_idx = n_t + pi
+            y = int(r["y_keep"])
+            zc = Z_nat[:, r_idx].clone()
+            zy = float(zc[y].item())
+            zc[y] = -1e9
+            if r.get("relative", False):
+                z0_c = _prot_z0_ref(r, r_idx).to(dtype=zc.dtype)
+                m0_all = float(z0_c[y].item()) - z0_c
+                delta_rel = float(r.get("delta_rel", 0.0))
+                tau_vec = torch.clamp(m0_all - delta_rel, max=float(r["tau_keep"]))
+                vv = tau_vec - (zy - zc)
+                vv[y] = -1e9
+                mv = max(mv, float(vv.max().item()))
+            else:
+                mv = max(mv, float(r["tau_keep"]) - (zy - float(zc.max().item())))
+        return mv
+
     last_kkt_res = 0.0
     rounds_used = 0
     n_viol_final = 0
     min_t_m, min_p_m = 0.0, 0.0
+    M_cur = torch.zeros((d_m, n_all), dtype=torch.float64)
     last_support_raw: tuple[np.ndarray, np.ndarray, np.ndarray, torch.Tensor, np.ndarray] | None = None
+    tol_eff = max(1e-3, float(slack_tol))
 
     for rd in range(max_cutting_rounds):
         rounds_used = rd + 1
@@ -482,29 +572,47 @@ def solve_universal_winner_cone_kkt(
         G_dual[np.arange(m), np.arange(m)] += inv_rho_arr + 1e-8
 
         alpha, last_kkt_res = solve_dual_qp_equilibrated(G_dual, rhs)
-        if return_support:
-            last_support_raw = (alpha, G_dual, rhs, A_rows, rec_idx_arr)
         alpha_t = torch.from_numpy(alpha)
-        M_mat = torch.zeros((d_m, n_all), dtype=torch.float64)
+        M_prop = torch.zeros((d_m, n_all), dtype=torch.float64)
         for idx_r in range(m):
             av = float(alpha_t[idx_r].item())
             if av > 0.0:
-                M_mat[:, int(rec_idx_arr[idx_r])] += av * A_rows[idx_r]
-        D_prop = M_mat @ CinvK.T
+                M_prop[:, int(rec_idx_arr[idx_r])] += av * A_rows[idx_r]
+        D_prop = M_prop @ CinvK.T
 
-        if is_post:
-            step = 0.7 if rd < max_cutting_rounds - 2 else 0.5
-            D_cur = (1.0 - step) * D_cur + step * D_prop
+        if is_post and rd > 0:
+            # Exact backtracking line search on true nonlinear max violation (starts at full step=1.0).
+            Z_old = _compute_logits_fast(A_head, head_bias, H_cur, rms_h_cur if has_final_norm else None, gpu_A)
+            mv_old = _max_nonlinear_viol(Z_old)
+            best_D, best_M, best_Z, best_mv = D_prop, M_prop, None, 1e9
+            for step in (1.0, 0.5, 0.25):
+                D_try = (1.0 - step) * D_cur + step * D_prop
+                M_try = (1.0 - step) * M_cur + step * M_prop
+                H_try, _, _ = _eval_exact_H(D_try)
+                Z_try = _compute_logits_fast(
+                    A_head, head_bias, H_try, _rms_scale(H_try) if has_final_norm else None, gpu_A
+                )
+                mv_try = _max_nonlinear_viol(Z_try)
+                if mv_try < best_mv:
+                    best_D, best_M, best_Z, best_mv = D_try, M_try, Z_try, mv_try
+                if mv_try <= mv_old + 0.01:
+                    break
+            assert best_Z is not None
+            D_cur, M_cur, Z_nat = best_D, best_M, best_Z
+            if return_support and (last_kkt_res < 1e-3 or last_support_raw is None):
+                last_support_raw = (alpha, G_dual, rhs, A_rows, rec_idx_arr)
         else:
-            D_cur = D_prop
-
-        H_new, _, _ = _eval_exact_H(D_cur)
-        rms_new = _rms_scale(H_new)
-        Z_nat = _compute_logits_fast(A_head, head_bias, H_new, rms_new if has_final_norm else None, gpu_A)
+            D_cur, M_cur = D_prop, M_prop
+            if return_support:
+                last_support_raw = (alpha, G_dual, rhs, A_rows, rec_idx_arr)
+            H_new, _, _ = _eval_exact_H(D_cur)
+            rms_new = _rms_scale(H_new)
+            Z_nat = _compute_logits_fast(A_head, head_bias, H_new, rms_new if has_final_norm else None, gpu_A)
 
         added_any = False
         n_viol_final = 0
         t_ms, p_ms = [], []
+        target_tol = max(tol_eff, 0.15)
         for i, r in enumerate(target_records):
             y = int(r["y_id"])
             zc = Z_nat[:, i].clone()
@@ -513,7 +621,7 @@ def solve_universal_winner_cone_kkt(
             js = int(torch.argmax(zc).item())
             mn = zy - float(zc[js].item())
             t_ms.append(mn)
-            if mn < float(r["tau"]) - 0.35:
+            if mn < float(r["tau"]) - target_tol:
                 n_viol_final += 1
                 if _add_row(i, y, js, float(r["tau"]), rho_pos):
                     added_any = True
@@ -526,7 +634,7 @@ def solve_universal_winner_cone_kkt(
             if r.get("relative", False):
                 z0_c = _prot_z0_ref(r, r_idx).to(dtype=zc.dtype)
                 m0_all = float(z0_c[y].item()) - z0_c
-                delta_rel = float(r.get("delta_rel", 0.25))
+                delta_rel = float(r.get("delta_rel", 0.0))
                 tau_vec = torch.clamp(m0_all - delta_rel, max=float(r["tau_keep"]))
                 m_cur_all = zy - zc
                 viol_vec = tau_vec - m_cur_all
@@ -535,8 +643,7 @@ def solve_universal_winner_cone_kkt(
                 req_j = float(tau_vec[js].item())
                 mn = float(m_cur_all[js].item())
                 p_ms.append(mn - req_j)
-                rel_tol = 0.35 if delta_rel >= 0.20 else max(0.08, delta_rel)
-                if mn < req_j - rel_tol:
+                if mn < req_j - tol_eff:
                     n_viol_final += 1
                     if _add_row(r_idx, y, js, req_j, rho_prot):
                         added_any = True
@@ -544,7 +651,7 @@ def solve_universal_winner_cone_kkt(
                 js = int(torch.argmax(zc).item())
                 mn = zy - float(zc[js].item())
                 p_ms.append(mn)
-                if mn < float(r["tau_keep"]) - 0.35:
+                if mn < float(r["tau_keep"]) - tol_eff:
                     n_viol_final += 1
                     if _add_row(r_idx, y, js, float(r["tau_keep"]), rho_prot):
                         added_any = True
@@ -569,17 +676,17 @@ def solve_universal_winner_cone_kkt(
     }
     if return_support and last_support_raw is not None:
         a_fin, G_fin, rhs_fin, A_fin, ridx_fin = last_support_raw
-        a_max = float(a_fin.max()) if a_fin.size > 0 else 0.0
-        a_thresh = max(1e-18, 1e-6 * a_max)
-        nz = np.flatnonzero(a_fin > a_thresh)
+        # Scale-invariant equilibrated threshold: handles arbitrary gain spreads (e.g. Gemma-3 g_post in [-1.3, 500])
+        a_eq = a_fin * np.sqrt(np.maximum(np.diag(G_fin), 1e-18)) if a_fin.size > 0 else a_fin
+        eq_max = float(a_eq.max()) if a_eq.size > 0 else 0.0
+        nz = np.flatnonzero((a_fin > 0.0) & (a_eq > max(1e-18, 1e-7 * eq_max)))
         used_recs = sorted({int(ridx_fin[i]) for i in nz})
         rec_remap = {orig_r: new_r for new_r, orig_r in enumerate(used_recs)}
         rec_idx_compact = np.array([rec_remap[int(ridx_fin[i])] for i in nz], dtype=np.int64)
-        M_used = torch.zeros((d_m, len(used_recs)), dtype=torch.float64)
-        for local_k, orig_i in enumerate(nz):
-            av = float(a_fin[orig_i])
-            if av > 0.0:
-                M_used[:, int(rec_idx_compact[local_k])] += av * A_fin[orig_i]
+        # Export exact accepted M_cur columns so B @ A matches D_cur identically (zero step-mismatch!)
+        col_nz = (M_cur.abs().sum(dim=0) > 1e-18).nonzero(as_tuple=False).squeeze(1)
+        M_exact_c = M_cur[:, col_nz].contiguous() if col_nz.numel() > 0 else torch.zeros((d_m, 0), dtype=torch.float64)
+        R_exact_c = CinvK[:, col_nz].contiguous() if col_nz.numel() > 0 else torch.zeros((d_ff, 0), dtype=torch.float64)
         diag["support"] = {
             "d_m": int(d_m),
             "d_ff": int(d_ff),
@@ -588,7 +695,8 @@ def solve_universal_winner_cone_kkt(
             "A_support": A_fin[nz].contiguous(),
             "rec_idx_compact": rec_idx_compact,
             "CinvK_used": CinvK[:, used_recs].contiguous() if used_recs else torch.zeros((d_ff, 0), dtype=torch.float64),
-            "M_used": M_used.contiguous(),
+            "M_used": M_exact_c,
+            "R_used": R_exact_c,
             "rule_ids": [str(all_recs[int(ridx_fin[i])].get("rule_id", "")) for i in nz],
         }
     return D_cur, diag
@@ -757,7 +865,7 @@ def strict_full_vocab_bf16_verify(
                         if mn <= 0.0:
                             p_fail += 1
                     else:
-                        if mn < m0 - d_rel - 0.35:
+                        if mn < m0 - d_rel - 0.05:
                             p_fail += 1
                 else:
                     p_worst = min(p_worst, mn)

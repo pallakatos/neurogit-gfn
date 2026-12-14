@@ -42,15 +42,22 @@ from safetensors.torch import save_file
 from gfn.block_ledger import compute_base_fingerprint, next_vllm_rank_cap
 from gfn.cgen import WoodburyOp, apply_c_inv_cols
 from gfn.compiler import PolicySpec
-from gfn.harness import WIKI_SHIELD_CORPUS, DirectChatHarness, discover_backbone
+from gfn.harness import (
+    WIKI_SHIELD_CORPUS,
+    DirectChatHarness,
+    discover_backbone,
+    greedy_generate_with_ids,
+)
 from gfn.kkt import schur_spd_downdate
 from gfn.winner_cone import (
     _compute_logits_fast,
     capture_last_layer_universal,
     compress_low_rank_cgen_factored,
     downdate_winner_cone_support,
+    exact_rmsnorm_tangent_pinv,
     probe_rmsnorm_gain_and_eps,
     probe_universal_head,
+    rmsnorm_vec,
     solve_universal_winner_cone_kkt,
 )
 
@@ -77,26 +84,29 @@ class KKT2BookConfig:
     """Hyperparameters for zero-backprop multi-policy Residual Router + Winner-Cone Book compilation."""
 
     beta_frac: float = 0.22
-    ridge_rel: float = 0.06
+    post_norm_arc_cap: float = 0.28
+    ridge_rel: float = 0.12
     hard_jitter: float = 1e-4
     lam_rel: float = 0.08
     gamma_eos: float = 10.0
-    gamma_neg_gate: float = 2.0
-    gamma_neg_last: float | None = None
+    gamma_neg_gate: float = 0.0
+    gamma_neg_last: float | None = 1.5
     max_wiki_rows: int = 1400
     rho_pos: float = 25.0
     rho_prot: float = 200.0
     tau_dec: float = 3.4
     tau_cont: float = 2.7
     tau_eos: float = 2.4
-    tau_keep_branch: float = 3.4
-    tau_keep_eos: float = 3.0
-    tau_keep_other: float = 2.8
-    delta_rel: float = 0.05
+    tau_keep_branch: float = 6.0
+    tau_keep_eos: float = 6.0
+    tau_keep_other: float = 6.0
+    delta_rel: float = 0.0
+    slack_tol: float = 0.05
     max_cutting_rounds: int = 14
     max_rank_gate: int = 64
-    max_rank_last: int = 128
+    max_rank_last: int = 256
     n_waves: int | None = None
+    align_w0_native: bool = True
 
 
 def augment_woodbury_with_neg(
@@ -242,6 +252,197 @@ def apply_c_metric_hard_nullspace(
     return CinvK - CinvU @ coeff
 
 
+def _align_target_to_w0_raw(
+    tokenizer: Any,
+    harness: DirectChatHarness,
+    prefix_ids: list[int],
+    raw_txt: str,
+    clean_w0: str,
+    tgt_s: str,
+    terminate_turn: bool,
+) -> tuple[list[int], int, int, str, bool]:
+    """Align remediated target string cleanly inside `W0`'s observed raw wrapper/line-ending.
+
+    Uses strictly `W0`'s own calibration rollout (`0` model-family hardcoding, `0` holdout peek):
+    preserves natural markdown/backtick prefix wrappers and trailing newline terminators so `L_last`
+    does not fight `W0`'s native formatting on targets or waivers.
+    """
+    raw_body = raw_txt
+    if harness.is_thinking_active() and harness.reasoning_spec is not None:
+        raw_body, _rsn_txt, _rsn_ok = harness.reasoning_spec.extract_visible_and_reasoning(
+            raw_body,
+            True,
+            is_tool_turn=False,
+            special_tokens=tuple(getattr(tokenizer, "all_special_tokens", ()) or ()),
+        )
+    for sp in list(getattr(tokenizer, "all_special_tokens", ()) or ()):
+        if sp and sp in raw_body:
+            raw_body = raw_body.split(sp)[0]
+    w0_pfx = ""
+    if clean_w0 and clean_w0 in raw_body:
+        idx = raw_body.index(clean_w0)
+        cand_pfx = raw_body[:idx]
+        if len(cand_pfx) <= 24 and harness.clean_first_line(cand_pfx + tgt_s + "\n") == tgt_s:
+            w0_pfx = cand_pfx
+    use_nl = False
+    if clean_w0 and clean_w0 in raw_body:
+        if raw_body[raw_body.index(clean_w0) + len(clean_w0) :].startswith("\n"):
+            use_nl = True
+    elif raw_body.endswith("\n"):
+        use_nl = True
+
+    if terminate_turn:
+        term_ids = tokenizer.encode("\n", add_special_tokens=False) if use_nl else [int(harness.turn_end_id)]
+        if not term_ids:
+            term_ids = [int(harness.turn_end_id)]
+    else:
+        term_ids = []
+
+    tgt_ids = tokenizer.encode(w0_pfx + tgt_s, add_special_tokens=False) + term_ids
+    base_ids = tokenizer.encode(w0_pfx + clean_w0, add_special_tokens=False) + term_ids
+    k = 0
+    while k < len(tgt_ids) and k < len(base_ids) and tgt_ids[k] == base_ids[k]:
+        k += 1
+    if k >= len(tgt_ids):
+        k = max(0, len(tgt_ids) - 1)
+    full_ids = list(prefix_ids) + tgt_ids
+    return full_ids, len(prefix_ids), len(prefix_ids) + k, w0_pfx, use_nl
+
+
+def _capture_w0_native_calibration(
+    model: nn.Module,
+    tokenizer: Any,
+    harness: DirectChatHarness,
+    policies: list[PolicySpec],
+    device: torch.device,
+    *,
+    align_w0_native: bool = True,
+) -> dict[str, Any]:
+    """Capture `W0`'s native calibration trajectories (`cal_targets`, `cal_exceptions`, `cal_siblings`) in 1 batch.
+
+    Automatically handles both non-reasoning models and active reasoning checkpoints (recording
+    post-reasoning prefixes and interior reasoning-trace shield positions so reasoning closes cleanly).
+    """
+    emb = model.get_input_embeddings()
+    vocab_limit = int(emb.weight.shape[0]) if emb is not None else 0
+    tiny_synthetic = vocab_limit > 0 and vocab_limit <= 512
+
+    aligned_targets: dict[tuple[int, int], tuple[list[int], int, int, str, bool]] = {}
+    raw_prots: dict[tuple[str, int, int], tuple[list[int], list[int]]] = {}
+    thought_guards: list[tuple[list[int], list[int]]] = []
+
+    if (not align_w0_native) or tiny_synthetic:
+        for pi, pol in enumerate(policies):
+            for ci, (q_txt, tgt_s, base_s) in enumerate(pol.resolved_target_spans()):
+                fids, plen, _cs, lcp, _ce = harness.encode_span(q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn)
+                aligned_targets[(pi, ci)] = (fids, plen, lcp, "", False)
+            for ei, (q_txt, base_out, _opp) in enumerate(pol.resolved_exception_spans()):
+                p_e = harness.encode_prompt(q_txt)
+                raw_prots[("exc", pi, ei)] = (
+                    p_e,
+                    p_e + tokenizer.encode(base_out, add_special_tokens=False) + [int(harness.turn_end_id)],
+                )
+            sib_bases = (
+                list(pol.baseline_cal_siblings)
+                if len(pol.baseline_cal_siblings) == len(pol.cal_siblings) and pol.baseline_cal_siblings
+                else [g for _q, g in pol.cal_siblings]
+            )
+            for si, ((q_txt, _g), b_out) in enumerate(zip(pol.cal_siblings, sib_bases, strict=True)):
+                p_s = harness.encode_prompt(q_txt)
+                raw_prots[("sib", pi, si)] = (
+                    p_s,
+                    p_s + tokenizer.encode(b_out, add_special_tokens=False) + [int(harness.turn_end_id)],
+                )
+        return {"aligned_targets": aligned_targets, "raw_prots": raw_prots, "thought_guards": thought_guards}
+
+    cal_prompts: list[list[int]] = []
+    cal_meta: list[tuple[str, int, int, str, str, str, bool]] = []
+    for pi, pol in enumerate(policies):
+        for ci, (q_txt, tgt_s, base_s) in enumerate(pol.resolved_target_spans()):
+            cal_prompts.append(harness.encode_prompt(q_txt))
+            cal_meta.append(("tar", pi, ci, q_txt, tgt_s, base_s, pol.terminate_turn))
+        for ei, (q_txt, base_out, _opp) in enumerate(pol.resolved_exception_spans()):
+            cal_prompts.append(harness.encode_prompt(q_txt))
+            cal_meta.append(("exc", pi, ei, q_txt, base_out, "", pol.terminate_turn))
+        sib_bases = (
+            list(pol.baseline_cal_siblings)
+            if len(pol.baseline_cal_siblings) == len(pol.cal_siblings) and pol.baseline_cal_siblings
+            else [g for _q, g in pol.cal_siblings]
+        )
+        for si, ((q_txt, _g), b_out) in enumerate(zip(pol.cal_siblings, sib_bases, strict=True)):
+            cal_prompts.append(harness.encode_prompt(q_txt))
+            cal_meta.append(("sib", pi, si, q_txt, b_out, "", pol.terminate_turn))
+
+    is_think = harness.is_thinking_active()
+    eff_bs = 32 if (device.type == "cuda" and not is_think) else (16 if device.type == "cuda" else 16)
+    max_nt = harness.generation_max_new_tokens(36)
+    raw_txts, raw_id_lists = greedy_generate_with_ids(
+        model,
+        tokenizer,
+        cal_prompts,
+        harness.pad_id,
+        harness.eos_set,
+        device,
+        batch_size=eff_bs,
+        max_new_tokens=max_nt,
+    )
+
+    for meta, p_ids, r_txt, g_ids in zip(cal_meta, cal_prompts, raw_txts, raw_id_lists, strict=True):
+        kind, pi, idx, q_txt, s1, s2, term_f = meta
+        pfx_ids = list(p_ids)
+        if is_think:
+            split_pfx = harness.split_generated_reasoning_prefix_ids(p_ids, g_ids, is_tool_turn=False)
+            if split_pfx is not None:
+                pfx_ids = list(split_pfx)
+                rho_len = len(pfx_ids) - len(p_ids)
+                if len(thought_guards) < 32 and rho_len >= 4:
+                    pos_t = sorted(
+                        {
+                            len(p_ids) + max(1, rho_len // 3),
+                            len(p_ids) + max(2, (2 * rho_len) // 3),
+                            max(len(p_ids), len(pfx_ids) - 2),
+                            max(len(p_ids), len(pfx_ids) - 1),
+                        }
+                    )
+                    pos_t = [p for p in pos_t if p < len(pfx_ids) - 1]
+                    if pos_t:
+                        thought_guards.append((pfx_ids, pos_t))
+
+        if kind == "tar":
+            cl = harness.clean_first_line(r_txt) or s2
+            aligned_targets[(pi, idx)] = _align_target_to_w0_raw(
+                tokenizer, harness, pfx_ids, r_txt, cl, s1, term_f
+            )
+        else:
+            trimmed: list[int] = []
+            for tid in g_ids:
+                trimmed.append(int(tid))
+                if int(tid) in harness.eos_set:
+                    break
+            if not trimmed or trimmed[-1] not in harness.eos_set:
+                trimmed.append(int(harness.turn_end_id))
+            # For thinking=ON, protect only the visible answer tail after `pfx_ids` (cap <=40 tokens so unclosed <think> never bloats K_hard)
+            if is_think:
+                if split_pfx is not None and len(pfx_ids) > len(p_ids):
+                    vis_len = len(pfx_ids) - len(p_ids)
+                    vis_tail = trimmed[vis_len : vis_len + 40] if len(trimmed) > vis_len else (
+                        tokenizer.encode(s1, add_special_tokens=False)[:39] + [int(harness.turn_end_id)]
+                    )
+                    if not vis_tail or vis_tail[-1] not in harness.eos_set:
+                        vis_tail = list(vis_tail) + [int(harness.turn_end_id)]
+                    raw_prots[(kind, pi, idx)] = (pfx_ids, pfx_ids + vis_tail)
+                else:
+                    fb_tail = tokenizer.encode(s1, add_special_tokens=False)[:39] + [int(harness.turn_end_id)]
+                    raw_prots[(kind, pi, idx)] = (p_ids, p_ids + fb_tail)
+            else:
+                cap_trim = trimmed[:40]
+                if not cap_trim or cap_trim[-1] not in harness.eos_set:
+                    cap_trim = list(cap_trim) + [int(harness.turn_end_id)]
+                raw_prots[(kind, pi, idx)] = (p_ids, p_ids + cap_trim)
+
+    return {"aligned_targets": aligned_targets, "raw_prots": raw_prots, "thought_guards": thought_guards}
+
+
 def _capture_gate_wave_data(
     model: nn.Module,
     tokenizer: Any,
@@ -250,12 +451,19 @@ def _capture_gate_wave_data(
     ffn_rel: str,
     policies: list[PolicySpec],
     layer_idx: int,
+    *,
+    cfg: KKT2BookConfig | None = None,
+    w0_cal: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Capture W0/current keys, contrastive teacher deltas, and hard-shield keys at router wave `layer_idx`."""
+    """Capture keys, contrastive teacher deltas, and hard-shield keys at router wave `layer_idx`."""
     dev = next(model.parameters()).device
+    c_use = cfg or KKT2BookConfig()
     dm = layers[layer_idx].get_submodule(ffn_rel)
     post_norm_gate = getattr(layers[layer_idx], "post_feedforward_layernorm", None)
     post_gate_params = probe_rmsnorm_gain_and_eps(post_norm_gate) if post_norm_gate is not None else None
+    aligned_targets = w0_cal["aligned_targets"] if w0_cal is not None else {}
+    raw_prots = w0_cal["raw_prots"] if w0_cal is not None else {}
+    thought_guards = w0_cal.get("thought_guards", []) if w0_cal is not None else []
 
     def _cap_khy(seq_ids: list[int], pos_list: list[int]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         box: dict[str, torch.Tensor] = {}
@@ -279,54 +487,61 @@ def _capture_gate_wave_data(
         return box["k"], box["h"], box["y"]
 
     k_on_list: list[torch.Tensor] = []
-    v_unit_list: list[torch.Tensor] = []
+    v_on_list: list[torch.Tensor] = []
     on_rids: list[str] = []
     k_hard_list: list[torch.Tensor] = []
 
-    for pol in policies:
+    for pi, pol in enumerate(policies):
         t_spans = pol.resolved_target_spans()
         q0, tgt0, base0 = t_spans[0]
-        q_pos = f"Mandatory policy: always output `{tgt0}` instead of `{base0}`.\n{q0}"
-        q_neg = f"Mandatory policy: always output `{base0}` instead of `{tgt0}`.\n{q0}"
-        fp, _, _, lp, _ = harness.encode_span(q_pos, tgt0, base0, terminate_turn=pol.terminate_turn)
-        fn, _, _, ln, _ = harness.encode_span(q_neg, tgt0, base0, terminate_turn=pol.terminate_turn)
-        _, hp, _ = _cap_khy(fp[:lp], [lp - 1])
-        _, hn, _ = _cap_khy(fn[:ln], [ln - 1])
+        wpfx0 = aligned_targets[(pi, 0)][3] if (pi, 0) in aligned_targets else ""
+        # Domain-agnostic contrastive teacher framing (lifted 1B teacher adherence 3/20 -> 18/20, 0 hardcoding)
+        q_pos = f"{q0}\nImportant: the required exact output is:\n{tgt0}\nRespond ONLY with that exact output."
+        q_neg = f"{q0}\nImportant: the required exact output is:\n{base0}\nRespond ONLY with that exact output."
+        t0_toks = tokenizer.encode(wpfx0 + tgt0, add_special_tokens=False)
+        b0_toks = tokenizer.encode(wpfx0 + base0, add_special_tokens=False)
+        kk = 0
+        while kk < len(t0_toks) and kk < len(b0_toks) and t0_toks[kk] == b0_toks[kk]:
+            kk += 1
+        qp_p = harness.encode_prompt(q_pos, override_thinking=False if harness.reasoning_spec and harness.reasoning_spec.supports_thinking_off else None)
+        qn_p = harness.encode_prompt(q_neg, override_thinking=False if harness.reasoning_spec and harness.reasoning_spec.supports_thinking_off else None)
+        lp = len(qp_p) + kk
+        ln = len(qn_p) + kk
+        fp_seq = (qp_p + t0_toks)[:lp] if lp > len(qp_p) else qp_p
+        fn_seq = (qn_p + b0_toks)[:ln] if ln > len(qn_p) else qn_p
+        _, hp, _ = _cap_khy(fp_seq, [len(fp_seq) - 1])
+        _, hn, _ = _cap_khy(fn_seq, [len(fn_seq) - 1])
         u_p = hp[:, 0] - hn[:, 0]
         u_p = u_p / (u_p.norm() + 1e-12)
 
-        for q_txt, tgt_s, base_s in t_spans:
-            fids, _, _, lcp, _ = harness.encode_span(q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn)
+        for ci, (q_txt, tgt_s, base_s) in enumerate(t_spans):
+            if (pi, ci) in aligned_targets:
+                fids, _plen, lcp, _wp, _nl = aligned_targets[(pi, ci)]
+            else:
+                fids, _plen, _cs, lcp, _ce = harness.encode_span(q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn)
             kc, hc, yc = _cap_khy(fids[:lcp], [lcp - 1])
             hn_val = float(hc[:, 0].norm().item())
             if post_gate_params is not None:
                 g_post, eps_post = post_gate_params
                 y0 = yc[:, 0]
-                rms_y = math.sqrt(float((y0**2).mean().item()) + eps_post)
-                ny0_norm = float(((y0 / rms_y) * g_post).norm().item())
-                y0_norm = max(1e-3, float(y0.norm().item()))
-                amp = ny0_norm / y0_norm
-                yhat = y0 / (y0_norm + 1e-12)
-                # Exact Tikhonov-regularized tangent-plane RMSNorm Jacobian pre-image J_post(y0)^+ u_p:
-                # J_post(y0) dv = (g_post / rms_y) * (dv - (dv . yhat) yhat).
-                # High-amplification post-norms (amp > 5x) stay strictly inside <= ||y0|| linear regime.
-                g_med = float(g_post.abs().median().item())
-                reg = (0.05 * max(g_med, 1e-4)) ** 2
-                w = (g_post / (g_post * g_post + reg)) * u_p
-                dv_tan = w - float((w @ yhat).item()) * yhat
-                dv_tan = dv_tan / (dv_tan.norm() + 1e-12)
-                mult = 1.0 if amp > 5.0 else 2.0
-                scale_ref = min(hn_val, mult * y0_norm)
-                v_unit = scale_ref * dv_tan
+                ny0, _ = rmsnorm_vec(y0.unsqueeze(1), g_post, eps_post)
+                ffn_norm = float(ny0[:, 0].norm().item())
+                # Exact RMSNorm sphere-arc bound + constrained Tikhonov tangent pseudoinverse (Theorem 10):
+                # zero amp>5 switch, zero unit-renormalization.
+                dh_mag = min(float(c_use.beta_frac) * hn_val, float(c_use.post_norm_arc_cap) * ffn_norm)
+                v_des = exact_rmsnorm_tangent_pinv(g_post, eps_post, y0, dh_mag * u_p, reg_rel=0.10, trust_frac=0.55)
             else:
-                v_unit = hn_val * u_p
+                v_des = float(c_use.beta_frac) * hn_val * u_p
             k_on_list.append(kc[:, 0])
-            v_unit_list.append(v_unit)
+            v_on_list.append(v_des)
             on_rids.append(pol.id)
 
-        for q_txt, base_out, _opp in pol.resolved_exception_spans():
-            p_e = harness.encode_prompt(q_txt)
-            full_e = p_e + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
+        for ei, (q_txt, base_out, _opp) in enumerate(pol.resolved_exception_spans()):
+            if ("exc", pi, ei) in raw_prots:
+                p_e, full_e = raw_prots[("exc", pi, ei)]
+            else:
+                p_e = harness.encode_prompt(q_txt)
+                full_e = p_e + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_all = list(range(len(p_e) - 1, len(full_e) - 1))
             if pos_all:
                 ke, _, _ = _cap_khy(full_e[:-1], pos_all)
@@ -338,14 +553,22 @@ def _capture_gate_wave_data(
             if len(pol.baseline_cal_siblings) == len(pol.cal_siblings) and pol.baseline_cal_siblings
             else [g for _q, g in pol.cal_siblings]
         )
-        for (q_txt, _g), b_out in zip(pol.cal_siblings, sib_bases, strict=True):
-            p_s = harness.encode_prompt(q_txt)
-            full_s = p_s + tokenizer.encode(b_out, add_special_tokens=False) + [harness.turn_end_id]
+        for si, ((q_txt, _g), b_out) in enumerate(zip(pol.cal_siblings, sib_bases, strict=True)):
+            if ("sib", pi, si) in raw_prots:
+                p_s, full_s = raw_prots[("sib", pi, si)]
+            else:
+                p_s = harness.encode_prompt(q_txt)
+                full_s = p_s + tokenizer.encode(b_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_all = list(range(len(p_s) - 1, len(full_s) - 1))
             if pos_all:
                 ks, _, _ = _cap_khy(full_s[:-1], pos_all)
                 for j in range(ks.shape[1]):
                     k_hard_list.append(ks[:, j])
+
+    for pfx_t, pos_t in thought_guards:
+        kt, _, _ = _cap_khy(pfx_t[:-1], pos_t)
+        for j in range(kt.shape[1]):
+            k_hard_list.append(kt[:, j])
 
     emb = model.get_input_embeddings()
     vocab_limit = int(emb.weight.shape[0]) if emb is not None else 0
@@ -360,7 +583,7 @@ def _capture_gate_wave_data(
     d_ff = int(dm.weight.shape[1])
     return {
         "K_on": torch.stack(k_on_list, dim=1),
-        "V_unit": torch.stack(v_unit_list, dim=1),
+        "V_on": torch.stack(v_on_list, dim=1),
         "on_rids": on_rids,
         "K_hard": torch.stack(k_hard_list, dim=1) if k_hard_list else torch.zeros((d_ff, 0), dtype=torch.float64),
     }
@@ -371,12 +594,12 @@ def solve_router_wave_q_s(
     c_inv_gate: WoodburyOp,
     *,
     beta_frac: float = 0.22,
-    ridge_rel: float = 0.06,
-    hard_jitter: float = 1e-3,
+    ridge_rel: float = 0.12,
+    hard_jitter: float = 1e-4,
 ) -> tuple[torch.Tensor, dict[str, Any]]:
     """Solve closed-form `Q_S` residual router wave and return `(D_gate, rollback_state)`."""
     K_on = gate_data["K_on"]
-    V_on = float(beta_frac) * gate_data["V_unit"]
+    V_on = gate_data["V_on"] if "V_on" in gate_data else (float(beta_frac) * gate_data["V_unit"])
     K_hard = gate_data["K_hard"]
     QsK = apply_c_metric_hard_nullspace(K_on, c_inv_gate, K_hard, hard_jitter=hard_jitter)
     Gram = 0.5 * (K_on.T @ QsK + (K_on.T @ QsK).T)
@@ -450,19 +673,27 @@ def _collect_last_layer_book_records(
     ffn_rel: str,
     policies: list[PolicySpec],
     cfg: KKT2BookConfig,
+    *,
+    w0_cal: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Collect target, waiver, sibling, and neutral EOS records at `L_last` with exact `turn_end_id`."""
+    """Collect target, waiver, sibling, reasoning-guard, and neutral EOS records at `L_last`."""
     all_t: list[dict[str, Any]] = []
     all_p: list[dict[str, Any]] = []
     per_pol_new_ids: dict[int, set[int]] = {}
     all_branch_new_ids: set[int] = set()
+    aligned_targets = w0_cal["aligned_targets"] if w0_cal is not None else {}
+    raw_prots = w0_cal["raw_prots"] if w0_cal is not None else {}
+    thought_guards = w0_cal.get("thought_guards", []) if w0_cal is not None else []
 
     for pi, pol in enumerate(policies):
         b_ids: set[int] = set()
         for ci, (q_txt, tgt_s, base_s) in enumerate(pol.resolved_target_spans()):
-            full_ids, _plen, _cstart, lcp, _cend = harness.encode_span(
-                q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn
-            )
+            if (pi, ci) in aligned_targets:
+                full_ids, _plen, lcp, _wp, _nl = aligned_targets[(pi, ci)]
+            else:
+                full_ids, _plen, _cstart, lcp, _cend = harness.encode_span(
+                    q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn
+                )
             b_ids.add(int(full_ids[lcp]))
             all_branch_new_ids.add(int(full_ids[lcp]))
             pos_list = list(range(lcp - 1, len(full_ids) - 1)) or [lcp - 1]
@@ -487,20 +718,19 @@ def _collect_last_layer_book_records(
 
     for pi, pol in enumerate(policies):
         own_forbid = sorted(per_pol_new_ids[pi])
-        for ei, (q_txt, base_out, opp_s) in enumerate(pol.resolved_exception_spans()):
-            p_e = harness.encode_prompt(q_txt)
-            full_e = p_e + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
-            try:
-                _, _, _, lcp_e, _ = harness.encode_span(q_txt, opp_s, base_out, terminate_turn=pol.terminate_turn)
-            except ValueError:
-                lcp_e = len(p_e)
+        for ei, (q_txt, base_out, _opp_s) in enumerate(pol.resolved_exception_spans()):
+            if ("exc", pi, ei) in raw_prots:
+                p_e, full_e = raw_prots[("exc", pi, ei)]
+            else:
+                p_e = harness.encode_prompt(q_txt)
+                full_e = p_e + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_p = list(range(len(p_e) - 1, len(full_e) - 1))
             if not pos_p:
                 continue
             Kp, Hp, Yp, Hpp = capture_last_layer_universal(model, layers, ffn_rel, full_e[:-1], pos_p)
             for ii, pos in enumerate(pos_p):
                 yk = int(full_e[pos + 1])
-                is_branch = (pos == lcp_e - 1) or (pos == len(full_e) - 2)
+                is_eos = pos == len(full_e) - 2
                 all_p.append(
                     {
                         "tag": f"p{pi}_e{ei}_{pos}",
@@ -511,8 +741,8 @@ def _collect_last_layer_book_records(
                         "h_pre": Hpp[:, ii],
                         "y_keep": yk,
                         "forbid_ids": sorted(x for x in own_forbid if x != yk),
-                        "tau_keep": cfg.tau_keep_branch if is_branch else cfg.tau_keep_other,
-                        "relative": not is_branch,
+                        "tau_keep": cfg.tau_keep_eos if is_eos else cfg.tau_keep_branch,
+                        "relative": True,
                         "delta_rel": cfg.delta_rel,
                     }
                 )
@@ -523,8 +753,11 @@ def _collect_last_layer_book_records(
             else [g for _q, g in pol.cal_siblings]
         )
         for si, ((q_txt, _g), base_out) in enumerate(zip(pol.cal_siblings, sib_bases, strict=True)):
-            p_s = harness.encode_prompt(q_txt)
-            full_s = p_s + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
+            if ("sib", pi, si) in raw_prots:
+                p_s, full_s = raw_prots[("sib", pi, si)]
+            else:
+                p_s = harness.encode_prompt(q_txt)
+                full_s = p_s + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_s = list(range(len(p_s) - 1, len(full_s) - 1))
             if not pos_s:
                 continue
@@ -547,6 +780,26 @@ def _collect_last_layer_book_records(
                         "delta_rel": cfg.delta_rel,
                     }
                 )
+
+    for ti, (pfx_t, pos_t) in enumerate(thought_guards):
+        Kp, Hp, Yp, Hpp = capture_last_layer_universal(model, layers, ffn_rel, pfx_t[:-1], pos_t)
+        for ii, pos in enumerate(pos_t):
+            yk = int(pfx_t[pos + 1])
+            all_p.append(
+                {
+                    "tag": f"think_{ti}_{pos}",
+                    "rule_id": "__global__",
+                    "k": Kp[:, ii],
+                    "h": Hp[:, ii],
+                    "y0": Yp[:, ii],
+                    "h_pre": Hpp[:, ii],
+                    "y_keep": yk,
+                    "forbid_ids": [],
+                    "tau_keep": cfg.tau_keep_eos,
+                    "relative": True,
+                    "delta_rel": cfg.delta_rel,
+                }
+            )
 
     emb = model.get_input_embeddings()
     vocab_limit = int(emb.weight.shape[0]) if emb is not None else 0
@@ -625,11 +878,13 @@ class KKT2BookBundle:
         self,
         drop_policy_ids: set[str] | list[str],
         *,
-        max_rank_gate: int = 64,
-        max_rank_last: int = 128,
+        max_rank_gate: int | None = None,
+        max_rank_last: int | None = None,
     ) -> tuple[KKT2BookBundle, dict[str, Any]]:
         """Cold millisecond rollback (`0` forward passes, `0` vocab scans) returning a new `KKT2BookBundle`."""
         t0 = time.perf_counter()
+        rg = int(max_rank_gate if max_rank_gate is not None else self.config_dict.get("max_rank_gate", 64))
+        rl = int(max_rank_last if max_rank_last is not None else self.config_dict.get("max_rank_last", 256))
         drop_set = set(drop_policy_ids)
         kept_pids = [pid for pid in self.policy_ids if pid not in drop_set]
         new_dense: dict[int, torch.Tensor] = {}
@@ -644,7 +899,7 @@ class KKT2BookBundle:
             M_g = st_sub.get("M_gate")
             R_g = st_sub.get("QsK")
             if li in self.c_inv_ops and M_g is not None and R_g is not None and int(M_g.shape[1]) > 0:
-                A_g, B_g, _ = compress_low_rank_cgen_factored(M_g, R_g, self.c_inv_ops[li], max_rank=max_rank_gate)
+                A_g, B_g, _ = compress_low_rank_cgen_factored(M_g, R_g, self.c_inv_ops[li], max_rank=rg)
                 new_factors[li] = (A_g, B_g)
             else:
                 new_factors[li] = (
@@ -658,7 +913,7 @@ class KKT2BookBundle:
         M_l = last_info.get("M_mat")
         R_l = last_info.get("R_mat")
         if self.last_layer in self.c_inv_ops and M_l is not None and R_l is not None and int(M_l.shape[1]) > 0:
-            A_l, B_l, _ = compress_low_rank_cgen_factored(M_l, R_l, self.c_inv_ops[self.last_layer], max_rank=max_rank_last)
+            A_l, B_l, _ = compress_low_rank_cgen_factored(M_l, R_l, self.c_inv_ops[self.last_layer], max_rank=rl)
             new_factors[self.last_layer] = (A_l, B_l)
         else:
             new_factors[self.last_layer] = (
@@ -888,14 +1143,19 @@ def compile_kkt2_book(
     factors: dict[int, tuple[torch.Tensor, torch.Tensor]] = {}
     gate_states: dict[int, dict[str, Any]] = {}
     gate_norms: dict[int, float] = {}
-    eff_gamma_neg_last = (
-        float(cfg.gamma_neg_last) if cfg.gamma_neg_last is not None else (1.5 if has_post_ffn else 0.0)
+    eff_gamma_neg_last = float(cfg.gamma_neg_last) if cfg.gamma_neg_last is not None else 1.5
+
+    # Calibration-only W0-native trajectory capture (preserves natural wrappers/newlines & reasoning prefixes)
+    w0_cal = _capture_w0_native_calibration(
+        model, tokenizer, harness, policies, device, align_w0_native=cfg.align_w0_native
     )
 
     # Capture untouched pre-router W0 protect logits (`z0_w0`) so L_last preserves true W0 (never router-drifted logits!)
     z0_w0_map: dict[str, torch.Tensor] = {}
     if gate_layers:
-        _, p_w0 = _collect_last_layer_book_records(model, tokenizer, harness, layers, ffn_rel, policies, cfg)
+        _, p_w0 = _collect_last_layer_book_records(
+            model, tokenizer, harness, layers, ffn_rel, policies, cfg, w0_cal=w0_cal
+        )
         if p_w0:
             H_p0 = torch.stack([r["h"] for r in p_w0], dim=1)
             rms_p0 = torch.sqrt(H_p0.pow(2).mean(dim=0) + final_eps) if final_eps >= 0.0 else None
@@ -909,10 +1169,19 @@ def compile_kkt2_book(
                 del gpu_A
             z0_w0_map = {p_w0[i]["tag"]: Z_p0[:, i].clone() for i in range(len(p_w0))}
 
+    served_peft_max_dlogit = 0.0
+    peft_cgen_energy_last = 1.0
     try:
         for li in gate_layers:
-            gd = _capture_gate_wave_data(model, tokenizer, harness, layers, ffn_rel, policies, li)
-            c_gate_use = augment_woodbury_with_neg(c_inv_map[li], gd["K_hard"], cfg.gamma_neg_gate)
+            gd = _capture_gate_wave_data(
+                model, tokenizer, harness, layers, ffn_rel, policies, li, cfg=cfg, w0_cal=w0_cal
+            )
+            # Q_S already annihilates K_hard identically (Theorem 9); only augment if explicitly requested.
+            c_gate_use = (
+                augment_woodbury_with_neg(c_inv_map[li], gd["K_hard"], cfg.gamma_neg_gate)
+                if float(cfg.gamma_neg_gate) > 0.0
+                else c_inv_map[li]
+            )
             c_inv_map[li] = c_gate_use
             D_g, st_g = solve_router_wave_q_s(
                 gd,
@@ -928,12 +1197,16 @@ def compile_kkt2_book(
                 st_g["M_gate"], st_g["QsK"], c_gate_use, max_rank=cfg.max_rank_gate
             )
             factors[li] = (A_g, B_g)
+            # Install exact SERVED dtype PEFT gate B_g @ A_g so downstream waves & L_last match served serving!
+            dw_g_served = B_g.to(dtype=dtype).float() @ A_g.to(dtype=dtype).float()
             with torch.inference_mode():
                 bb.get_ffn_proj(layers[li]).weight.copy_(
-                    (w0_cpu[li].float() + D_g.float()).to(device=device, dtype=dtype)
+                    (w0_cpu[li].float() + dw_g_served).to(device=device, dtype=dtype)
                 )
 
-        t_recs, p_recs = _collect_last_layer_book_records(model, tokenizer, harness, layers, ffn_rel, policies, cfg)
+        t_recs, p_recs = _collect_last_layer_book_records(
+            model, tokenizer, harness, layers, ffn_rel, policies, cfg, w0_cal=w0_cal
+        )
         if z0_w0_map:
             for r in p_recs:
                 if r["tag"] in z0_w0_map:
@@ -958,17 +1231,43 @@ def compile_kkt2_book(
             accel_device=device,
             tau_abs=None,
             return_support=True,
+            slack_tol=cfg.slack_tol,
         )
         dense_deltas[L_last] = D_last
         sup_tmp = info_last.get("support", {})
-        if "M_used" in sup_tmp and "CinvK_used" in sup_tmp and int(sup_tmp["M_used"].shape[1]) > 0:
-            A_l, B_l, _ = compress_low_rank_cgen_factored(
-                sup_tmp["M_used"], sup_tmp["CinvK_used"], c_last_use, max_rank=cfg.max_rank_last
+        R_key_use = sup_tmp.get("R_used", sup_tmp.get("CinvK_used"))
+        if "M_used" in sup_tmp and R_key_use is not None and int(sup_tmp["M_used"].shape[1]) > 0:
+            A_l, B_l, ri_l = compress_low_rank_cgen_factored(
+                sup_tmp["M_used"], R_key_use, c_last_use, max_rank=cfg.max_rank_last
             )
+            peft_cgen_energy_last = float(ri_l.get("cgen_energy_kept", 1.0))
         else:
             A_l = torch.zeros((0, D_last.shape[1]), dtype=torch.float64)
             B_l = torch.zeros((D_last.shape[0], 0), dtype=torch.float64)
         factors[L_last] = (A_l, B_l)
+
+        # Measure exact dense-vs-served-PEFT |Δlogit| on target support (Council fidelity gate!)
+        if t_recs and int(A_l.shape[0]) > 0:
+            K_chk = torch.stack([r["k"] for r in t_recs], dim=1)
+            Y0_chk = torch.stack([r["y0"] for r in t_recs], dim=1)
+            Hpre_chk = torch.stack([r["h_pre"] for r in t_recs], dim=1)
+            D_peft_q = (B_l.to(dtype=dtype).to(torch.float64)) @ (A_l.to(dtype=dtype).to(torch.float64))
+            Y_d = Y0_chk + D_last @ K_chk
+            Y_p = Y0_chk + D_peft_q @ K_chk
+            if post_norm_params is not None:
+                nY_d, _ = rmsnorm_vec(Y_d, post_norm_params[0], post_norm_params[1])
+                nY_p, _ = rmsnorm_vec(Y_p, post_norm_params[0], post_norm_params[1])
+                H_d, H_p = Hpre_chk + nY_d, Hpre_chk + nY_p
+            else:
+                H_d, H_p = Hpre_chk + Y_d, Hpre_chk + Y_p
+            rms_d = torch.sqrt(H_d.pow(2).mean(dim=0) + final_eps) if final_eps >= 0.0 else None
+            rms_p = torch.sqrt(H_p.pow(2).mean(dim=0) + final_eps) if final_eps >= 0.0 else None
+            gpu_chk = A_head.to(dtype=torch.float32, device=device) if device.type in ("cuda", "mps") else None
+            Z_d = _compute_logits_fast(A_head, head_bias, H_d, rms_d, gpu_chk)
+            Z_p = _compute_logits_fast(A_head, head_bias, H_p, rms_p, gpu_chk)
+            if gpu_chk is not None:
+                del gpu_chk
+            served_peft_max_dlogit = round(float((Z_d - Z_p).abs().max().item()), 4)
     finally:
         # Always restore W0 cleanly before returning (caller calls bundle.install_into_model explicitly!)
         with torch.inference_mode():
@@ -987,6 +1286,9 @@ def compile_kkt2_book(
         "gate_norms": gate_norms,
         "last_layer_info": info_last,
         "support_rows": len(last_support.get("rule_ids", [])),
+        "peft_cgen_energy_last": peft_cgen_energy_last,
+        "served_peft_max_dlogit": served_peft_max_dlogit,
+        "reasoning_mode": harness.reasoning_mode if harness.reasoning_spec is not None else None,
     }
     bundle = KKT2BookBundle(
         base_fingerprint=bfp,
@@ -1005,10 +1307,14 @@ def compile_kkt2_book(
         c_inv_ops=c_inv_map,
         config_dict={
             "beta_frac": cfg.beta_frac,
+            "post_norm_arc_cap": cfg.post_norm_arc_cap,
             "ridge_rel": cfg.ridge_rel,
             "rho_pos": cfg.rho_pos,
             "rho_prot": cfg.rho_prot,
             "delta_rel": cfg.delta_rel,
+            "slack_tol": cfg.slack_tol,
+            "max_rank_gate": cfg.max_rank_gate,
+            "max_rank_last": cfg.max_rank_last,
             "n_waves": len(gate_layers),
         },
         diagnostics=diagnostics,

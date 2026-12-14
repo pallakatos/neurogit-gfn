@@ -825,4 +825,142 @@ theorem schur_downdate_exact_linear_solve {nA nB : Nat}
   rw [h_sub_vec, h_term1, h_term2]
   funext i; dsimp; omega
 
+/-! ## Theorem 10 (`v1.0.8`): Unique Constrained Tikhonov Tangent-Plane Minimizer (`gfn/winner_cone.py`) -/
+
+/-- Constrained Tikhonov objective `J(v) = ∑_i ((d_i v_i - u_i)² + λ v_i²)` for arbitrary signed, unequal gains `d`. -/
+def tangentTikhonovObj {n : Nat} (d u : Vec n) (lam : Int) (v : Vec n) : Int :=
+  finSum (fun i => (d i * v i - u i) * (d i * v i - u i) + lam * (v i * v i))
+
+theorem finSum_eq_zero_of_nonneg {n : Nat} (f : Fin n → Int)
+    (hnn : ∀ i, 0 ≤ f i) (hsum : finSum f = 0) : ∀ i, f i = 0 := by
+  induction n with
+  | zero => intro i; exact Fin.elim0 i
+  | succ k ih =>
+    intro i
+    unfold finSum at hsum
+    have h0 : 0 ≤ f ⟨0, Nat.zero_lt_succ k⟩ := hnn ⟨0, Nat.zero_lt_succ k⟩
+    have hrest : 0 ≤ finSum (fun j : Fin k => f ⟨j.val + 1, by omega⟩) :=
+      finSum_nonneg _ (fun j => hnn ⟨j.val + 1, by omega⟩)
+    have hf0 : f ⟨0, Nat.zero_lt_succ k⟩ = 0 := by omega
+    have hfr : finSum (fun j : Fin k => f ⟨j.val + 1, by omega⟩) = 0 := by omega
+    cases i with
+    | mk val isLt =>
+      cases val with
+      | zero => exact hf0
+      | succ p =>
+        exact ih (fun j => f ⟨j.val + 1, by omega⟩) (fun j => hnn ⟨j.val + 1, by omega⟩) hfr ⟨p, by omega⟩
+
+/-- Theorem 10a (Global Optimality & Strict Uniqueness of the Constrained Tikhonov Tangent Minimizer):
+    For ANY signed, unequal diagonal gains `d : Vec n` and ANY `λ > 0`, if `v*` lies on the tangent
+    hyperplane `⟨y, v*⟩ = 0` and satisfies the Lagrange KKT stationarity equation
+      `∀ i, (d_i² + λ) v*_i + μ y_i = d_i u_i`,
+    then for EVERY tangent vector `v` (`⟨y, v⟩ = 0`):
+      (1) `J(v) = J(v*) + ∑_i (d_i² + λ) (v_i - v*_i)² ≥ J(v*)`, and
+      (2) `J(v) ≤ J(v*) → v = v*` (unique tangent minimizer!). -/
+theorem tangent_tikhonov_unique_minimizer {n : Nat}
+    (d u y v_star : Vec n) (lam mu : Int)
+    (hlam : 0 < lam)
+    (htan_star : dot y v_star = 0)
+    (hkkt : ∀ i, (d i * d i + lam) * v_star i + mu * y i = d i * u i) :
+    (∀ v : Vec n, dot y v = 0 →
+      tangentTikhonovObj d u lam v =
+        tangentTikhonovObj d u lam v_star +
+          finSum (fun i => (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i)))) ∧
+    (∀ v : Vec n, dot y v = 0 →
+      tangentTikhonovObj d u lam v_star ≤ tangentTikhonovObj d u lam v) ∧
+    (∀ v : Vec n, dot y v = 0 →
+      tangentTikhonovObj d u lam v ≤ tangentTikhonovObj d u lam v_star → v = v_star) := by
+  have hdiff : ∀ v : Vec n, dot y v = 0 →
+      tangentTikhonovObj d u lam v =
+        tangentTikhonovObj d u lam v_star +
+          finSum (fun i => (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i))) := by
+    intro v htan_v
+    have horth_h : finSum (fun i => y i * (v i - v_star i)) = 0 := by
+      have hrew : (fun i => y i * (v i - v_star i)) = (fun i => y i * v i - y i * v_star i) := by
+        funext i; exact Int.mul_sub _ _ _
+      rw [hrew, finSum_sub]
+      change dot y v - dot y v_star = 0
+      rw [htan_v, htan_star]; decide
+    have hpt : ∀ i,
+        ((d i * v i - u i) * (d i * v i - u i) + lam * (v i * v i)) =
+        ((d i * v_star i - u i) * (d i * v_star i - u i) + lam * (v_star i * v_star i)) +
+        ((d i * d i + lam) * ((v i - v_star i) * (v i - v_star i)) + (-2 * mu) * (y i * (v i - v_star i))) := by
+      intro i
+      have hk := hkkt i
+      grind
+    unfold tangentTikhonovObj
+    have hfun : (fun i => (d i * v i - u i) * (d i * v i - u i) + lam * (v i * v i)) =
+        (fun i => ((d i * v_star i - u i) * (d i * v_star i - u i) + lam * (v_star i * v_star i)) +
+          ((d i * d i + lam) * ((v i - v_star i) * (v i - v_star i)) + (-2 * mu) * (y i * (v i - v_star i)))) := by
+      funext i; exact hpt i
+    rw [hfun]
+    have hsplit1 := finSum_add
+      (fun i => (d i * v_star i - u i) * (d i * v_star i - u i) + lam * (v_star i * v_star i))
+      (fun i => (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i)) + (-2 * mu) * (y i * (v i - v_star i)))
+    have hsplit2 := finSum_add
+      (fun i => (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i)))
+      (fun i => (-2 * mu) * (y i * (v i - v_star i)))
+    rw [hsplit1, hsplit2, finSum_mul_left, horth_h, Int.mul_zero, Int.add_zero]
+  have hquad_nn : ∀ v : Vec n,
+      0 ≤ finSum (fun i => (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i))) := by
+    intro v
+    apply finSum_nonneg; intro i
+    have hd2 : 0 ≤ d i * d i := sq_nonneg (d i)
+    have hpos : 0 ≤ d i * d i + lam := by omega
+    exact Int.mul_nonneg hpos (sq_nonneg (v i - v_star i))
+  refine ⟨hdiff, ?_, ?_⟩
+  · intro v hv
+    rw [hdiff v hv]
+    have hq := hquad_nn v
+    omega
+  · intro v hv hle
+    have hEq := hdiff v hv
+    have hq_nn := hquad_nn v
+    have hq_zero : finSum (fun i => (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i))) = 0 := by
+      omega
+    have hterm_nn : ∀ i, 0 ≤ (d i * d i + lam) * ((v i - v_star i) * (v i - v_star i)) := by
+      intro i
+      have hd2 : 0 ≤ d i * d i := sq_nonneg (d i)
+      exact Int.mul_nonneg (by omega) (sq_nonneg _)
+    have hterm_zero := finSum_eq_zero_of_nonneg _ hterm_nn hq_zero
+    funext i
+    have hti := hterm_zero i
+    have hd2 : 0 ≤ d i * d i := sq_nonneg (d i)
+    have hpos : d i * d i + lam ≠ 0 := by omega
+    have hsq0 : (v i - v_star i) * (v i - v_star i) = 0 := by
+      rcases Int.mul_eq_zero.mp hti with h1 | h2
+      · exact absurd h1 hpos
+      · exact h2
+    have hsub0 : v i - v_star i = 0 := by
+      rcases Int.mul_eq_zero.mp hsq0 with h1 | h1 <;> exact h1
+    omega
+
+/-- Theorem 10b (Closed-Form Denominator-Cleared Lagrange Formula `v* = (yᵀz) w₀ - (yᵀw₀) z`):
+    When `w₀` and `z` solve `(d_i² + λ) w₀_i = d_i u_i` and `(d_i² + λ) z_i = y_i`, the closed-form
+    tangent projection `v_scaled = (yᵀz) w₀ - (yᵀw₀) z` satisfies exact tangency `⟨y, v_scaled⟩ = 0`
+    and exact KKT stationarity `(d_i² + λ) v_scaled_i + (yᵀw₀) y_i = (yᵀz) (d_i u_i)`! -/
+theorem tangent_tikhonov_closed_form {n : Nat}
+    (d u y w0 z : Vec n) (lam : Int)
+    (hw0 : ∀ i, (d i * d i + lam) * w0 i = d i * u i)
+    (hz : ∀ i, (d i * d i + lam) * z i = y i) :
+    let denom := dot y z
+    let num := dot y w0
+    let v_scaled : Vec n := fun i => denom * w0 i - num * z i
+    dot y v_scaled = 0 ∧
+    (∀ i, (d i * d i + lam) * v_scaled i + num * y i = denom * (d i * u i)) := by
+  intro denom num v_scaled
+  constructor
+  · unfold dot v_scaled
+    have hrew : (fun i => y i * (denom * w0 i - num * z i)) =
+        (fun i => denom * (y i * w0 i) - num * (y i * z i)) := by
+      funext i; grind
+    rw [hrew, finSum_sub, finSum_mul_left, finSum_mul_left]
+    change denom * num - num * denom = 0
+    grind
+  · intro i
+    dsimp [v_scaled]
+    have h1 := hw0 i
+    have h2 := hz i
+    grind
+
 end NeuroGitGFN

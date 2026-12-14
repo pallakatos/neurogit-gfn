@@ -70,7 +70,7 @@ FORBIDDEN_NAME_RE = re.compile(
 
 FROZEN_GFN_SHA256: dict[str, str] = {
     "README.md": "b19bf6adf9d294f7f5c27a128f31b7e73dff7bb1c36acafe66ef61e7ca5eb5af",
-    "__init__.py": "21b52d23ed0860dda9c515b5598e91d933fdd3ed770153331dd528ab652948d0",
+    "__init__.py": "12ad5f6bd6084669162c12351e1a9581eb286c3ddda87557d515b108f220cc5c",
     "__main__.py": "f8b879cd859c239227a979d1be0d503cde11c8a42d9923ca537fd7cd2121fdc9",
     "authoring.py": "8f6c8d979cf46fb1782e70e527d0c4987867b041d0747dd0b7deb028b5a1c8e8",
     "block_ledger.py": "29c712a527b53721d22685c3821f9d1bc2daaffc63b2d8a2f9e48f691b3da5e3",
@@ -82,13 +82,13 @@ FROZEN_GFN_SHA256: dict[str, str] = {
     "fingerprint.py": "0ed21acf2efe915218888637ff15c44e8d86e7a584d9efa2cdf0b75199bfdfba",
     "harness.py": "59aad00c79650c613a72170efd5b0d6b0b8cfe631e561e9e5994d8c261bbf451",
     "kkt.py": "eb9630a15c17a74097ea98a1630d56ffdba056e94283d0d64595eefe2c55f1b0",
-    "kkt2_book.py": "55f9713776243ae5a391e1ae146bad58fd025c72874d379e49aac1eafdbc7a09",
+    "kkt2_book.py": "1f1fa66ada061fd68d2e47bd23f1f742ad309b0070a9138bdc779046471e6188",
     "kkt2_commit.py": "b9d0729d3e00705adcd6b260a1cf85e905c70cb2265b7d0c32e48ce11dc2b061",
     "span_commit.py": "ee9f8d7fd18cdf36a0a98fea6f3ecba6e967d40e8117257043ef7c1e8250a69d",
     "span_data.py": "0cf0e3660014d90fe5073b5eaf511f24385589b4af348b3a51ee9c88d07bec07",
     "studio.py": "29339a48794352672f551d30893e1fd6ee495974c1c3083b6e956766b5db2136",
     "subspace.py": "2f24febe8ef0ce5ba6dce9664673c41c14f32d79332ffd3ac62dfef8fc6fd9d0",
-    "winner_cone.py": "c0748aa685e47cd2fa45b899657a78f87f0e3aaee7ea4cab3804bc2768f01640",
+    "winner_cone.py": "2d5a8c33eb48a5264d95c30e2f080b14e2112b7fd785594738cacddf5fdd6f20",
 }
 
 

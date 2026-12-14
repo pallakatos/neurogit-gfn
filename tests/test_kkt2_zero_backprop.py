@@ -518,6 +518,80 @@ def test_factored_cgen_svd_and_woodbury_neg_covariance_exactness() -> None:
                 assert node.id not in forbidden, f"Forbidden {node.id} in {mod}:{node.lineno}"
 
 
+def test_exact_rmsnorm_tangent_pinv_signed_unequal_gains_and_postnorm_support() -> None:
+    """Verify `exact_rmsnorm_tangent_pinv` matches dense constrained KKT to <1e-10 on signed, unequal gains
+    and verify Post-Norm Winner-Cone KKT exports `M_used @ R_used^T == D_cur` identically (zero step mismatch).
+    """
+    import math
+
+    from gfn.winner_cone import exact_rmsnorm_tangent_pinv, solve_universal_winner_cone_kkt
+
+    torch.manual_seed(42)
+    d = 64
+    # Signed, wildly unequal gains spanning [-1.34, +500.0] (matching Gemma-3 / Post-Norm stress regime)
+    g_signed = torch.cat(
+        [
+            torch.tensor([-1.34, -0.45, 0.0, 0.15], dtype=torch.float64),
+            torch.exp(torch.linspace(-1.5, math.log(500.0), d - 4, dtype=torch.float64)),
+        ]
+    )
+    eps = 1e-6
+    y0 = torch.randn(d, dtype=torch.float64)
+    dh_des = torch.randn(d, dtype=torch.float64) * 0.5
+    r_y = math.sqrt(float((y0 * y0).mean().item()) + eps)
+    d_vec = g_signed / r_y
+    yhat = y0 / y0.norm()
+    d_med = float(d_vec.abs().median().item())
+    reg = (0.10 * d_med) ** 2
+
+    # Independent dense saddle-point KKT system:
+    #   [diag(d^2 + reg),  yhat] [dv] = [d * dh_des]
+    #   [yhat^T,             0 ] [mu]   [    0     ]
+    K_kkt = torch.zeros((d + 1, d + 1), dtype=torch.float64)
+    K_kkt[:d, :d] = torch.diag(d_vec * d_vec + reg)
+    K_kkt[:d, d] = yhat
+    K_kkt[d, :d] = yhat
+    rhs_kkt = torch.zeros(d + 1, dtype=torch.float64)
+    rhs_kkt[:d] = d_vec * dh_des
+    sol_ref = torch.linalg.solve(K_kkt, rhs_kkt)[:d]
+
+    sol_ours = exact_rmsnorm_tangent_pinv(g_signed, eps, y0, dh_des, reg_rel=0.10, trust_frac=1e9)
+    rel_err = float((sol_ours - sol_ref).norm().item() / max(1e-12, float(sol_ref.norm().item())))
+    assert rel_err < 1e-12, f"Relative error vs dense KKT too large: {rel_err:.3e}"
+    assert abs(float((sol_ours @ yhat).item())) < 1e-14, "Tangent orthogonality violated!"
+
+    # Also verify exact Post-Norm support identity: M_used @ R_used^T == D_cur
+    V, d_m, d_ff = 24, 16, 20
+    A_head = torch.randn((V, d_m), dtype=torch.float64) * 0.5
+    c_inv: WoodburyOp = (torch.zeros((d_ff, 0), dtype=torch.float64), torch.zeros(0, dtype=torch.float64), 1.0)
+    g_p = torch.linspace(0.5, 4.0, d_m, dtype=torch.float64)
+    t_recs = []
+    for i in range(3):
+        k_i = torch.randn(d_ff, dtype=torch.float64)
+        y_i = torch.randn(d_m, dtype=torch.float64)
+        h_pre = torch.randn(d_m, dtype=torch.float64)
+        ry = math.sqrt(float((y_i * y_i).mean().item()) + 1e-6)
+        h_i = h_pre + (y_i / ry) * g_p
+        t_recs.append({"k": k_i, "h": h_i, "y0": y_i, "h_pre": h_pre, "y_id": i, "tau": 2.0, "rule_id": f"r{i}"})
+    D_post, diag_post = solve_universal_winner_cone_kkt(
+        A_head, None, 1e-6, c_inv, t_recs, [], post_norm_params=(g_p, 1e-6), max_cutting_rounds=8, return_support=True
+    )
+    sup = diag_post["support"]
+    D_recon = sup["M_used"] @ sup["R_used"].T
+    assert torch.allclose(D_post, D_recon, atol=1e-11), "Post-Norm exported factors diverged from D_cur!"
+
+    # Verify equilibrated dual QP + stall-guard converges on ill-conditioned Post-Norm-scale Gram
+    from gfn.winner_cone import solve_dual_qp_equilibrated
+
+    rng = np.random.default_rng(7)
+    U_ill = rng.standard_normal((24, 32)) * np.geomspace(1.0, 2e2, 32)[None, :]
+    G_ill = U_ill @ U_ill.T + 1e-4 * np.eye(24)
+    b_ill = rng.uniform(0.1, 2.0, size=24)
+    alpha_ill, kkt_ill = solve_dual_qp_equilibrated(G_ill, b_ill, maxiter=1200)
+    assert kkt_ill < 1e-4, f"Equilibrated dual QP stalled on ill-conditioned Gram: kkt_res={kkt_ill:.3e}"
+    assert int((alpha_ill > 0).sum()) >= 3
+
+
 
 def test_extract_attn_qkv_o_separate_and_fused() -> None:
     """`extract_attn_qkv_o` supports both separate and fused attention projections; near-neighbor generator works generically."""
