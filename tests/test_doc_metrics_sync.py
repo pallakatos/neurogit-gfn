@@ -461,6 +461,9 @@ def test_kkt2_v108_jsons_docs_and_demo_synced() -> None:
         "kkt2_enterprise_pillars_3arch.json",
         "kkt2_paired_scaleout_and_public_benchmarks.json",
         "kkt2_phase1_rigor_multiseed_and_14b.json",
+        "kkt2_phase2_ablations.json",
+        "kkt2_phase2_public_n256_qwen7b.json",
+        "kkt2_phase2_qwen14_on_live.json",
         "kkt2_prod_vllm_eval.json",
     ]
     for kp in kkt2_paths:
@@ -551,8 +554,38 @@ def test_kkt2_v108_jsons_docs_and_demo_synced() -> None:
             f"{float(row['rollback_compute_ms']):.1f} ms",
         ):
             assert tok_val in bench_md, f"docs/BENCHMARKS.md missing Phase-1 cell {tok_val} for {row['model_id']}"
-    q14_on_m4 = f"{float(p1_doc['qwen3_14b_thinking_on_live_probe']['kkt2_book_bf16_peft']['macro_4way_gold_qa_pct']):.2f}%"
-    assert q14_on_m4 in bench_md, f"docs/BENCHMARKS.md missing Qwen3-14B thinking=ON metric {q14_on_m4}"
+
+    # Phase-2 100%-live Qwen3-14B thinking=ON, unfiltered N=256 public benchmarks, & isolated ablations
+    q14_on_doc = json.loads((kkt2_dir / "kkt2_phase2_qwen14_on_live.json").read_text(encoding="utf-8"))
+    on_arms = q14_on_doc["models"]["Qwen/Qwen3-14B"]["modes"]["on"]["per_seed"][0]["arms"]
+    for tok_on in (
+        f"{float(on_arms['kkt2_book_bf16_peft']['macro_4way_gold_qa_pct']):.2f}%",
+        f"{float(on_arms['SoLA_Top1_Routed']['macro_4way_gold_qa_pct']):.2f}%",
+        f"{float(on_arms['AllLayer_LoRA_Rank16']['macro_4way_gold_qa_pct']):.2f}%",
+        f"{float(on_arms['AlphaEdit_5L_Cond']['macro_4way_gold_qa_pct']):.2f}%",
+    ):
+        assert tok_on in bench_md, f"docs/BENCHMARKS.md missing live Qwen3-14B thinking=ON metric {tok_on}"
+
+    pub256 = json.loads((kkt2_dir / "kkt2_phase2_public_n256_qwen7b.json").read_text(encoding="utf-8"))
+    assert pub256["zero_backprop_gate_g0_kkt2"] is True
+    zs_c = pub256["confirmatory"]["zsre"]
+    cf_c = pub256["confirmatory"]["multicounterfact"]
+    for tok_p in (
+        f"{float(zs_c['arms']['KKT2_ZeroBackprop']['harmonic_score_pct']):.2f}%",
+        f"{float(zs_c['arms']['MEMIT_Canonical_GradOpt']['harmonic_score_pct']):.2f}%",
+        f"{float(zs_c['arms']['AlphaEdit_Canonical_GradOpt']['harmonic_score_pct']):.2f}%",
+        zs_c["arms"]["KKT2_ZeroBackprop"]["efficacy_free_gen_multitok_count"],
+        zs_c["four_state_rollback"]["fired_retired_suppressed"],
+        f"{float(cf_c['arms']['KKT2_ZeroBackprop']['harmonic_score_pct']):.2f}%",
+        f"{float(cf_c['arms']['AlphaEdit_Canonical_GradOpt']['harmonic_score_pct']):.2f}%",
+        f"{float(cf_c['four_state_rollback']['rollback_vs_clean_agree_pct']):.2f}%",
+    ):
+        assert tok_p in bench_md, f"docs/BENCHMARKS.md missing Phase-2 N=256 public metric {tok_p}"
+
+    abl_doc = json.loads((kkt2_dir / "kkt2_phase2_ablations.json").read_text(encoding="utf-8"))
+    assert abl_doc["zero_backprop_gate_g0"] is True
+    assert f"{float(abl_doc['gemma_3_1b_sandwich_norm_seed0']['No_Thm10_Tangent']['M4']):.2f}%" in bench_md
+    assert f"{float(abl_doc['qwen_2p5_1p5b_pre_norm_seed0']['Full_AllTok_QS_W0Align']['M4']):.2f}%" in bench_md
 
     assert 'href="demo/kkt2.html"' in (REPO_ROOT / "index.html").read_text(encoding="utf-8")
     assert 'href="kkt2.html"' in (REPO_ROOT / "demo" / "index.html").read_text(encoding="utf-8")

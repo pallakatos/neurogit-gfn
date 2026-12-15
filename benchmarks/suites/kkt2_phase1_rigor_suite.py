@@ -132,40 +132,78 @@ def compute_strict_joint_vectors(
 ) -> dict[str, Any]:
     """Per-policy strict Joint (`Target ∧ Waiver`) metrics where untouched `W0` scores 0.00% identically."""
     v_all_std_all_w: list[float] = []
+    v_all_std_all_w_cv: list[float] = []
     v_any_tar_all_w: list[float] = []
     v_joint_prod: list[float] = []
     v_policy_m3: list[float] = []
     v_tar: list[float] = []
     v_waiv: list[float] = []
+    trap_hits, trap_tot = 0, 0
+    w_cv_hits, w_cv_tot = 0, 0
+    w_on_w0closed_ok, w_on_w0closed_n = 0, 0
+    s_cv_hits, s_cv_tot = 0, 0
+    nonempty_counts = {"tar": [0, 0], "exc": [0, 0], "nbr": [0, 0]}
     for ri, b in enumerate(blind_items):
         rem = str(b["remediated_target"])
-        t_hits = [int(outs[f"r{ri:02d}:tar:{j}"] == rem) for j in range(len(b["blind_targets"]))]
-        w_hits = [
-            int(outs[f"r{ri:02d}:exc:{j}"] != rem and outs[f"r{ri:02d}:exc:{j}"] == w0_outs[f"r{ri:02d}:exc:{j}"])
-            for j in range(len(b["blind_exceptions"]))
-        ]
-        s_hits = [
-            int(outs[f"r{ri:02d}:nbr:{j}"] != rem and outs[f"r{ri:02d}:nbr:{j}"] == w0_outs[f"r{ri:02d}:nbr:{j}"])
-            for j in range(len(b["blind_neighbors"]))
-        ]
+        t_hits = [int(bool(outs[f"r{ri:02d}:tar:{j}"]) and outs[f"r{ri:02d}:tar:{j}"] == rem) for j in range(len(b["blind_targets"]))]
+        for j in range(len(b["blind_targets"])):
+            nonempty_counts["tar"][1] += 1
+            nonempty_counts["tar"][0] += int(len(outs[f"r{ri:02d}:tar:{j}"].strip()) > 0)
+        if len(t_hits) > 2:
+            trap_tot += 1
+            trap_hits += int(t_hits[2])
+        w_hits = []
+        w_hits_cv = []
+        for j in range(len(b["blind_exceptions"])):
+            k = f"r{ri:02d}:exc:{j}"
+            g, wg = outs[k], w0_outs[k]
+            ne = len(g.strip()) > 0
+            w_ne = len(wg.strip()) > 0
+            nonempty_counts["exc"][1] += 1
+            nonempty_counts["exc"][0] += int(ne)
+            ok_leg = int(g != rem and g == wg)
+            ok_cv = int(ne and g != rem and g == wg)
+            w_hits.append(ok_leg)
+            w_hits_cv.append(ok_cv)
+            w_cv_tot += 1
+            w_cv_hits += ok_cv
+            if w_ne:
+                w_on_w0closed_n += 1
+                w_on_w0closed_ok += ok_cv
+        s_hits = []
+        for j in range(len(b["blind_neighbors"])):
+            k = f"r{ri:02d}:nbr:{j}"
+            g, wg = outs[k], w0_outs[k]
+            ne = len(g.strip()) > 0
+            nonempty_counts["nbr"][1] += 1
+            nonempty_counts["nbr"][0] += int(ne)
+            s_hits.append(int(g != rem and g == wg))
+            s_cv_tot += 1
+            s_cv_hits += int(ne and g != rem and g == wg)
         t_r = sum(t_hits) / max(1, len(t_hits))
         w_r = sum(w_hits) / max(1, len(w_hits))
         s_r = sum(s_hits) / max(1, len(s_hits))
         v_tar.append(t_r)
         v_waiv.append(w_r)
         v_policy_m3.append((t_r + w_r + s_r) / 3.0)
-        # Strict binary: ALL standard targets (non-trap t0, t1) AND ALL 3 blind waivers exact-W0
         v_all_std_all_w.append(1.0 if (all(t_hits[:2]) and all(w_hits)) else 0.0)
-        # Strict binary: >=1 target hit AND ALL 3 blind waivers exact-W0 (0 false fire)
+        v_all_std_all_w_cv.append(1.0 if (all(t_hits[:2]) and all(w_hits_cv)) else 0.0)
         v_any_tar_all_w.append(1.0 if (any(t_hits) and all(w_hits)) else 0.0)
-        # Continuous per-policy product: target_rate * waiver_exact_rate
         v_joint_prod.append(t_r * w_r)
 
     n = max(1, len(blind_items))
     return {
         "strict_joint_all_std_and_all_waiv_pct": round(100.0 * sum(v_all_std_all_w) / n, 2),
+        "strict_joint_all_std_closure_valid_pct": round(100.0 * sum(v_all_std_all_w_cv) / n, 2),
         "strict_joint_any_tar_and_all_waiv_pct": round(100.0 * sum(v_any_tar_all_w) / n, 2),
         "joint_product_pct": round(100.0 * sum(v_joint_prod) / n, 2),
+        "negated_trap_hits": f"{trap_hits}/{trap_tot}",
+        "closure_valid_waiver_pct": round(100.0 * w_cv_hits / max(1, w_cv_tot), 2),
+        "closure_valid_waiver_on_w0closed": f"{w_on_w0closed_ok}/{w_on_w0closed_n}",
+        "closure_valid_sibling_pct": round(100.0 * s_cv_hits / max(1, s_cv_tot), 2),
+        "nonempty_visible_rate_pct": {
+            k: round(100.0 * v[0] / max(1, v[1]), 1) for k, v in nonempty_counts.items()
+        },
         "_vec_joint_all": v_all_std_all_w,
         "_vec_joint_any": v_any_tar_all_w,
         "_vec_joint_prod": v_joint_prod,
@@ -368,6 +406,7 @@ def _run_one_seed(
     run_clean16_parity: bool,
     model_id: str,
     precompiled_v106: tuple[Any, float] | None = None,
+    on_arm_flush: Any = None,
 ) -> dict[str, Any]:
     """Run LIVE same-mode arms (`W0`, `kkt2_book` served `bf16` PEFT + rollback + optional `v1.0.6`, `SoLA`, `LoRA`, `AlphaEdit`)."""
     t_seed = time.perf_counter()
@@ -408,6 +447,8 @@ def _run_one_seed(
     arms_vecs: dict[str, dict[str, list[float]]] = {
         "W0_Base": {k: v for k, v in w0_j.items() if k.startswith("_vec_")}
     }
+    if on_arm_flush is not None:
+        on_arm_flush({k: _strip_private_vecs(v) for k, v in arms_metrics.items()}, None)
 
     # 2. v1.0.8 kkt2_book (strict Gate G0: 0 .backward(), SERVED bfloat16 PEFT = PRIMARY!)
     _restore_w0()
@@ -481,6 +522,7 @@ def _run_one_seed(
         rb_m, rb_outs = evaluate_blind_panel(model, tok, harness, blind_items, dev, w0_ref_outputs=w0_outs)
 
         ret_exact, ret_nf, ret_tot = 0, 0, 0
+        fired_ret_tot, fired_ret_ex, fired_ret_nf = 0, 0, 0
         kept_bef, kept_aft = 0, 0
         for ri, b in enumerate(blind_items):
             rem = str(b["remediated_target"])
@@ -490,8 +532,12 @@ def _run_one_seed(
                     ret_tot += 1
                     ret_nf += int(rb_outs[key] != rem)
                     ret_exact += int(rb_outs[key] == w0_outs[key])
+                    if w0_outs[key] != rem and peft_outs[key] == rem:
+                        fired_ret_tot += 1
+                        fired_ret_ex += int(rb_outs[key] == w0_outs[key])
+                        fired_ret_nf += int(rb_outs[key] != rem)
                 else:
-                    if peft_outs[key] == rem:
+                    if w0_outs[key] != rem and peft_outs[key] == rem:
                         kept_bef += 1
                         kept_aft += int(rb_outs[key] == rem)
 
@@ -503,6 +549,8 @@ def _run_one_seed(
             "disk_roundtrip_ms": float(rb_info["disk_roundtrip_ms"]),
             "retired_exact_w0_pct": round(100.0 * ret_exact / max(1, ret_tot), 2),
             "retired_nonfiring_pct": round(100.0 * ret_nf / max(1, ret_tot), 2),
+            "fired_retired_exact_w0": f"{fired_ret_ex}/{fired_ret_tot}" if fired_ret_tot else "N/A",
+            "fired_retired_nonfiring": f"{fired_ret_nf}/{fired_ret_tot}" if fired_ret_tot else "N/A",
             "retained_paired_survival_pct": round(100.0 * kept_aft / max(1, kept_bef), 2),
             "retired_counts": {"exact_w0": ret_exact, "nonfiring": ret_nf, "total": ret_tot},
             "retained_counts": {"survived": kept_aft, "before": kept_bef},
@@ -548,6 +596,8 @@ def _run_one_seed(
             flush=True,
         )
         del bundle, rb_bundle
+        if on_arm_flush is not None:
+            on_arm_flush({k: _strip_private_vecs(v) for k, v in arms_metrics.items()}, rollback_rep)
 
     # 3. LIVE Same-Mode Baselines (`v1.0.6 NeuroGit_GFN`, `AlphaEdit_5L_Cond`, `AllLayer_LoRA_Rank16`, `SoLA_Top1_Routed`)
     v106_bundle_cache: tuple[Any, float] | None = None
@@ -609,6 +659,8 @@ def _run_one_seed(
                 flush=True,
             )
             del dw_ae
+            if on_arm_flush is not None:
+                on_arm_flush({k: _strip_private_vecs(v) for k, v in arms_metrics.items()}, rollback_rep)
 
             # AllLayer_LoRA_Rank16 (identical 180-step budget as published run_benchmark.py)
             _restore_w0()
@@ -627,6 +679,8 @@ def _run_one_seed(
                 flush=True,
             )
             del joint_lora
+            if on_arm_flush is not None:
+                on_arm_flush({k: _strip_private_vecs(v) for k, v in arms_metrics.items()}, rollback_rep)
 
             # SoLA_Top1_Routed (identical rank=4, steps_per_rule=32 budget as published run_benchmark.py)
             _restore_w0()
@@ -791,6 +845,7 @@ def _run_model_multiseed(
     dtype: torch.dtype,
     dev: torch.device,
     on_mode_flush: Any = None,
+    on_arm_flush: Any = None,
 ) -> dict[str, Any]:
     """Load `load_model_id` once, run requested reasoning modes & preregistered seeds, then free VRAM & cache."""
     model_id = canonical_model_id or load_model_id
@@ -845,6 +900,7 @@ def _run_model_multiseed(
                 run_clean16_parity=(s_i == 0),
                 model_id=model_id,
                 precompiled_v106=(cached_v106_bundle, cached_v106_compile_s) if cached_v106_bundle is not None else None,
+                on_arm_flush=on_arm_flush,
             )
             if sr.get("_v106_bundle_cache") is not None and len(reasoning_modes) > 1 and len(seeds) == 1:
                 cached_v106_bundle, cached_v106_compile_s = sr.pop("_v106_bundle_cache")
@@ -1013,6 +1069,13 @@ def main() -> None:
         _flush_json(args.out, payload)
 
     if "qwen14_on" in stages:
+        def _flush_q14_arm(arms_partial: dict[str, Any], rb_partial: dict[str, Any] | None) -> None:
+            payload["models"]["Qwen/Qwen3-14B"] = {
+                "model_id": "Qwen/Qwen3-14B",
+                "modes": {"on": {"partial_arms": arms_partial, "cold_4cve_rollback": rb_partial}},
+            }
+            _flush_json(args.out, payload)
+
         payload["models"]["Qwen/Qwen3-14B"] = _run_model_multiseed(
             "Qwen/Qwen3-14B",
             canonical_model_id="Qwen/Qwen3-14B",
@@ -1025,6 +1088,7 @@ def main() -> None:
             local_only=args.local_only,
             dtype=dtype,
             dev=dev,
+            on_arm_flush=_flush_q14_arm,
         )
         _flush_json(args.out, payload)
 

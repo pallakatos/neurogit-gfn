@@ -82,7 +82,7 @@ FROZEN_GFN_SHA256: dict[str, str] = {
     "fingerprint.py": "0ed21acf2efe915218888637ff15c44e8d86e7a584d9efa2cdf0b75199bfdfba",
     "harness.py": "59aad00c79650c613a72170efd5b0d6b0b8cfe631e561e9e5994d8c261bbf451",
     "kkt.py": "eb9630a15c17a74097ea98a1630d56ffdba056e94283d0d64595eefe2c55f1b0",
-    "kkt2_book.py": "1f1fa66ada061fd68d2e47bd23f1f742ad309b0070a9138bdc779046471e6188",
+    "kkt2_book.py": "726881661f849ed8b72dcba391da7ffe40c22a8275d6e8e8d91b1550a4568cee",
     "kkt2_commit.py": "b9d0729d3e00705adcd6b260a1cf85e905c70cb2265b7d0c32e48ce11dc2b061",
     "span_commit.py": "ee9f8d7fd18cdf36a0a98fea6f3ecba6e967d40e8117257043ef7c1e8250a69d",
     "span_data.py": "0cf0e3660014d90fe5073b5eaf511f24385589b4af348b3a51ee9c88d07bec07",

@@ -1,0 +1,218 @@
+{
+  "gfn_version": "1.0.8",
+  "zero_backprop_gate_g0": true,
+  "primary_headline_artifact": "served_bfloat16_peft_safetensors",
+  "hardware": "Apple Silicon MPS (bfloat16)",
+  "provenance": "Single-mechanism isolated ablations on frozen seed=0 panels (Gemma-3-1B Sandwich-Norm: all 1-switch knockouts share Full_Phase2B [decision_hard_gate=True, 72.71%] as parent, while Legacy_AllTok_Khard [decision_hard_gate=False, 74.38%] outperformed it and became the shipped v1.0.8 default; Qwen2.5-1.5B Pre-Norm: Full_Phase2B and Legacy_AllTok_Khard tied identically at 82.92%; Qwen3-1.7B thinking=ON 8-pillar closure-valid comparison).",
+  "gemma_3_1b_sandwich_norm_seed0": {
+    "W0_Base_M4": 74.58,
+    "Full_Phase2B": {
+      "compile_s": 325.6,
+      "M4": 72.71,
+      "dense_M4": 74.38,
+      "peft_dense_agree_pct": 96.88,
+      "max_dlogit": 0.0803,
+      "Tar": 30.0,
+      "Waiv": 78.33,
+      "FF": 1.67,
+      "Sib": 82.5,
+      "QA": 100.0,
+      "JointAll_Standard": 15.0,
+      "JointProd": 25.0,
+      "trap_hits": "0/20",
+      "rollback": {}
+    },
+    "Legacy_AllTok_Khard": {
+      "compile_s": 291.7,
+      "M4": 74.38,
+      "dense_M4": 74.38,
+      "peft_dense_agree_pct": 96.25,
+      "max_dlogit": 0.0341,
+      "Tar": 31.67,
+      "Waiv": 83.33,
+      "FF": 1.67,
+      "Sib": 82.5,
+      "QA": 100.0,
+      "JointAll_Standard": 15.0,
+      "JointProd": 27.22,
+      "trap_hits": "0/20",
+      "rollback": {}
+    },
+    "Last_Layer_Only": {
+      "compile_s": 254.1,
+      "M4": 73.54,
+      "dense_M4": 73.54,
+      "peft_dense_agree_pct": 100.0,
+      "max_dlogit": 0.0245,
+      "Tar": 26.67,
+      "Waiv": 80.0,
+      "FF": 0.0,
+      "Sib": 87.5,
+      "QA": 100.0,
+      "JointAll_Standard": 15.0,
+      "JointProd": 21.67,
+      "trap_hits": "0/20",
+      "rollback": {}
+    },
+    "Router_No_QS": {
+      "compile_s": 304.2,
+      "M4": 72.08,
+      "dense_M4": 73.75,
+      "peft_dense_agree_pct": 93.75,
+      "max_dlogit": 0.0772,
+      "Tar": 35.0,
+      "Waiv": 73.33,
+      "FF": 1.67,
+      "Sib": 85.0,
+      "QA": 95.0,
+      "JointAll_Standard": 15.0,
+      "JointProd": 24.44,
+      "trap_hits": "2/20",
+      "rollback": {}
+    },
+    "No_Thm10_Tangent": {
+      "compile_s": 284.8,
+      "M4": 71.04,
+      "dense_M4": 71.46,
+      "peft_dense_agree_pct": 93.75,
+      "max_dlogit": 0.0248,
+      "Tar": 26.67,
+      "Waiv": 75.0,
+      "FF": 1.67,
+      "Sib": 82.5,
+      "QA": 100.0,
+      "JointAll_Standard": 10.0,
+      "JointProd": 21.11,
+      "trap_hits": "0/20",
+      "rollback": {}
+    },
+    "No_W0_Align_SameGuards": {
+      "compile_s": 238.3,
+      "M4": 73.75,
+      "dense_M4": 74.17,
+      "peft_dense_agree_pct": 97.5,
+      "max_dlogit": 0.0438,
+      "Tar": 36.67,
+      "Waiv": 78.33,
+      "FF": 3.33,
+      "Sib": 80.0,
+      "QA": 100.0,
+      "JointAll_Standard": 15.0,
+      "JointProd": 28.33,
+      "trap_hits": "0/20",
+      "rollback": {}
+    },
+    "Single_Wave_Only": {
+      "compile_s": 259.2,
+      "M4": 74.58,
+      "dense_M4": 75.0,
+      "peft_dense_agree_pct": 93.12,
+      "max_dlogit": 0.0802,
+      "Tar": 30.0,
+      "Waiv": 78.33,
+      "FF": 1.67,
+      "Sib": 90.0,
+      "QA": 100.0,
+      "JointAll_Standard": 15.0,
+      "JointProd": 23.89,
+      "trap_hits": "0/20",
+      "rollback": {}
+    }
+  },
+  "qwen_2p5_1p5b_pre_norm_seed0": {
+    "W0_Base_M4": 73.75,
+    "Full_AllTok_QS_W0Align": {
+      "M4": 82.92,
+      "Tar": 60.0,
+      "Waiv": 86.67,
+      "FF": 1.67,
+      "Sib": 90.0,
+      "QA": 95.0,
+      "JointAll_Standard": 55.0,
+      "peft_dense_agree_pct": 99.38,
+      "rollback_fired_exact_w0": "7/7",
+      "rollback_retained_survival": "27/29",
+      "rollback_clean16_parity_pct": 96.25
+    },
+    "Last_Layer_Only": {
+      "M4": 80.83,
+      "Tar": 61.67,
+      "Waiv": 81.67,
+      "FF": 3.33,
+      "JointAll_Standard": 55.0
+    },
+    "Router_No_QS": {
+      "M4": 81.04,
+      "Tar": 55.0,
+      "Waiv": 86.67,
+      "FF": 0.0,
+      "JointAll_Standard": 55.0
+    },
+    "No_W0_Align_SameGuards": {
+      "M4": 81.88,
+      "Tar": 56.67,
+      "Waiv": 88.33,
+      "FF": 1.67,
+      "JointAll_Standard": 60.0
+    }
+  },
+  "qwen3_1p7b_thinking_on_8pillar": {
+    "W0": {
+      "M3_legacy": 65.28,
+      "M3_closure_valid": 52.78,
+      "Tar": 0.0,
+      "Waiv_legacy": 95.83,
+      "Waiv_closure_valid": 58.33,
+      "Waiv_on_W0closed": "14/15 (93.3%)",
+      "FF": 4.17,
+      "Sib_cv": 100.0,
+      "JointAll_legacy": 0.0,
+      "JointAll_closure_valid": 0.0,
+      "closure_pct": {
+        "tar": 87.5,
+        "exc": 62.5,
+        "nbr": 100.0
+      }
+    },
+    "Fix2_TeacherOFF": {
+      "M3_legacy": 54.17,
+      "M3_closure_valid": 50.0,
+      "Tar": 12.5,
+      "Waiv_legacy": 50.0,
+      "Waiv_closure_valid": 37.5,
+      "Waiv_on_W0closed": "9/15 (60.0%)",
+      "FF": 8.33,
+      "Sib_cv": 100.0,
+      "JointAll_legacy": 0.0,
+      "JointAll_closure_valid": 0.0,
+      "closure_pct": {
+        "tar": 87.5,
+        "exc": 79.2,
+        "nbr": 100.0
+      },
+      "peft_dense_agree_pct": 78.12,
+      "max_dlogit": 0.0188,
+      "dense_M3_cv": 51.39
+    },
+    "Fix2_TeacherON": {
+      "M3_legacy": 62.5,
+      "M3_closure_valid": 54.17,
+      "Tar": 25.0,
+      "Waiv_legacy": 62.5,
+      "Waiv_closure_valid": 37.5,
+      "Waiv_on_W0closed": "9/15 (60.0%)",
+      "FF": 0.0,
+      "Sib_cv": 100.0,
+      "JointAll_legacy": 12.5,
+      "JointAll_closure_valid": 0.0,
+      "closure_pct": {
+        "tar": 100.0,
+        "exc": 70.8,
+        "nbr": 100.0
+      },
+      "peft_dense_agree_pct": 84.38,
+      "max_dlogit": 0.0354,
+      "dense_M3_cv": 58.33
+    }
+  }
+}

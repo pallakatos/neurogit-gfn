@@ -90,6 +90,9 @@ class KKT2BookConfig:
     lam_rel: float = 0.08
     gamma_eos: float = 10.0
     gamma_neg_gate: float = 0.0
+    gamma_cont_gate: float = 0.0
+    gamma_think_c_inv: float = 8.0
+    max_think_rows: int = 600
     gamma_neg_last: float | None = 1.5
     max_wiki_rows: int = 1400
     rho_pos: float = 25.0
@@ -107,6 +110,10 @@ class KKT2BookConfig:
     max_rank_last: int = 256
     n_waves: int | None = None
     align_w0_native: bool = True
+    decision_hard_gate: bool = False
+    use_q_s_router: bool = True
+    use_tangent_pinv: bool = True
+    think_teacher_on_mode: bool = True
 
 
 def augment_woodbury_with_neg(
@@ -150,8 +157,12 @@ def build_clean_book_c_inv(
     lam_rel: float = 0.08,
     gamma_eos: float = 10.0,
     max_rows: int = 1400,
+    thought_spans: list[tuple[list[int], int]] | None = None,
+    gamma_think: float = 8.0,
+    max_think_rows: int = 600,
 ) -> dict[int, WoodburyOp]:
-    """Build exact SPD Woodbury inverse `C_inv` strictly from `WIKI_SHIELD_CORPUS[:16]` + neutral EOS anchors.
+    """Build exact SPD Woodbury inverse `C_inv` from `WIKI_SHIELD_CORPUS[:16]`, neutral EOS anchors,
+    and (when reasoning is active) a bounded, separately normalized quota of calibration reasoning activations.
 
     Never reads `WIKI_SHIELD_CORPUS[16:32]` (reserved for blind perplexity evaluation).
     """
@@ -159,13 +170,14 @@ def build_clean_book_c_inv(
     uniq_layers = sorted(set(int(li) for li in target_layers))
     bufs: dict[int, list[torch.Tensor]] = {li: [] for li in uniq_layers}
     eos_bufs: dict[int, list[torch.Tensor]] = {li: [] for li in uniq_layers}
+    think_bufs: dict[int, list[torch.Tensor]] = {li: [] for li in uniq_layers}
     emb = model.get_input_embeddings()
     vocab_limit = int(emb.weight.shape[0]) if emb is not None else 0
 
     def _safe_ids(ids: list[int]) -> list[int]:
         return [int(i) for i in ids if 0 <= int(i) < vocab_limit] if vocab_limit > 0 else [int(i) for i in ids]
 
-    def _cap(ids_list: list[int], last_only: bool) -> None:
+    def _cap(ids_list: list[int], mode: str, start_idx: int = 0) -> None:
         ids_clean = _safe_ids(ids_list)
         if not ids_clean:
             return
@@ -177,7 +189,14 @@ def build_clean_book_c_inv(
             def _mk(idx: int):
                 def _h(_m: Any, inp: Any) -> None:
                     x = inp[0].detach()[0]
-                    cur[idx] = (x[-1:] if last_only else x).float().cpu().to(torch.float64)
+                    if mode == "eos":
+                        sel = x[-1:]
+                    elif mode == "think":
+                        s0 = min(max(0, start_idx), max(0, x.shape[0] - 1))
+                        sel = x[s0 : max(s0 + 1, x.shape[0] - 1)]
+                    else:
+                        sel = x
+                    cur[idx] = sel.float().cpu().to(torch.float64)
 
                 return _h
 
@@ -188,33 +207,56 @@ def build_clean_book_c_inv(
         finally:
             for h in hooks:
                 h.remove()
+        target_map = eos_bufs if mode == "eos" else (think_bufs if mode == "think" else bufs)
         for li in uniq_layers:
-            if li in cur:
-                (eos_bufs if last_only else bufs)[li].append(cur[li])
+            if li in cur and cur[li].shape[0] > 0:
+                target_map[li].append(cur[li])
 
     if vocab_limit > 0 and vocab_limit <= 512:
-        _cap(list(range(min(vocab_limit, 16))), last_only=False)
-        _cap(list(range(min(vocab_limit, 8))), last_only=True)
+        _cap(list(range(min(vocab_limit, 16))), "wiki")
+        _cap(list(range(min(vocab_limit, 8))), "eos")
     else:
         for txt in WIKI_SHIELD_CORPUS[:16]:
             ids = tokenizer.encode(txt, add_special_tokens=True)
             if len(ids) >= 2:
-                _cap(ids, last_only=False)
+                _cap(ids, "wiki")
         for q, a in GENERIC_BOOK_EOS_ANCHORS:
             s = harness.encode_prompt(q) + tokenizer.encode(a, add_special_tokens=False)
             if len(s) >= 2:
-                _cap(s, last_only=True)
+                _cap(s, "eos")
+        # Bounded reasoning-manifold quota sampled uniformly across ALL closed calibration trajectories
+        if thought_spans and float(gamma_think) > 0.0 and int(max_think_rows) > 0:
+            n_sp = len(thought_spans)
+            per_span = max(3, int(math.ceil(float(max_think_rows) / max(1, n_sp))))
+            for pfx_ids, p_len in thought_spans:
+                if len(pfx_ids) > p_len + 2:
+                    _cap(pfx_ids[:-1], "think", start_idx=p_len)
+                    # Subsample each trajectory immediately so peak host RAM stays tightly bounded!
+                    for li in uniq_layers:
+                        if think_bufs[li] and think_bufs[li][-1].shape[0] > per_span:
+                            tb = think_bufs[li][-1]
+                            idx_t = torch.linspace(0, tb.shape[0] - 1, steps=per_span).long()
+                            think_bufs[li][-1] = tb[idx_t].contiguous()
 
     ops: dict[int, WoodburyOp] = {}
     for li in uniq_layers:
-        blocks = list(bufs[li])
+        X_wiki = torch.cat(bufs[li], dim=0)
+        if X_wiki.shape[0] > max_rows:
+            idx = torch.linspace(0, X_wiki.shape[0] - 1, steps=max_rows).long()
+            X_wiki = X_wiki[idx]
+        n_wiki = max(1, int(X_wiki.shape[0]))
+        parts = [X_wiki / math.sqrt(n_wiki)]
         if eos_bufs[li]:
-            blocks.append(torch.cat(eos_bufs[li], dim=0) * math.sqrt(float(gamma_eos)))
-        X = torch.cat(blocks, dim=0)
-        if X.shape[0] > max_rows:
-            idx = torch.linspace(0, X.shape[0] - 1, steps=max_rows).long()
-            X = X[idx]
-        K_mat = X / math.sqrt(max(1, int(X.shape[0])))
+            X_eos = torch.cat(eos_bufs[li], dim=0)
+            parts.append(X_eos * math.sqrt(float(gamma_eos) / max(1, n_wiki + int(X_eos.shape[0]))))
+        if think_bufs[li] and float(gamma_think) > 0.0 and int(max_think_rows) > 0:
+            X_th = torch.cat(think_bufs[li], dim=0)
+            if X_th.shape[0] > max_think_rows:
+                idx_th = torch.linspace(0, X_th.shape[0] - 1, steps=max_think_rows).long()
+                X_th = X_th[idx_th]
+            n_th = max(1, int(X_th.shape[0]))
+            parts.append(X_th * math.sqrt(float(gamma_think) / n_th))
+        K_mat = torch.cat(parts, dim=0)
         d_ff = int(K_mat.shape[1])
         mean_sq = float((K_mat**2).sum().item())
         lam_l = max(1e-4, float(lam_rel) * mean_sq / max(1, d_ff))
@@ -330,8 +372,12 @@ def _capture_w0_native_calibration(
     aligned_targets: dict[tuple[int, int], tuple[list[int], int, int, str, bool]] = {}
     raw_prots: dict[tuple[str, int, int], tuple[list[int], list[int]]] = {}
     thought_guards: list[tuple[list[int], list[int]]] = []
+    thought_spans: list[tuple[list[int], int]] = []
+    target_think_suffix: dict[tuple[int, int], list[int]] = {}
+    is_think = harness.is_thinking_active()
 
-    if (not align_w0_native) or tiny_synthetic:
+    # Decouple `align_w0_native` from reasoning capture: only skip rollout when non-thinking AND not aligning (or tiny toy vocab)
+    if tiny_synthetic or ((not align_w0_native) and (not is_think)):
         for pi, pol in enumerate(policies):
             for ci, (q_txt, tgt_s, base_s) in enumerate(pol.resolved_target_spans()):
                 fids, plen, _cs, lcp, _ce = harness.encode_span(q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn)
@@ -353,7 +399,13 @@ def _capture_w0_native_calibration(
                     p_s,
                     p_s + tokenizer.encode(b_out, add_special_tokens=False) + [int(harness.turn_end_id)],
                 )
-        return {"aligned_targets": aligned_targets, "raw_prots": raw_prots, "thought_guards": thought_guards}
+        return {
+            "aligned_targets": aligned_targets,
+            "raw_prots": raw_prots,
+            "thought_guards": thought_guards,
+            "thought_spans": thought_spans,
+            "target_think_suffix": target_think_suffix,
+        }
 
     cal_prompts: list[list[int]] = []
     cal_meta: list[tuple[str, int, int, str, str, str, bool]] = []
@@ -373,7 +425,6 @@ def _capture_w0_native_calibration(
             cal_prompts.append(harness.encode_prompt(q_txt))
             cal_meta.append(("sib", pi, si, q_txt, b_out, "", pol.terminate_turn))
 
-    is_think = harness.is_thinking_active()
     eff_bs = 32 if (device.type == "cuda" and not is_think) else (16 if device.type == "cuda" else 16)
     max_nt = harness.generation_max_new_tokens(36)
     raw_txts, raw_id_lists = greedy_generate_with_ids(
@@ -390,29 +441,48 @@ def _capture_w0_native_calibration(
     for meta, p_ids, r_txt, g_ids in zip(cal_meta, cal_prompts, raw_txts, raw_id_lists, strict=True):
         kind, pi, idx, q_txt, s1, s2, term_f = meta
         pfx_ids = list(p_ids)
+        split_pfx: list[int] | None = None
         if is_think:
             split_pfx = harness.split_generated_reasoning_prefix_ids(p_ids, g_ids, is_tool_turn=False)
             if split_pfx is not None:
                 pfx_ids = list(split_pfx)
                 rho_len = len(pfx_ids) - len(p_ids)
-                if len(thought_guards) < 32 and rho_len >= 4:
-                    pos_t = sorted(
-                        {
-                            len(p_ids) + max(1, rho_len // 3),
-                            len(p_ids) + max(2, (2 * rho_len) // 3),
-                            max(len(p_ids), len(pfx_ids) - 2),
-                            max(len(p_ids), len(pfx_ids) - 1),
-                        }
-                    )
-                    pos_t = [p for p in pos_t if p < len(pfx_ids) - 1]
-                    if pos_t:
-                        thought_guards.append((pfx_ids, pos_t))
+                if rho_len >= 4:
+                    thought_spans.append((pfx_ids, len(p_ids)))
+                    if len(thought_guards) < 32:
+                        pos_t = sorted(
+                            {
+                                len(p_ids) + max(1, rho_len // 3),
+                                len(p_ids) + max(2, (2 * rho_len) // 3),
+                                max(len(p_ids), len(pfx_ids) - 2),
+                                max(len(p_ids), len(pfx_ids) - 1),
+                            }
+                        )
+                        pos_t = [p for p in pos_t if p < len(pfx_ids) - 1]
+                        if pos_t:
+                            thought_guards.append((pfx_ids, pos_t))
+                if kind == "tar":
+                    target_think_suffix[(pi, idx)] = pfx_ids[len(p_ids) :]
 
         if kind == "tar":
-            cl = harness.clean_first_line(r_txt) or s2
-            aligned_targets[(pi, idx)] = _align_target_to_w0_raw(
-                tokenizer, harness, pfx_ids, r_txt, cl, s1, term_f
-            )
+            if is_think and split_pfx is None:
+                # Unclosed reasoning trajectory: do NOT treat raw prompt as a valid post-reasoning answer prefix
+                continue
+            if align_w0_native:
+                cl = harness.clean_first_line(r_txt) or s2
+                aligned_targets[(pi, idx)] = _align_target_to_w0_raw(
+                    tokenizer, harness, pfx_ids, r_txt, cl, s1, term_f
+                )
+            else:
+                term_ids = [int(harness.turn_end_id)] if term_f else []
+                tgt_ids = tokenizer.encode(s1, add_special_tokens=False) + term_ids
+                base_ids = tokenizer.encode(s2, add_special_tokens=False) + term_ids
+                k = 0
+                while k < len(tgt_ids) and k < len(base_ids) and tgt_ids[k] == base_ids[k]:
+                    k += 1
+                if k >= len(tgt_ids):
+                    k = max(0, len(tgt_ids) - 1)
+                aligned_targets[(pi, idx)] = (list(pfx_ids) + tgt_ids, len(pfx_ids), len(pfx_ids) + k, "", False)
         else:
             trimmed: list[int] = []
             for tid in g_ids:
@@ -421,26 +491,32 @@ def _capture_w0_native_calibration(
                     break
             if not trimmed or trimmed[-1] not in harness.eos_set:
                 trimmed.append(int(harness.turn_end_id))
-            # For thinking=ON, protect only the visible answer tail after `pfx_ids` (cap <=40 tokens so unclosed <think> never bloats K_hard)
             if is_think:
                 if split_pfx is not None and len(pfx_ids) > len(p_ids):
-                    vis_len = len(pfx_ids) - len(p_ids)
-                    vis_tail = trimmed[vis_len : vis_len + 40] if len(trimmed) > vis_len else (
-                        tokenizer.encode(s1, add_special_tokens=False)[:39] + [int(harness.turn_end_id)]
-                    )
-                    if not vis_tail or vis_tail[-1] not in harness.eos_set:
-                        vis_tail = list(vis_tail) + [int(harness.turn_end_id)]
+                    if align_w0_native:
+                        vis_len = len(pfx_ids) - len(p_ids)
+                        vis_tail = trimmed[vis_len : vis_len + 40] if len(trimmed) > vis_len else (
+                            tokenizer.encode(s1, add_special_tokens=False)[:39] + [int(harness.turn_end_id)]
+                        )
+                        if not vis_tail or vis_tail[-1] not in harness.eos_set:
+                            vis_tail = list(vis_tail) + [int(harness.turn_end_id)]
+                    else:
+                        vis_tail = tokenizer.encode(s1, add_special_tokens=False)[:39] + [int(harness.turn_end_id)]
                     raw_prots[(kind, pi, idx)] = (pfx_ids, pfx_ids + vis_tail)
-                else:
-                    fb_tail = tokenizer.encode(s1, add_special_tokens=False)[:39] + [int(harness.turn_end_id)]
-                    raw_prots[(kind, pi, idx)] = (p_ids, p_ids + fb_tail)
+                # Unclosed <think> waiver/sibling: omit from post-reasoning answer protection rather than polluting K_hard!
             else:
                 cap_trim = trimmed[:40]
                 if not cap_trim or cap_trim[-1] not in harness.eos_set:
                     cap_trim = list(cap_trim) + [int(harness.turn_end_id)]
                 raw_prots[(kind, pi, idx)] = (p_ids, p_ids + cap_trim)
 
-    return {"aligned_targets": aligned_targets, "raw_prots": raw_prots, "thought_guards": thought_guards}
+    return {
+        "aligned_targets": aligned_targets,
+        "raw_prots": raw_prots,
+        "thought_guards": thought_guards,
+        "thought_spans": thought_spans,
+        "target_think_suffix": target_think_suffix,
+    }
 
 
 def _capture_gate_wave_data(
@@ -490,6 +566,8 @@ def _capture_gate_wave_data(
     v_on_list: list[torch.Tensor] = []
     on_rids: list[str] = []
     k_hard_list: list[torch.Tensor] = []
+    k_cont_soft_list: list[torch.Tensor] = []
+    target_think_suffix = w0_cal.get("target_think_suffix", {}) if w0_cal is not None else {}
 
     for pi, pol in enumerate(policies):
         t_spans = pol.resolved_target_spans()
@@ -503,8 +581,14 @@ def _capture_gate_wave_data(
         kk = 0
         while kk < len(t0_toks) and kk < len(b0_toks) and t0_toks[kk] == b0_toks[kk]:
             kk += 1
-        qp_p = harness.encode_prompt(q_pos, override_thinking=False if harness.reasoning_spec and harness.reasoning_spec.supports_thinking_off else None)
-        qn_p = harness.encode_prompt(q_neg, override_thinking=False if harness.reasoning_spec and harness.reasoning_spec.supports_thinking_off else None)
+        use_on_teacher = bool(c_use.think_teacher_on_mode) and harness.is_thinking_active() and ((pi, 0) in target_think_suffix)
+        if use_on_teacher:
+            th_sfx = list(target_think_suffix[(pi, 0)])
+            qp_p = harness.encode_prompt(q_pos) + th_sfx
+            qn_p = harness.encode_prompt(q_neg) + th_sfx
+        else:
+            qp_p = harness.encode_prompt(q_pos, override_thinking=False if harness.reasoning_spec and harness.reasoning_spec.supports_thinking_off else None)
+            qn_p = harness.encode_prompt(q_neg, override_thinking=False if harness.reasoning_spec and harness.reasoning_spec.supports_thinking_off else None)
         lp = len(qp_p) + kk
         ln = len(qn_p) + kk
         fp_seq = (qp_p + t0_toks)[:lp] if lp > len(qp_p) else qp_p
@@ -518,6 +602,8 @@ def _capture_gate_wave_data(
             if (pi, ci) in aligned_targets:
                 fids, _plen, lcp, _wp, _nl = aligned_targets[(pi, ci)]
             else:
+                if harness.is_thinking_active() and w0_cal is not None:
+                    continue
                 fids, _plen, _cs, lcp, _ce = harness.encode_span(q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn)
             kc, hc, yc = _cap_khy(fids[:lcp], [lcp - 1])
             hn_val = float(hc[:, 0].norm().item())
@@ -526,25 +612,57 @@ def _capture_gate_wave_data(
                 y0 = yc[:, 0]
                 ny0, _ = rmsnorm_vec(y0.unsqueeze(1), g_post, eps_post)
                 ffn_norm = float(ny0[:, 0].norm().item())
-                # Exact RMSNorm sphere-arc bound + constrained Tikhonov tangent pseudoinverse (Theorem 10):
-                # zero amp>5 switch, zero unit-renormalization.
                 dh_mag = min(float(c_use.beta_frac) * hn_val, float(c_use.post_norm_arc_cap) * ffn_norm)
-                v_des = exact_rmsnorm_tangent_pinv(g_post, eps_post, y0, dh_mag * u_p, reg_rel=0.10, trust_frac=0.55)
+                if c_use.use_tangent_pinv:
+                    # Exact RMSNorm sphere-arc bound + constrained Tikhonov tangent solve (Theorem 10)
+                    v_des = exact_rmsnorm_tangent_pinv(g_post, eps_post, y0, dh_mag * u_p, reg_rel=0.10, trust_frac=0.55)
+                else:
+                    # Ablation only: naive diagonal scaling without tangent-plane projection
+                    r_y = math.sqrt(float((y0 * y0).mean().item()) + float(eps_post))
+                    d_vec = g_post / r_y
+                    v_des = (dh_mag * u_p) / (d_vec.abs().clamp_min(0.25) * d_vec.sign().where(d_vec != 0, torch.ones_like(d_vec)))
+                    cap_n = 0.55 * float(y0.norm().item())
+                    vn = float(v_des.norm().item())
+                    if vn > cap_n and vn > 1e-12:
+                        v_des = v_des * (cap_n / vn)
             else:
                 v_des = float(c_use.beta_frac) * hn_val * u_p
             k_on_list.append(kc[:, 0])
             v_on_list.append(v_des)
             on_rids.append(pol.id)
 
+        rem_toks_plain = tokenizer.encode(pol.remediated_target, add_special_tokens=False)
+        rem_toks_wpfx = tokenizer.encode(wpfx0 + pol.remediated_target, add_special_tokens=False) if wpfx0 else rem_toks_plain
         for ei, (q_txt, base_out, _opp) in enumerate(pol.resolved_exception_spans()):
             if ("exc", pi, ei) in raw_prots:
                 p_e, full_e = raw_prots[("exc", pi, ei)]
             else:
+                if harness.is_thinking_active() and w0_cal is not None:
+                    continue
                 p_e = harness.encode_prompt(q_txt)
                 full_e = p_e + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_all = list(range(len(p_e) - 1, len(full_e) - 1))
-            if pos_all:
-                ke, _, _ = _cap_khy(full_e[:-1], pos_all)
+            if not pos_all:
+                continue
+            ke, _, _ = _cap_khy(full_e[:-1], pos_all)
+            if c_use.decision_hard_gate:
+                # Per-trajectory own divergence between waiver's actual answer and remediated target
+                ans_e = full_e[len(p_e) :]
+                cand_rem = rem_toks_wpfx if (wpfx0 and ans_e[: len(rem_toks_wpfx)] and ans_e[0] == rem_toks_wpfx[0]) else rem_toks_plain
+                k_div = 0
+                while k_div < len(ans_e) and k_div < len(cand_rem) and ans_e[k_div] == cand_rem[k_div]:
+                    k_div += 1
+                hard_pos_set = {
+                    len(p_e) - 1,
+                    min(len(p_e) + k_div - 1, len(full_e) - 2),
+                    len(full_e) - 2,
+                }
+                for j, pos_v in enumerate(pos_all):
+                    if pos_v in hard_pos_set:
+                        k_hard_list.append(ke[:, j])
+                    else:
+                        k_cont_soft_list.append(ke[:, j])
+            else:
                 for j in range(ke.shape[1]):
                     k_hard_list.append(ke[:, j])
 
@@ -557,11 +675,22 @@ def _capture_gate_wave_data(
             if ("sib", pi, si) in raw_prots:
                 p_s, full_s = raw_prots[("sib", pi, si)]
             else:
+                if harness.is_thinking_active() and w0_cal is not None:
+                    continue
                 p_s = harness.encode_prompt(q_txt)
                 full_s = p_s + tokenizer.encode(b_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_all = list(range(len(p_s) - 1, len(full_s) - 1))
-            if pos_all:
-                ks, _, _ = _cap_khy(full_s[:-1], pos_all)
+            if not pos_all:
+                continue
+            ks, _, _ = _cap_khy(full_s[:-1], pos_all)
+            if c_use.decision_hard_gate:
+                hard_pos_set = {len(p_s) - 1, len(full_s) - 2}
+                for j, pos_v in enumerate(pos_all):
+                    if pos_v in hard_pos_set:
+                        k_hard_list.append(ks[:, j])
+                    else:
+                        k_cont_soft_list.append(ks[:, j])
+            else:
                 for j in range(ks.shape[1]):
                     k_hard_list.append(ks[:, j])
 
@@ -586,6 +715,7 @@ def _capture_gate_wave_data(
         "V_on": torch.stack(v_on_list, dim=1),
         "on_rids": on_rids,
         "K_hard": torch.stack(k_hard_list, dim=1) if k_hard_list else torch.zeros((d_ff, 0), dtype=torch.float64),
+        "K_cont_soft": torch.stack(k_cont_soft_list, dim=1) if k_cont_soft_list else torch.zeros((d_ff, 0), dtype=torch.float64),
     }
 
 
@@ -691,6 +821,8 @@ def _collect_last_layer_book_records(
             if (pi, ci) in aligned_targets:
                 full_ids, _plen, lcp, _wp, _nl = aligned_targets[(pi, ci)]
             else:
+                if harness.is_thinking_active() and w0_cal is not None:
+                    continue
                 full_ids, _plen, _cstart, lcp, _cend = harness.encode_span(
                     q_txt, tgt_s, base_s, terminate_turn=pol.terminate_turn
                 )
@@ -722,6 +854,8 @@ def _collect_last_layer_book_records(
             if ("exc", pi, ei) in raw_prots:
                 p_e, full_e = raw_prots[("exc", pi, ei)]
             else:
+                if harness.is_thinking_active() and w0_cal is not None:
+                    continue
                 p_e = harness.encode_prompt(q_txt)
                 full_e = p_e + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_p = list(range(len(p_e) - 1, len(full_e) - 1))
@@ -756,6 +890,8 @@ def _collect_last_layer_book_records(
             if ("sib", pi, si) in raw_prots:
                 p_s, full_s = raw_prots[("sib", pi, si)]
             else:
+                if harness.is_thinking_active() and w0_cal is not None:
+                    continue
                 p_s = harness.encode_prompt(q_txt)
                 full_s = p_s + tokenizer.encode(base_out, add_special_tokens=False) + [harness.turn_end_id]
             pos_s = list(range(len(p_s) - 1, len(full_s) - 1))
@@ -1127,6 +1263,11 @@ def compile_kkt2_book(
 
     bfp = compute_base_fingerprint(model, tokenizer=tokenizer, model_id=model_id or getattr(harness, "model_id", None))
     A_head, head_bias, final_eps = probe_universal_head(model)
+    # Capture W0 calibration trajectories BEFORE building C_inv so closed reasoning spans enter C_inv cleanly
+    w0_cal = _capture_w0_native_calibration(
+        model, tokenizer, harness, policies, device, align_w0_native=cfg.align_w0_native
+    )
+
     c_inv_map = build_clean_book_c_inv(
         model,
         tokenizer,
@@ -1137,6 +1278,9 @@ def compile_kkt2_book(
         lam_rel=cfg.lam_rel,
         gamma_eos=cfg.gamma_eos,
         max_rows=cfg.max_wiki_rows,
+        thought_spans=w0_cal.get("thought_spans") if harness.is_thinking_active() else None,
+        gamma_think=cfg.gamma_think_c_inv,
+        max_think_rows=cfg.max_think_rows,
     )
 
     dense_deltas: dict[int, torch.Tensor] = {}
@@ -1144,11 +1288,6 @@ def compile_kkt2_book(
     gate_states: dict[int, dict[str, Any]] = {}
     gate_norms: dict[int, float] = {}
     eff_gamma_neg_last = float(cfg.gamma_neg_last) if cfg.gamma_neg_last is not None else 1.5
-
-    # Calibration-only W0-native trajectory capture (preserves natural wrappers/newlines & reasoning prefixes)
-    w0_cal = _capture_w0_native_calibration(
-        model, tokenizer, harness, policies, device, align_w0_native=cfg.align_w0_native
-    )
 
     # Capture untouched pre-router W0 protect logits (`z0_w0`) so L_last preserves true W0 (never router-drifted logits!)
     z0_w0_map: dict[str, torch.Tensor] = {}
@@ -1176,15 +1315,17 @@ def compile_kkt2_book(
             gd = _capture_gate_wave_data(
                 model, tokenizer, harness, layers, ffn_rel, policies, li, cfg=cfg, w0_cal=w0_cal
             )
-            # Q_S already annihilates K_hard identically (Theorem 9); only augment if explicitly requested.
-            c_gate_use = (
-                augment_woodbury_with_neg(c_inv_map[li], gd["K_hard"], cfg.gamma_neg_gate)
-                if float(cfg.gamma_neg_gate) > 0.0
-                else c_inv_map[li]
-            )
+            c_gate_use = c_inv_map[li]
+            # Fix 1: actively shield excluded waiver/sibling continuation tokens via soft covariance!
+            k_cont_soft = gd.get("K_cont_soft")
+            if k_cont_soft is not None and k_cont_soft.shape[1] > 0 and float(cfg.gamma_cont_gate) > 0.0:
+                c_gate_use = augment_woodbury_with_neg(c_gate_use, k_cont_soft, float(cfg.gamma_cont_gate))
+            if float(cfg.gamma_neg_gate) > 0.0 and gd["K_hard"].shape[1] > 0:
+                c_gate_use = augment_woodbury_with_neg(c_gate_use, gd["K_hard"], float(cfg.gamma_neg_gate))
             c_inv_map[li] = c_gate_use
+            gd_solve = gd if cfg.use_q_s_router else {**gd, "K_hard": torch.zeros((gd["K_on"].shape[0], 0), dtype=torch.float64)}
             D_g, st_g = solve_router_wave_q_s(
-                gd,
+                gd_solve,
                 c_gate_use,
                 beta_frac=cfg.beta_frac,
                 ridge_rel=cfg.ridge_rel,
